@@ -1,8 +1,8 @@
 ---
-"@quiltt/core": patch
-"@quiltt/react-native": patch
+"@quiltt/core": minor
+"@quiltt/react-native": minor
 ---
 
-Surface Connector startup failures instead of leaving the user on a blank screen.
+Surface Connector startup failures instead of leaving the user on a blank WebView.
 
-`QuilttConnector` now preflights the module graph the Connector document declares, watches the WebView before the `Load` handshake, and times out a startup that never completes (default 20s, configurable with `startupTimeoutMs`). A failed startup shows an actionable error screen and reports `ExitError` with `metadata.error` (`code`, `message`, `statusCode`, `url`); `@quiltt/core` exposes the new `ConnectorSDKCallbackError` and `ConnectorSDKStartupErrorCode` types. Confirmed asset failures notify immediately and offer a retry, while timeouts and WebView errors notify when the user exits. On Android, the WebView now revalidates the stable entry script instead of serving a cached document against chunks that may no longer exist.
+`QuilttConnector` now checks the Connector document and the JavaScript assets it declares before mounting, watches the WebView until the `Load` handshake completes, and gives up after `startupTimeoutMs` (20s by default) instead of waiting forever. A startup that fails shows what went wrong and offers "Try again" for a failed asset, or "Exit" otherwise — so an invalid `connectorId` no longer sits on a loading state. `ExitError` reports the reason in `metadata.error` (`code`, `message`, `statusCode`, `url`), and `@quiltt/core` exports `ConnectorSDKCallbackError` and `ConnectorSDKStartupErrorCode` so an app can branch on `preflight_failed`, `asset_load_failed`, `webview_failed`, and `startup_timeout`. A timeout keeps the WebView mounted, so a slow start that completes late still opens the Connector.
