@@ -2017,5 +2017,45 @@ describe('QuilttConnector', () => {
       expect(queryByTestId('error-screen')).toBeNull()
       expect(capturedWebViewProps.source.uri).toContain('https://fixed-connector.quiltt.app')
     })
+
+    it('keeps the invalid-connector error when a mounted connector switches to an invalid id', async () => {
+      const onEvent = vi.fn()
+      const onExitError = vi.fn()
+      const { getByText, rerender } = render(
+        <QuilttConnector {...defaultProps} onEvent={onEvent} onExitError={onExitError} />
+      )
+
+      await waitForWebView()
+
+      // A `/` in the ID would retarget the WebView host, so it is refused.
+      rerender(
+        <QuilttConnector
+          {...defaultProps}
+          connectorId="test-connector/evil.example.com"
+          onEvent={onEvent}
+          onExitError={onExitError}
+        />
+      )
+
+      await waitFor(() => expect(getByText('Exit')).toBeTruthy())
+      expect(getByText('Invalid connector ID. Unable to load the Quiltt Connector.')).toBeTruthy()
+      expect(onEvent).toHaveBeenCalledWith(
+        ConnectorSDKEventType.ExitError,
+        expect.objectContaining({
+          error: expect.objectContaining({
+            message: 'Invalid connector ID. Unable to load the Quiltt Connector.',
+          }),
+        })
+      )
+
+      fireEvent.press(getByText('Exit'))
+      expect(onExitError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({
+            message: 'Invalid connector ID. Unable to load the Quiltt Connector.',
+          }),
+        })
+      )
+    })
   })
 })

@@ -882,7 +882,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       // keep the error screen up (the preflight never re-runs once checked). A
       // passing verdict is best-effort, so keep it rather than tearing the
       // WebView down on every theme change.
-      setPreFlightCheck((current) => (current.error ? { checked: false } : current))
+      //
+      // An unusable connector ID resolves to no URL: that verdict is queued by
+      // the connectorId effect, which does not run again, so keep it.
+      setPreFlightCheck((current) => (connectorUrl && current.error ? { checked: false } : current))
     }, [clearStartupTimer, connectorUrl])
 
     // Readiness watchdog: a page that never sends Load must not leave the user
