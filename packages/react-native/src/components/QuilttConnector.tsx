@@ -385,6 +385,23 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       return isTrustedQuilttUrl(origin) ? origin : null
     }, [connectorId])
 
+    // Native messages carry the URL (Android: the source origin) of the frame
+    // that posted them. Only the Connector document may drive startup: the
+    // WebView also hosts third-party pages during OAuth, and any of them can
+    // reach the message bridge.
+    const isConnectorDocumentMessage = useCallback(
+      (messageUrl: string | undefined) => {
+        if (!messageUrl || !connectorOrigin) return false
+
+        try {
+          return new URL(messageUrl).origin === connectorOrigin
+        } catch {
+          return false
+        }
+      },
+      [connectorOrigin]
+    )
+
     const connectorUrl = useMemo(() => {
       if (!sdkAgent || !connectorOrigin) return null
 
@@ -568,6 +585,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
 
         const message = payload as Record<string, unknown>
         if (message.source !== 'quiltt') return
+        if (!isConnectorDocumentMessage(event.nativeEvent.url)) return
 
         if (message.type === 'startup_state') {
           if (message.booted === true) {
@@ -600,7 +618,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           { terminal: true, report: true }
         )
       },
-      [connectorUrl, errorReporter, notifyStartupFailure]
+      [connectorUrl, errorReporter, isConnectorDocumentMessage, notifyStartupFailure]
     )
 
     const handleWebViewError = useCallback(
@@ -651,9 +669,17 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         const isExitEvent =
           eventType === 'ExitError' || eventType === 'ExitAbort' || eventType === 'ExitSuccess'
 
-        handshakeRef.current = true
-        clearStartupTimer()
-        setStartupResolved(true)
+        // Only the Load handshake or a terminal exit ends the startup window.
+        // An earlier event (Authenticate, Navigate, or an unknown one) must not
+        // silence the watchdog or the native error handlers: if Load then never
+        // arrives, the user is left with neither a timeout nor an error.
+        const markStartupSettled = () => {
+          handshakeRef.current = true
+          clearStartupTimer()
+          setStartupResolved(true)
+        }
+
+        if (eventType === 'Load' || isExitEvent) markStartupSettled()
 
         // A startup failure may already have notified through the native
         // monitor or watchdog before the page's own ExitError arrives. Do not
@@ -710,6 +736,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
               if (!hasConfiguredAppLauncherUrl) {
                 const errorMessage = 'OAuth redirect requires `appLauncherUrl` to be configured.'
                 console.error(errorMessage)
+                // Terminal: reporting a startup timeout on top of it would
+                // notify a second, unrelated failure.
+                markStartupSettled()
                 onEvent?.(ConnectorSDKEventType.ExitError, metadata)
                 onExit?.(ConnectorSDKEventType.ExitError, metadata)
                 onExitError?.(metadata)

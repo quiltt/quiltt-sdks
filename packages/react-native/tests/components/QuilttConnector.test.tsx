@@ -91,6 +91,7 @@ describe('QuilttConnector', () => {
   })
 
   const FAILING_ASSET_URL = 'https://cdn.quiltt.io/vite/assets/ScreenInspector--LK1I1V8.js'
+  const CONNECTOR_DOCUMENT_URL = 'https://test-connector.quiltt.app/?mode=webview'
   const CONNECTOR_HTML = `<!doctype html><html><head>
     <link rel="modulepreload" href="${FAILING_ASSET_URL}">
     <script type="module" src="https://cdn.quiltt.io/vite/connector/application.js"></script>
@@ -1535,6 +1536,7 @@ describe('QuilttConnector', () => {
       act(() => {
         capturedWebViewProps.onMessage({
           nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
             data: JSON.stringify({
               source: 'quiltt',
               type: 'startup_error',
@@ -1602,6 +1604,7 @@ describe('QuilttConnector', () => {
       act(() => {
         capturedWebViewProps.onMessage({
           nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
             data: JSON.stringify({
               source: 'quiltt',
               type: 'startup_error',
@@ -1644,6 +1647,7 @@ describe('QuilttConnector', () => {
       act(() => {
         capturedWebViewProps.onMessage({
           nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
             data: JSON.stringify({
               source: 'quiltt',
               type: 'startup_error',
@@ -1657,6 +1661,80 @@ describe('QuilttConnector', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
 
       expect(onExitError).not.toHaveBeenCalled()
+    })
+
+    it('ignores startup messages posted by a page that is not the Connector document', async () => {
+      const onEvent = vi.fn()
+      const onExit = vi.fn()
+      const onExitError = vi.fn()
+      render(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onExit={onExit}
+          onExitError={onExitError}
+          startupTimeoutMs={500}
+        />
+      )
+
+      await waitForWebView()
+
+      // The WebView also hosts third-party pages during OAuth, and any of them
+      // can reach the message bridge, so a trusted URL inside the payload is
+      // not proof that the Connector sent it.
+      act(() => {
+        capturedWebViewProps.onMessage({
+          nativeEvent: {
+            url: 'https://evil.example.com/oauth-callback',
+            data: JSON.stringify({
+              source: 'quiltt',
+              type: 'startup_error',
+              code: 'asset_load_failed',
+              url: 'https://cdn.quiltt.io/vite/assets/chunk-missing.js',
+              message: 'A required Connector asset could not be loaded.',
+            }),
+          },
+        })
+      })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      expect(onEvent).not.toHaveBeenCalled()
+      expect(onExit).not.toHaveBeenCalled()
+      expect(onExitError).not.toHaveBeenCalled()
+    })
+
+    it('keeps the startup deadline running when a non-terminal event arrives first', async () => {
+      const onEvent = vi.fn()
+      const onLoad = vi.fn()
+      const { getByTestId, getByText } = render(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onLoad={onLoad}
+          startupTimeoutMs={300}
+        />
+      )
+
+      await waitForWebView()
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Authenticate?connectorId=test-connector',
+        })
+      })
+
+      // Only Load or a terminal exit ends the startup window, so the loading
+      // overlay stays until one of them arrives.
+      expect(getByTestId('loading-overlay')).toBeTruthy()
+
+      await waitFor(() => expect(getByText('Exit')).toBeTruthy(), { timeout: 2000 })
+      expect(onEvent).toHaveBeenCalledWith(
+        ConnectorSDKEventType.ExitError,
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'startup_timeout' }),
+        })
+      )
+      expect(onLoad).not.toHaveBeenCalled()
     })
 
     it('shows a timeout without closing the Connector, then notifies on Exit', async () => {
@@ -1706,6 +1784,7 @@ describe('QuilttConnector', () => {
       act(() => {
         capturedWebViewProps.onMessage({
           nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
             data: JSON.stringify({ source: 'quiltt', type: 'startup_state', booted: true }),
           },
         })
@@ -1931,7 +2010,10 @@ describe('QuilttConnector', () => {
 
       act(() => {
         capturedWebViewProps.onMessage({
-          nativeEvent: { data: JSON.stringify(monitor.posted[0]) },
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            data: JSON.stringify(monitor.posted[0]),
+          },
         })
       })
 

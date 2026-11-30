@@ -318,17 +318,22 @@ export const checkConnectorUrl = async (
   const deadline = new AbortController()
   const deadlineTimer = setTimeout(() => deadline.abort(), PREFLIGHT_DEADLINE_MS)
 
-  const report = async (
+  // Telemetry must not hold the verdict: `notify` performs a network request,
+  // and waiting on it would keep the error screen behind the loading state past
+  // the preflight deadline. `notify` already contains its own failures.
+  const report = (
     errorCode: ConnectorSDKStartupErrorCode,
     statusCode?: number,
     failedUrl?: string
   ) => {
-    await errorReporter.notify(new Error(`Connector preflight failed: ${errorCode}`), {
-      connectorUrl,
-      errorCode,
-      statusCode,
-      failedUrl,
-    })
+    void errorReporter
+      .notify(new Error(`Connector preflight failed: ${errorCode}`), {
+        connectorUrl,
+        errorCode,
+        statusCode,
+        failedUrl,
+      })
+      .catch(() => {})
   }
 
   try {
@@ -338,7 +343,7 @@ export const checkConnectorUrl = async (
     } catch (error) {
       if (error instanceof PreflightAbortError) {
         const errorMessage = 'The Connector did not respond in time.'
-        await report('preflight_failed')
+        report('preflight_failed')
         return { checked: true, error: errorMessage, errorCode: 'preflight_failed' }
       }
       throw error
@@ -346,7 +351,7 @@ export const checkConnectorUrl = async (
 
     if (document.kind === 'http') {
       const errorMessage = getErrorMessage(document.status)
-      await report('preflight_failed', document.status)
+      report('preflight_failed', document.status)
       return {
         checked: true,
         error: errorMessage,
@@ -362,7 +367,7 @@ export const checkConnectorUrl = async (
       const errorMessage = document.status
         ? getErrorMessage(document.status)
         : getErrorMessage(undefined, error)
-      await report('preflight_failed', document.status)
+      report('preflight_failed', document.status)
       return {
         checked: true,
         error: errorMessage,
@@ -379,7 +384,7 @@ export const checkConnectorUrl = async (
     } catch (error) {
       if (error instanceof PreflightAbortError) {
         const errorMessage = 'The Connector did not respond in time.'
-        await report('preflight_failed', document.status)
+        report('preflight_failed', document.status)
         return {
           checked: true,
           error: errorMessage,
@@ -394,7 +399,7 @@ export const checkConnectorUrl = async (
       const errorMessage = assetFailure.statusCode
         ? `A required Connector asset could not be loaded (HTTP ${assetFailure.statusCode}).`
         : 'A required Connector asset could not be loaded.'
-      await report('asset_load_failed', assetFailure.statusCode, assetFailure.url)
+      report('asset_load_failed', assetFailure.statusCode, assetFailure.url)
       return {
         checked: true,
         error: errorMessage,
@@ -407,7 +412,7 @@ export const checkConnectorUrl = async (
     return { checked: true }
   } catch (error) {
     const errorMessage = getErrorMessage(undefined, error instanceof Error ? error : undefined)
-    await report('preflight_failed')
+    report('preflight_failed')
     return {
       checked: true,
       error: errorMessage,

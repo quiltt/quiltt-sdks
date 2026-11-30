@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { extractConnectorAssetUrls, probeConnectorAssets } from '@/utils/connectorAssets'
+import {
+  checkConnectorUrl,
+  extractConnectorAssetUrls,
+  probeConnectorAssets,
+} from '@/utils/connectorAssets'
+import type { ErrorReporter } from '@/utils/error/ErrorReporter'
 
 const DOCUMENT_URL = 'https://example.quiltt.app/?mode=webview&agent=react-native'
 
@@ -199,5 +204,24 @@ describe('probeConnectorAssets', () => {
     controller.abort()
 
     await expect(probing).rejects.toMatchObject({ name: 'PreflightAbortError' })
+  })
+})
+
+describe('checkConnectorUrl', () => {
+  it('returns the verdict without waiting for the telemetry report', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue(new Response(null, { status: 404 }))
+
+    // A report that never settles must not hold the error screen behind the
+    // loading state.
+    const notify = vi.fn(() => new Promise<void>(() => {}))
+    const reporter = { notify } as unknown as ErrorReporter
+
+    await expect(checkConnectorUrl(DOCUMENT_URL, reporter)).resolves.toEqual({
+      checked: true,
+      error: 'An error occurred loading the Connector. Response status: 404',
+      errorCode: 'preflight_failed',
+      statusCode: 404,
+    })
+    expect(notify).toHaveBeenCalledTimes(1)
   })
 })
