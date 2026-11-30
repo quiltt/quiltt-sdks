@@ -5,6 +5,7 @@ import type { MockInstance } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 
+import vm from 'node:vm'
 import { ConnectorSDKEventType } from '@quiltt/core'
 
 import {
@@ -1342,6 +1343,54 @@ describe('QuilttConnector', () => {
       return injectJavaScript
     }
 
+    /**
+     * Runs the injected startup monitor in a sandbox with a fake `window` so
+     * its own listeners, URL trust checks, deduplication, and grace period are
+     * exercised rather than simulated from the outside.
+     */
+    const runStartupMonitor = () => {
+      const script = capturedWebViewProps.injectedJavaScriptBeforeContentLoaded as string
+      const posted: Array<Record<string, any>> = []
+      const timerDelays: number[] = []
+      const timers: Array<() => void> = []
+      const listeners = new Map<string, Array<(event: any) => void>>()
+
+      const addEventListener = (type: string, handler: (event: any) => void) => {
+        listeners.set(type, [...(listeners.get(type) ?? []), handler])
+      }
+
+      vm.runInNewContext(script, {
+        window: {
+          location: { href: 'https://test-connector.quiltt.app/?mode=webview' },
+          addEventListener,
+          setTimeout: (callback: () => void, ms: number) => {
+            timerDelays.push(ms)
+            timers.push(callback)
+          },
+          ReactNativeWebView: {
+            postMessage: (data: string) => posted.push(JSON.parse(data)),
+          },
+        },
+        document: { addEventListener },
+        URL,
+      })
+
+      const dispatch = (type: string, event: unknown) => {
+        for (const handler of listeners.get(type) ?? []) handler(event)
+      }
+
+      return {
+        posted,
+        timerDelays,
+        dispatchResourceError: (target: Record<string, unknown>) => dispatch('error', { target }),
+        dispatchPreloadError: (payload: Record<string, unknown>) =>
+          dispatch('vite:preloadError', { payload }),
+        runTimers: () => {
+          for (const timer of timers.splice(0)) timer()
+        },
+      }
+    }
+
     it('shows an error and notifies terminally when a declared asset is missing', async () => {
       mockConnectorDocument(FAILING_ASSET_URL)
 
@@ -1781,6 +1830,192 @@ describe('QuilttConnector', () => {
 
       await waitFor(() => expect(onLoad).toHaveBeenCalled())
       expect(queryByTestId('loading-overlay')).toBeNull()
+    })
+
+    it('reports a trusted asset error from the injected monitor after the grace period', async () => {
+      render(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+
+      const monitor = runStartupMonitor()
+      const assetUrl = 'https://cdn.quiltt.io/vite/assets/chunk-missing.js'
+
+      monitor.dispatchResourceError({ tagName: 'SCRIPT', src: assetUrl })
+
+      // The Connector's own recovery gets the first chance at the failure.
+      expect(monitor.timerDelays).toEqual([2000])
+      expect(monitor.posted).toEqual([])
+
+      monitor.runTimers()
+
+      expect(monitor.posted).toEqual([
+        {
+          source: 'quiltt',
+          type: 'startup_error',
+          code: 'asset_load_failed',
+          kind: 'resource',
+          url: assetUrl,
+          message: 'A required Connector asset could not be loaded.',
+        },
+      ])
+    })
+
+    it('ignores untrusted and non-asset errors in the injected monitor', async () => {
+      render(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+
+      const monitor = runStartupMonitor()
+
+      monitor.dispatchResourceError({
+        tagName: 'SCRIPT',
+        src: 'https://evil.example.com/vite/assets/chunk.js',
+      })
+      monitor.dispatchResourceError({
+        tagName: 'SCRIPT',
+        src: 'http://cdn.quiltt.io/vite/assets/chunk.js',
+      })
+      monitor.dispatchResourceError({
+        tagName: 'LINK',
+        rel: 'stylesheet',
+        href: 'https://cdn.quiltt.io/vite/assets/index.css',
+      })
+      monitor.dispatchResourceError({
+        tagName: 'IMG',
+        src: 'https://cdn.quiltt.io/vite/assets/chunk.js',
+      })
+      monitor.dispatchResourceError({})
+      monitor.runTimers()
+
+      expect(monitor.posted).toEqual([])
+
+      // An ignored event must not consume the single report slot.
+      monitor.dispatchResourceError({
+        tagName: 'LINK',
+        rel: 'modulepreload',
+        href: 'https://cdn.quiltt.io/vite/assets/entry.js',
+      })
+      monitor.runTimers()
+
+      expect(monitor.posted.map((message) => message.url)).toEqual([
+        'https://cdn.quiltt.io/vite/assets/entry.js',
+      ])
+    })
+
+    it('reports only the first trusted asset error from the injected monitor', async () => {
+      render(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+
+      const monitor = runStartupMonitor()
+      const preloadUrl = 'https://cdn.quiltt.io/vite/assets/entry.js'
+
+      monitor.dispatchPreloadError({ url: preloadUrl })
+      monitor.dispatchResourceError({
+        tagName: 'SCRIPT',
+        src: 'https://cdn.quiltt.io/vite/assets/chunk-later.js',
+      })
+      monitor.runTimers()
+
+      expect(monitor.posted).toHaveLength(1)
+      expect(monitor.posted[0]).toMatchObject({ kind: 'preload', url: preloadUrl })
+    })
+
+    it('shows the error screen for a failure reported by the injected monitor', async () => {
+      const onExitError = vi.fn()
+      const { getByText } = render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+      await waitForWebView()
+
+      const monitor = runStartupMonitor()
+      const assetUrl = 'https://cdn.quiltt.io/vite/assets/chunk-missing.js'
+
+      monitor.dispatchResourceError({ tagName: 'SCRIPT', src: assetUrl })
+      monitor.runTimers()
+
+      act(() => {
+        capturedWebViewProps.onMessage({
+          nativeEvent: { data: JSON.stringify(monitor.posted[0]) },
+        })
+      })
+
+      await waitFor(() => expect(getByText('Try again')).toBeTruthy())
+      expect(onExitError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'asset_load_failed', url: assetUrl }),
+        })
+      )
+    })
+
+    it('keeps one startup deadline across parent rerenders', async () => {
+      const props = { ...defaultProps, startupTimeoutMs: 300 }
+      const { getByText, rerender } = render(
+        <QuilttConnector {...props} onEvent={() => {}} onExitError={() => {}} />
+      )
+
+      await waitForWebView()
+
+      // New inline handlers on every render must not extend the deadline.
+      for (let index = 0; index < 8; index++) {
+        rerender(<QuilttConnector {...props} onEvent={() => {}} onExitError={() => {}} />)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+
+      expect(getByText('Exit')).toBeTruthy()
+    })
+
+    it('surfaces a failure from a new document after an earlier one loaded', async () => {
+      const onLoad = vi.fn()
+      const onExitError = vi.fn()
+      const { getByText, rerender } = render(
+        <QuilttConnector {...defaultProps} onLoad={onLoad} onExitError={onExitError} />
+      )
+
+      await waitForWebView()
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+      await waitFor(() => expect(onLoad).toHaveBeenCalled())
+
+      // A theme change reloads the WebView with a new `source`.
+      rerender(<QuilttConnector {...defaultProps} themeMode="light" onExitError={onExitError} />)
+      await waitFor(() => expect(capturedWebViewProps.source.uri).toContain('theme_mode=light'))
+
+      act(() => {
+        capturedWebViewProps.onError({
+          nativeEvent: {
+            code: -1,
+            description: 'The second document failed to load.',
+            url: 'https://test-connector.quiltt.app/',
+          },
+        })
+      })
+
+      await waitFor(() => expect(getByText('Exit')).toBeTruthy())
+      fireEvent.press(getByText('Exit'))
+      expect(onExitError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'webview_failed' }),
+        })
+      )
+    })
+
+    it('clears a failed preflight when the connector changes', async () => {
+      fetchSpy.mockImplementation((input: any) =>
+        Promise.resolve(
+          new Response('', { status: String(input).includes('broken-connector') ? 404 : 200 })
+        )
+      )
+
+      const { queryByTestId, rerender } = render(
+        <QuilttConnector {...defaultProps} connectorId="broken-connector" />
+      )
+
+      await waitFor(() => expect(queryByTestId('error-screen')).toBeTruthy())
+
+      rerender(<QuilttConnector {...defaultProps} connectorId="fixed-connector" />)
+
+      await waitFor(() => expect(queryByTestId('loading-screen')).toBeNull())
+      expect(queryByTestId('error-screen')).toBeNull()
+      expect(capturedWebViewProps.source.uri).toContain('https://fixed-connector.quiltt.app')
     })
   })
 })

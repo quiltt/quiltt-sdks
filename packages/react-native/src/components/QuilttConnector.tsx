@@ -523,6 +523,14 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       [clearStartupTimer, connectorId, onEvent, onExit, onExitError, reportStartupFailure]
     )
 
+    // The readiness watchdog reads this instead of depending on the callback
+    // identity: a parent rerender with new inline handlers must not restart the
+    // timeout, or a failed startup can be postponed indefinitely.
+    const notifyStartupFailureRef = useRef(notifyStartupFailure)
+    useEffect(() => {
+      notifyStartupFailureRef.current = notifyStartupFailure
+    }, [notifyStartupFailure])
+
     const handleExit = useCallback(
       (failure: ConnectorSDKCallbackError) => {
         if (exitNotifiedRef.current) return
@@ -850,8 +858,37 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       })
     }, [preflightFailure, notifyStartupFailure])
 
+    // A new `source` starts a new document, so per-document startup state must
+    // not carry over: a stale `handshakeRef`/`loadedRef` makes the watchdog and
+    // the native error handlers ignore the new document's failures, and a stale
+    // preflight verdict would keep showing the previous URL's result.
+    //
+    // Declared after the preflight notifier so that notifier still sees the
+    // previous verdict as already reported during the commit that changes the
+    // URL.
+    const documentUrlRef = useRef(connectorUrl)
+    useEffect(() => {
+      if (documentUrlRef.current === connectorUrl) return
+      documentUrlRef.current = connectorUrl
+
+      clearStartupTimer()
+      handshakeRef.current = false
+      loadedRef.current = false
+      failureNotifiedRef.current = false
+      exitNotifiedRef.current = false
+      setStartupResolved(false)
+      setStartupFailure(null)
+      // A failing preflight verdict belongs to the old URL and would otherwise
+      // keep the error screen up (the preflight never re-runs once checked). A
+      // passing verdict is best-effort, so keep it rather than tearing the
+      // WebView down on every theme change.
+      setPreFlightCheck((current) => (current.error ? { checked: false } : current))
+    }, [clearStartupTimer, connectorUrl])
+
     // Readiness watchdog: a page that never sends Load must not leave the user
-    // on a native loading screen forever.
+    // on a native loading screen forever. The deadline belongs to the startup
+    // attempt, so callback identity is deliberately absent from the
+    // dependencies.
     useEffect(() => {
       if (!preFlightCheck.checked || preFlightCheck.error || !connectorUrl || !errorReporter) return
       if (startupResolved || startupFailure || loadedRef.current) return
@@ -859,7 +896,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       const timer = setTimeout(() => {
         if (loadedRef.current || startupResolved) return
 
-        notifyStartupFailure(
+        notifyStartupFailureRef.current(
           {
             code: 'startup_timeout',
             message: 'The Connector did not finish loading. Check your connection and try again.',
@@ -878,7 +915,6 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     }, [
       connectorUrl,
       errorReporter,
-      notifyStartupFailure,
       preFlightCheck.checked,
       preFlightCheck.error,
       startupFailure,

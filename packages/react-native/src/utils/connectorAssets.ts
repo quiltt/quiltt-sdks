@@ -236,9 +236,14 @@ const probeAsset = async (
 }
 
 /**
- * Check every declared asset in parallel. Returns the first failure, or null
- * when all assets exist (or cannot be verified). Throws `PreflightAbortError`
- * if the overall deadline fires.
+ * Check every declared asset in parallel. Returns the first confirmed failure,
+ * or null when all assets exist (or cannot be verified). Throws
+ * `PreflightAbortError` if the overall deadline fires.
+ *
+ * A confirmed failure outranks an abort: when the deadline cancels one probe
+ * while another has already returned a 404, the 404 is the actionable result —
+ * losing it would downgrade `asset_load_failed` (retryable, carries the URL) to
+ * a generic `preflight_failed` timeout.
  */
 export const probeConnectorAssets = async (
   assetUrls: string[],
@@ -246,8 +251,20 @@ export const probeConnectorAssets = async (
 ): Promise<{ url: string; statusCode?: number } | null> => {
   if (assetUrls.length === 0) return null
 
-  const results = await Promise.all(assetUrls.map((url) => probeAsset(url, deadline)))
-  return results.find((result) => result !== null) ?? null
+  const results = await Promise.allSettled(assetUrls.map((url) => probeAsset(url, deadline)))
+
+  const confirmedFailure = results.find(
+    (result): result is PromiseFulfilledResult<{ url: string; statusCode?: number }> =>
+      result.status === 'fulfilled' && result.value !== null
+  )
+  if (confirmedFailure) return confirmedFailure.value
+
+  const aborted = results.find(
+    (result): result is PromiseRejectedResult => result.status === 'rejected'
+  )
+  if (aborted) throw aborted.reason
+
+  return null
 }
 
 const fetchDocument = async (

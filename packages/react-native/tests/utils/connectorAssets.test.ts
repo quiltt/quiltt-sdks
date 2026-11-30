@@ -161,4 +161,43 @@ describe('probeConnectorAssets', () => {
       statusCode: 503,
     })
   })
+
+  it('keeps a confirmed failure when the deadline aborts another probe', async () => {
+    const controller = new AbortController()
+
+    vi.spyOn(global, 'fetch').mockImplementation((input: any, init?: any) => {
+      if (String(input) === assets[0]) return Promise.resolve(new Response(null, { status: 404 }))
+
+      // Stays pending until the overall deadline cancels it, like a slow CDN.
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'))
+        })
+      })
+    })
+
+    const probing = probeConnectorAssets(assets, controller.signal)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    controller.abort()
+
+    await expect(probing).resolves.toEqual({ url: assets[0], statusCode: 404 })
+  })
+
+  it('aborts when the deadline fires and no probe reached a confirmed result', async () => {
+    const controller = new AbortController()
+
+    vi.spyOn(global, 'fetch').mockImplementation((_input: any, init?: any) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'))
+        })
+      })
+    })
+
+    const probing = probeConnectorAssets(assets, controller.signal)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    controller.abort()
+
+    await expect(probing).rejects.toMatchObject({ name: 'PreflightAbortError' })
+  })
 })
