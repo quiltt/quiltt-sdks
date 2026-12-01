@@ -1926,6 +1926,45 @@ describe('QuilttConnector', () => {
       )
     })
 
+    it('clears the timeout screen when a held handshake commits', async () => {
+      const onLoad = vi.fn()
+      const { getByText, queryByTestId } = render(
+        <QuilttConnector {...defaultProps} onLoad={onLoad} startupTimeoutMs={50} />
+      )
+
+      await waitForWebView()
+      await waitFor(() => expect(getByText('Exit')).toBeTruthy(), { timeout: 2000 })
+      setWebViewRef()
+
+      // The genuine handshake arrived while the initial navigation was still in
+      // flight, so it was held until the document committed.
+      act(() => {
+        capturedWebViewProps.onLoadStart({
+          nativeEvent: { url: CONNECTOR_DOCUMENT_URL },
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+
+      await waitFor(() => expect(onLoad).toHaveBeenCalled())
+      expect(queryByTestId('error-screen')).toBeNull()
+    })
+
     it('delivers the session once the Connector commits after a redirect', async () => {
       const onLoad = vi.fn()
       render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)

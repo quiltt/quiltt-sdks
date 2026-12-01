@@ -617,8 +617,11 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
             // A held handshake cannot prove the Connector booted, only that it
             // committed, so it stops the timeout without marking the document
             // loaded: the error handlers and the failure report stay armed.
+            // The committed document does clear a timeout screen, which would
+            // otherwise keep covering a Connector that just finished loading.
             clearStartupTimer()
             setStartupResolved(true)
+            setStartupFailure(null)
             // No-op in a document that already received its options.
             initInjectedJavaScript()
             onEvent?.(ConnectorSDKEventType.Load, pending)
