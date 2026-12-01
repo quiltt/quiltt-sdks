@@ -1698,6 +1698,24 @@ describe('QuilttConnector', () => {
       )
     })
 
+    const optionsScripts = (injectJavaScript: ReturnType<typeof vi.fn>) =>
+      injectJavaScript.mock.calls
+        .map(([script]) => String(script))
+        .filter((script) => script.includes("type: 'Options'"))
+
+    const runOptionsScript = (script: string, origin: string) => {
+      const posted: Array<Record<string, unknown>> = []
+
+      vm.runInNewContext(script, {
+        window: {
+          location: { origin },
+          postMessage: (options: Record<string, unknown>) => posted.push(options),
+        },
+      })
+
+      return posted
+    }
+
     it('does not hand the session to a page that has not committed', async () => {
       const onLoad = vi.fn()
       render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
@@ -1717,7 +1735,6 @@ describe('QuilttConnector', () => {
           url: 'quilttconnector://Load?connectorId=test-connector',
         })
       })
-      await waitFor(() => expect(onLoad).toHaveBeenCalled())
 
       act(() => {
         capturedWebViewProps.onLoadEnd({
@@ -1733,11 +1750,54 @@ describe('QuilttConnector', () => {
       })
       await new Promise((resolve) => setTimeout(resolve, 50))
 
-      expect(
-        injectJavaScript.mock.calls.some(([script]) =>
-          String(script).includes("token: 'test-token'")
-        )
-      ).toBe(false)
+      // The host is never told the Connector loaded.
+      expect(onLoad).not.toHaveBeenCalled()
+
+      // The script does run on whichever page is on screen, but refuses an
+      // off-origin document.
+      const scripts = optionsScripts(injectJavaScript)
+      expect(scripts.length).toBeGreaterThan(0)
+      for (const script of scripts) {
+        expect(runOptionsScript(script, 'https://plaid.example')).toEqual([])
+      }
+    })
+
+    it('does not trust a handshake while a navigation is in flight', async () => {
+      const onLoad = vi.fn()
+      render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
+
+      await waitForWebView()
+      setWebViewRef()
+
+      // A third-party page has committed.
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: 'https://plaid.example/oauth',
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+
+      // It starts a navigation to the Connector origin and keeps firing the
+      // handshake while that navigation is still in flight.
+      act(() => {
+        capturedWebViewProps.onLoadStart({
+          nativeEvent: { url: CONNECTOR_DOCUMENT_URL },
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(onLoad).not.toHaveBeenCalled()
     })
 
     it('delivers the session once the Connector commits after a redirect', async () => {
@@ -1759,8 +1819,9 @@ describe('QuilttConnector', () => {
           url: 'quilttconnector://Load?connectorId=test-connector',
         })
       })
-      await waitFor(() => expect(onLoad).toHaveBeenCalled())
-      expect(injectJavaScript).not.toHaveBeenCalled()
+
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(onLoad).not.toHaveBeenCalled()
 
       act(() => {
         capturedWebViewProps.onLoadEnd({
@@ -1775,7 +1836,37 @@ describe('QuilttConnector', () => {
         })
       })
 
-      expect(injectJavaScript).toHaveBeenCalledWith(expect.stringContaining("token: 'test-token'"))
+      await waitFor(() => expect(onLoad).toHaveBeenCalled())
+      const delivered = runOptionsScript(
+        optionsScripts(injectJavaScript).at(-1) as string,
+        'https://test-connector.quiltt.app'
+      )
+      expect(delivered).toEqual([
+        expect.objectContaining({ source: 'quiltt', type: 'Options', token: 'test-token' }),
+      ])
+    })
+
+    it('only hands the session to the Connector origin', async () => {
+      render(<QuilttConnector {...defaultProps} />)
+
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+
+      await waitFor(() => expect(injectJavaScript).toHaveBeenCalled())
+      const [script] = optionsScripts(injectJavaScript)
+
+      // The script runs in whichever document is on screen: it posts to the
+      // Connector and to nothing else.
+      expect(runOptionsScript(script, 'https://attacker.example')).toEqual([])
+      expect(runOptionsScript(script, 'https://test-connector.quiltt.app')).toEqual([
+        expect.objectContaining({ source: 'quiltt', type: 'Options', token: 'test-token' }),
+      ])
     })
 
     it('drops an untrusted URL reported by a native WebView error', async () => {
