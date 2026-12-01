@@ -1615,6 +1615,89 @@ describe('QuilttConnector', () => {
       expect(metadata.error.url).toBeUndefined()
     })
 
+    it('ignores a bridge event sent by a page that is not the Connector', async () => {
+      const onExitError = vi.fn()
+      render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+
+      await waitForWebView()
+
+      // iOS reports the document that initiated the navigation.
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://ExitError?reason=asset_load_failed',
+          isTopFrame: true,
+          mainDocumentURL: 'https://plaid.example/oauth',
+        })
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(onExitError).not.toHaveBeenCalled()
+    })
+
+    it('ignores a bridge event once a non-Connector document has committed', async () => {
+      const onExitSuccess = vi.fn()
+      render(<QuilttConnector {...defaultProps} onExitSuccess={onExitSuccess} />)
+
+      await waitForWebView()
+
+      // Android reports no initiating document, so the committed page is the
+      // only sender signal available.
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: 'https://plaid.example/oauth',
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://ExitSuccess?connectionId=abc',
+        })
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(onExitSuccess).not.toHaveBeenCalled()
+    })
+
+    it('accepts a bridge event once the Connector document has committed', async () => {
+      const onExitSuccess = vi.fn()
+      render(<QuilttConnector {...defaultProps} onExitSuccess={onExitSuccess} />)
+
+      await waitForWebView()
+
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://ExitSuccess?connectionId=abc',
+        })
+      })
+
+      await waitFor(() =>
+        expect(onExitSuccess).toHaveBeenCalledWith({
+          connectorId: 'test-connector',
+          connectionId: 'abc',
+        })
+      )
+    })
+
     it('does not fire terminal callbacks twice when the page also signals the failure', async () => {
       const onExitError = vi.fn()
       const onExit = vi.fn()

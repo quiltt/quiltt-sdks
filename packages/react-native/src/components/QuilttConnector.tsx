@@ -23,6 +23,7 @@ import type {
   WebViewErrorEvent,
   WebViewHttpErrorEvent,
   WebViewMessageEvent,
+  WebViewNavigationEvent,
 } from 'react-native-webview/lib/WebViewTypes'
 
 import {
@@ -329,6 +330,11 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const loadedRef = useRef(false)
     const failureNotifiedRef = useRef(false)
     const exitNotifiedRef = useRef(false)
+    // The document the WebView has committed to. Android reports only the
+    // navigation target on the bridge, never the document that initiated it, so
+    // this is the only way to tell the Connector apart from the third-party
+    // pages the WebView also hosts during OAuth.
+    const committedDocumentUrlRef = useRef<string | null>(null)
 
     const effectiveAppLauncherUrl = appLauncherUrl ?? ''
 
@@ -363,7 +369,13 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     })();
   `
 
-    const onLoadEnd = useCallback(() => {
+    const onLoadEnd = useCallback((event?: WebViewNavigationEvent | WebViewErrorEvent) => {
+      // Only a completed load replaces the committed document; a failed
+      // provisional load leaves the previous page on screen.
+      if (event && !('description' in event.nativeEvent)) {
+        committedDocumentUrlRef.current = event.nativeEvent.url
+      }
+
       if (Platform.OS === 'ios') {
         webViewRef.current?.injectJavaScript(disableHeaderScrollScript)
       }
@@ -399,6 +411,32 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
 
         try {
           return new URL(messageUrl).origin === connectorOrigin
+        } catch {
+          return false
+        }
+      },
+      [connectorOrigin]
+    )
+
+    // The `quilttconnector://` scheme is a plain navigation, so any page the
+    // WebView displays can fire one. Only the Connector document may drive the
+    // bridge; otherwise an OAuth page could forge an exit and, with `reason`,
+    // fake an `asset_load_failed` result.
+    const isTrustedEventSender = useCallback(
+      (request: ShouldStartLoadRequest) => {
+        if (!connectorOrigin) return false
+
+        // A subframe has no business driving the Connector.
+        if (request.isTopFrame === false) return false
+
+        // iOS reports the initiating document; elsewhere fall back to the last
+        // committed one. `undefined` means nothing has committed yet, and the
+        // only URL the WebView has opened with is the Connector.
+        const senderUrl = request.mainDocumentURL ?? committedDocumentUrlRef.current
+        if (!senderUrl) return true
+
+        try {
+          return new URL(senderUrl).origin === connectorOrigin
         } catch {
           return false
         }
@@ -799,7 +837,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         const url = new URL(request.url)
 
         if (isQuilttEvent(url)) {
-          handleQuilttEvent(url)
+          if (isTrustedEventSender(request)) handleQuilttEvent(url)
           return false
         }
 
@@ -817,7 +855,16 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         })
         return false
       },
-      [connectorId, handleQuilttEvent, isQuilttEvent, onEvent, onExit, onExitError, shouldRender]
+      [
+        connectorId,
+        handleQuilttEvent,
+        isQuilttEvent,
+        isTrustedEventSender,
+        onEvent,
+        onExit,
+        onExitError,
+        shouldRender,
+      ]
     )
 
     // Expose method to handle OAuth callbacks from parent component
@@ -909,6 +956,8 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       loadedRef.current = false
       failureNotifiedRef.current = false
       exitNotifiedRef.current = false
+      // The WebView remounts on a new `source`, so nothing has committed yet.
+      committedDocumentUrlRef.current = null
       setStartupResolved(false)
       setStartupFailure(null)
       // A failing preflight verdict belongs to the old URL and would otherwise
