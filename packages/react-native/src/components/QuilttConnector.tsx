@@ -177,6 +177,16 @@ const BOOT_MARKER_CHECK_SCRIPT = `
 true;
 `
 
+const TERMINAL_EVENT_TYPES = new Set(['ExitError', 'ExitAbort', 'ExitSuccess'])
+
+const isTerminalEvent = (eventType: string) => TERMINAL_EVENT_TYPES.has(eventType)
+
+/**
+ * Bound on events buffered while a navigation is in flight: they only replay
+ * for the Connector, and a misspelled or hostile page must not grow the queue.
+ */
+const MAX_PENDING_EVENTS = 8
+
 const parseMetadata = (url: URL, connectorId: string): ConnectorSDKCallbackMetadata => {
   const metadata: ConnectorSDKCallbackMetadata = {
     connectorId: url.searchParams.get('connectorId') ?? connectorId,
@@ -333,7 +343,11 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     // Android reports only the navigation target, so while a navigation is in
     // flight the page on screen may still be the previous (off-origin) one.
     const navigationInFlightRef = useRef(false)
-    const pendingLoadMetadataRef = useRef<ConnectorSDKCallbackMetadata | null>(null)
+    // Events that arrived while the sender could not be confirmed yet.
+    const pendingEventsRef = useRef<string[]>([])
+    // Replays buffered events once the committed document is known; assigned
+    // below because `onLoadEnd` is declared before the handler.
+    const handleQuilttEventRef = useRef<((url: URL, trusted: boolean) => void) | null>(null)
     // The document the WebView has committed to. Android reports only the
     // navigation target on the bridge, never the document that initiated it, so
     // this is the only way to tell the Connector apart from the third-party
@@ -582,7 +596,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       // The page on screen is still the previous one while this navigation is
       // in flight, so its sender cannot be trusted until the load settles.
       navigationInFlightRef.current = true
-      pendingLoadMetadataRef.current = null
+      pendingEventsRef.current = []
     }, [])
 
     const onLoadEnd = useCallback(
@@ -594,20 +608,17 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         if (event && !('description' in event.nativeEvent)) {
           rememberDocument(event.nativeEvent.url)
 
-          const pending = pendingLoadMetadataRef.current
-          pendingLoadMetadataRef.current = null
+          const pending = pendingEventsRef.current
+          pendingEventsRef.current = []
 
-          // A handshake that arrived while the document was still uncommitted
-          // (a redirect chain back to the Connector) could not be told apart
-          // from a forgery until now.
-          if (pending && isConnectorDocumentUrl(committedDocumentUrlRef.current ?? undefined)) {
-            markStartupSettled()
-            loadedRef.current = true
-            setStartupFailure(null)
-            // No-op in a document that already received its options.
-            initInjectedJavaScript()
-            onEvent?.(ConnectorSDKEventType.Load, pending)
-            onLoad?.(pending)
+          // Handshakes and exits that arrived while the document was still
+          // uncommitted (a redirect chain back to the Connector, or a failure
+          // that beat the load event) could not be told apart from a forgery
+          // until now. Nothing is replayed unless the sender was the Connector.
+          if (isConnectorDocumentUrl(committedDocumentUrlRef.current ?? undefined)) {
+            for (const pendingUrl of pending) {
+              handleQuilttEventRef.current?.(new URL(pendingUrl), true)
+            }
           }
         }
 
@@ -615,14 +626,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           webViewRef.current?.injectJavaScript(disableHeaderScrollScript)
         }
       },
-      [
-        initInjectedJavaScript,
-        isConnectorDocumentUrl,
-        markStartupSettled,
-        onEvent,
-        onLoad,
-        rememberDocument,
-      ]
+      [isConnectorDocumentUrl, rememberDocument]
     )
 
     const reportStartupFailure = useCallback(
@@ -801,19 +805,23 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         const metadata = parseMetadata(url, connectorId)
 
         if (!trusted) {
-          if (eventType !== 'Load') return
+          // The sender may be the Connector on its way back through a redirect,
+          // or a page that is not. Hold what the host can act on until the
+          // document commits; `onLoadEnd` replays it only for the Connector.
+          if (eventType === 'Load' || isTerminalEvent(eventType)) {
+            if (pendingEventsRef.current.length < MAX_PENDING_EVENTS) {
+              pendingEventsRef.current.push(url.toString())
+            }
+          }
 
-          // A handshake from a sender we cannot confirm is either a redirect
-          // chain back to the Connector or a forgery. The options script only
-          // runs in a Connector document, so delivering them here is safe; the
-          // callback is held until `onLoadEnd` confirms the sender.
-          pendingLoadMetadataRef.current = metadata
-          initInjectedJavaScript()
+          // The options script only posts from a Connector document, so
+          // delivering them here is safe and keeps the session prompt.
+          if (eventType === 'Load') initInjectedJavaScript()
+
           return
         }
 
-        const isExitEvent =
-          eventType === 'ExitError' || eventType === 'ExitAbort' || eventType === 'ExitSuccess'
+        const isExitEvent = isTerminalEvent(eventType)
 
         // Only the Load handshake or a terminal exit ends the startup window.
         // An earlier event (Authenticate, Navigate, or an unknown one) must not
@@ -929,6 +937,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         onLoad,
       ]
     )
+
+    useEffect(() => {
+      handleQuilttEventRef.current = handleQuilttEvent
+    }, [handleQuilttEvent])
 
     const requestHandler = useCallback(
       (request: ShouldStartLoadRequest) => {
@@ -1055,7 +1067,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       failureNotifiedRef.current = false
       exitNotifiedRef.current = false
       navigationInFlightRef.current = false
-      pendingLoadMetadataRef.current = null
+      pendingEventsRef.current = []
       // The WebView remounts on a new `source`, which is the only document it
       // opens with until that load starts.
       committedDocumentUrlRef.current = connectorUrl

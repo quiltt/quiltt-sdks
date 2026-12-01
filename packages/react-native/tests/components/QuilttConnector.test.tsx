@@ -1800,6 +1800,49 @@ describe('QuilttConnector', () => {
       expect(onLoad).not.toHaveBeenCalled()
     })
 
+    it('replays an exit that arrives before the Connector document finishes loading', async () => {
+      const onExitError = vi.fn()
+      const { getByText } = render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+
+      await waitForWebView()
+      setWebViewRef()
+
+      // The page fails while its own load event is still pending.
+      act(() => {
+        capturedWebViewProps.onLoadStart({
+          nativeEvent: { url: CONNECTOR_DOCUMENT_URL },
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://ExitError?reason=asset_load_failed',
+        })
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(onExitError).not.toHaveBeenCalled()
+
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+
+      await waitFor(() => expect(getByText('Try again')).toBeTruthy())
+      expect(onExitError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'asset_load_failed' }),
+        })
+      )
+    })
+
     it('delivers the session once the Connector commits after a redirect', async () => {
       const onLoad = vi.fn()
       render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
