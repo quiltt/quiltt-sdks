@@ -1591,6 +1591,30 @@ describe('QuilttConnector', () => {
       expect(onExitError).toHaveBeenCalledWith(expectedMetadata)
     })
 
+    it('drops an untrusted URL from a platform-sent ExitError', async () => {
+      const onExitError = vi.fn()
+      const { getByText } = render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+
+      await waitForWebView()
+
+      // Any page in the WebView can navigate to a `quilttconnector://` URL, so
+      // the connection it reports is attacker-controlled.
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: `quilttconnector://ExitError?reason=asset_load_failed&url=${encodeURIComponent('https://attacker.example/payload')}`,
+        })
+      })
+
+      await waitFor(() => expect(getByText('Try again')).toBeTruthy())
+
+      const [metadata] = onExitError.mock.calls[0]
+      expect(metadata.error).toMatchObject({
+        code: 'asset_load_failed',
+        message: 'A required Connector asset could not be loaded.',
+      })
+      expect(metadata.error.url).toBeUndefined()
+    })
+
     it('does not fire terminal callbacks twice when the page also signals the failure', async () => {
       const onExitError = vi.fn()
       const onExit = vi.fn()

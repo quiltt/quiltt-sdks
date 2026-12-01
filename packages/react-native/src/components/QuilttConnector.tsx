@@ -195,10 +195,14 @@ const parseMetadata = (url: URL, connectorId: string): ConnectorSDKCallbackMetad
   const reason = url.searchParams.get('reason')
   if (reason) {
     const code = isStartupErrorCode(reason) ? reason : 'webview_failed'
+    // Any page in the WebView can navigate to a `quilttconnector://` URL, so
+    // this parameter is attacker-controlled. Keep it only when it names a real
+    // Quiltt asset, the same rule the message bridge applies.
+    const errorUrl = url.searchParams.get('url')
     metadata.error = {
       code,
       message: startupErrorMessage(code),
-      url: url.searchParams.get('url') ?? undefined,
+      url: errorUrl && isTrustedQuilttUrl(errorUrl) ? errorUrl : undefined,
     }
   }
 
