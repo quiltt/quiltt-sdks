@@ -365,9 +365,14 @@ therefore also required for Flutter releases.
 `release-mobile.yml` commits `chore: release vX.Y.Z` to `main`. It touches only the
 five platform version files (`build.gradle.kts`, `QuilttSdkVersion.kt`,
 `pubspec.yaml`, `quiltt_sdk_version.dart`, `QuilttSdkVersion.swift`), so every
-workflow that also triggers on `main` declares those paths under `paths-ignore`:
-a push that changes nothing else cannot break a build and does not re-run the full
-CI matrix.
+workflow that also triggers on `main` excludes them: a push that changes nothing
+else cannot break a build and does not re-run the full CI matrix.
+
+Workflows without a path filter (`ci-js.yml`, `tests-unit.yml`, `bundlewatch.yml`,
+`release-js.yml`) use `paths-ignore` for this. Workflows that already filter on
+`paths` negate the same files inside that list (`- "!packages/flutter/pubspec.yaml"`)
+instead — GitHub rejects a workflow that declares both `paths` and `paths-ignore`
+for one event, and silently schedules nothing for it.
 
 `[skip ci]` is deliberately **not** used for this. The skip instruction lives in
 the commit message, and the `flutter/v*` tag pushed right after points at that same
