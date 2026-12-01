@@ -1698,6 +1698,110 @@ describe('QuilttConnector', () => {
       )
     })
 
+    it('does not hand the session to a page that has not committed', async () => {
+      const onLoad = vi.fn()
+      render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
+
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+
+      // A page the Connector navigated to runs scripts before it commits, so it
+      // must not be able to ask for the session.
+      act(() => {
+        capturedWebViewProps.onLoadStart({
+          nativeEvent: { url: 'https://plaid.example/oauth' },
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+      await waitFor(() => expect(onLoad).toHaveBeenCalled())
+
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: 'https://plaid.example/oauth',
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(
+        injectJavaScript.mock.calls.some(([script]) =>
+          String(script).includes("token: 'test-token'")
+        )
+      ).toBe(false)
+    })
+
+    it('delivers the session once the Connector commits after a redirect', async () => {
+      const onLoad = vi.fn()
+      render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
+
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+
+      // The handshake arrives while the page that is still loading is the
+      // previous one (a redirect chain back to the Connector).
+      act(() => {
+        capturedWebViewProps.onLoadStart({
+          nativeEvent: { url: 'https://plaid.example/oauth' },
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+      await waitFor(() => expect(onLoad).toHaveBeenCalled())
+      expect(injectJavaScript).not.toHaveBeenCalled()
+
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+
+      expect(injectJavaScript).toHaveBeenCalledWith(expect.stringContaining("token: 'test-token'"))
+    })
+
+    it('drops an untrusted URL reported by a native WebView error', async () => {
+      const onExitError = vi.fn()
+      const { getByText } = render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+
+      await waitForWebView()
+
+      act(() => {
+        capturedWebViewProps.onHttpError({
+          nativeEvent: {
+            statusCode: 503,
+            description: 'Service Unavailable',
+            url: 'https://attacker.example/pixel?user=1',
+          },
+        })
+      })
+
+      await waitFor(() => expect(getByText('Exit')).toBeTruthy())
+      fireEvent.press(getByText('Exit'))
+
+      const [metadata] = onExitError.mock.calls[0]
+      expect(metadata.error.code).toBe('webview_failed')
+      expect(metadata.error.url).toBeUndefined()
+    })
+
     it('does not fire terminal callbacks twice when the page also signals the failure', async () => {
       const onExitError = vi.fn()
       const onExit = vi.fn()
