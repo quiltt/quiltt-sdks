@@ -67,16 +67,19 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 
 /**
  * Fetch with a per-request timeout, linked to the overall preflight deadline.
- * A request that exceeds its own budget rejects with an AbortError; a request
- * cancelled by the deadline rejects with `PreflightAbortError` so the caller
- * can classify it as a timeout rather than a network failure.
+ * The budget covers the response body read too: a server that sends headers and
+ * then stalls the body would otherwise outlive both the request timeout and the
+ * deadline. A request that exceeds its own budget rejects with an AbortError; a
+ * request cancelled by the deadline rejects with `PreflightAbortError` so the
+ * caller can classify it as a timeout rather than a network failure.
  */
-const fetchWithTimeout = async (
+const withRequestBudget = async <T>(
   input: string,
   init: RequestInit,
   timeoutMs: number,
-  deadline?: AbortSignal
-): Promise<Response> => {
+  deadline: AbortSignal | undefined,
+  handle: (response: Response) => Promise<T>
+): Promise<T> => {
   if (deadline?.aborted) throw new PreflightAbortError()
 
   const controller = new AbortController()
@@ -86,7 +89,8 @@ const fetchWithTimeout = async (
   deadline?.addEventListener('abort', onDeadlineAbort, { once: true })
 
   try {
-    return await fetch(input, { ...init, signal: controller.signal })
+    const response = await fetch(input, { ...init, signal: controller.signal })
+    return await handle(response)
   } catch (error) {
     if (deadline?.aborted) throw new PreflightAbortError()
     throw error
@@ -95,6 +99,14 @@ const fetchWithTimeout = async (
     deadline?.removeEventListener('abort', onDeadlineAbort)
   }
 }
+
+const fetchWithTimeout = (
+  input: string,
+  init: RequestInit,
+  timeoutMs: number,
+  deadline?: AbortSignal
+): Promise<Response> =>
+  withRequestBudget(input, init, timeoutMs, deadline, async (response) => response)
 
 const getAttribute = (tag: string, name: string): string | undefined => {
   const pattern = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i')
@@ -184,12 +196,9 @@ const fetchAssetStatus = async (
     deadline
   )
 
-  // Release the connection; bodies are irrelevant to an existence check.
-  try {
-    await response.text()
-  } catch {
-    // A failed body read does not change the status code we already have.
-  }
+  // Release the connection without waiting for a body we do not need: reading
+  // it would let a stalled body outlive the probe's own timeout.
+  void response.text().catch(() => {})
 
   return response.status
 }
@@ -251,20 +260,52 @@ export const probeConnectorAssets = async (
 ): Promise<{ url: string; statusCode?: number } | null> => {
   if (assetUrls.length === 0) return null
 
-  const results = await Promise.allSettled(assetUrls.map((url) => probeAsset(url, deadline)))
+  // A confirmed missing asset is the actionable result, so cancel the probes
+  // still running rather than holding the failure behind unrelated slow
+  // requests. Aborts only decide the outcome when no probe confirmed anything.
+  const probeDeadline = new AbortController()
+  const onDeadlineAbort = () => probeDeadline.abort()
+  deadline?.addEventListener('abort', onDeadlineAbort, { once: true })
 
-  const confirmedFailure = results.find(
-    (result): result is PromiseFulfilledResult<{ url: string; statusCode?: number }> =>
-      result.status === 'fulfilled' && result.value !== null
-  )
-  if (confirmedFailure) return confirmedFailure.value
+  try {
+    return await new Promise((resolve, reject) => {
+      let remaining = assetUrls.length
+      let rejection: unknown
+      let settled = false
 
-  const aborted = results.find(
-    (result): result is PromiseRejectedResult => result.status === 'rejected'
-  )
-  if (aborted) throw aborted.reason
+      // Give every probe the chance to settle before an abort decides the
+      // verdict, so a confirmed failure is never lost to a timeout.
+      const finish = () => {
+        if (settled || remaining > 0) return
+        settled = true
+        if (rejection) reject(rejection)
+        else resolve(null)
+      }
 
-  return null
+      for (const url of assetUrls) {
+        probeAsset(url, probeDeadline.signal).then(
+          (failure) => {
+            if (failure && !settled) {
+              settled = true
+              probeDeadline.abort()
+              resolve(failure)
+              return
+            }
+
+            remaining -= 1
+            finish()
+          },
+          (error) => {
+            rejection ??= error
+            remaining -= 1
+            finish()
+          }
+        )
+      }
+    })
+  } finally {
+    deadline?.removeEventListener('abort', onDeadlineAbort)
+  }
 }
 
 const fetchDocument = async (
@@ -278,23 +319,29 @@ const fetchDocument = async (
     if (attempt > 0) await sleep(PREFLIGHT_RETRY_DELAYS_MS[attempt - 1], deadline)
 
     try {
-      const response = await fetchWithTimeout(
+      const result = await withRequestBudget(
         connectorUrl,
         { method: 'GET' },
         HTML_PREFLIGHT_TIMEOUT_MS,
-        deadline
+        deadline,
+        async (response): Promise<DocumentResult | null> => {
+          lastStatus = response.status
+          if (response.ok) {
+            // The body read stays inside the request budget so a response that
+            // stalls after its headers cannot outlive the preflight deadline.
+            return { kind: 'ok', status: response.status, html: await response.text() }
+          }
+
+          if (!(response.status >= 500 || response.status === 408 || response.status === 429)) {
+            return { kind: 'http', status: response.status }
+          }
+
+          lastError = new Error(`Connector URL responded with status ${response.status}`)
+          return null
+        }
       )
 
-      lastStatus = response.status
-      if (response.ok) {
-        return { kind: 'ok', status: response.status, html: await response.text() }
-      }
-
-      if (!(response.status >= 500 || response.status === 408 || response.status === 429)) {
-        return { kind: 'http', status: response.status }
-      }
-
-      lastError = new Error(`Connector URL responded with status ${response.status}`)
+      if (result) return result
     } catch (error) {
       if (error instanceof PreflightAbortError) throw error
       lastError = error

@@ -630,6 +630,11 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         if (!isConnectorDocumentMessage(event.nativeEvent.url)) return
 
         if (message.type === 'startup_state') {
+          // The reply races the recovery it was meant to explain: a late Load
+          // that arrived after the check was injected already proves the
+          // handshake was not lost, so nothing is worth reporting.
+          if (loadedRef.current) return
+
           if (message.booted === true) {
             void errorReporter?.notify(
               new Error('Connector booted but the Load handshake was not received'),

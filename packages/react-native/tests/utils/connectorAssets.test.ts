@@ -167,6 +167,36 @@ describe('probeConnectorAssets', () => {
     })
   })
 
+  it('returns a confirmed failure without waiting for slower probes', async () => {
+    let slowProbeAborted = false
+
+    vi.spyOn(global, 'fetch').mockImplementation((input: any, init?: any) => {
+      if (String(input) === assets[0]) return Promise.resolve(new Response(null, { status: 404 }))
+
+      // A slow probe that only ever settles when its request is cancelled.
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          slowProbeAborted = true
+          reject(new DOMException('Aborted', 'AbortError'))
+        })
+      })
+    })
+
+    await expect(probeConnectorAssets(assets)).resolves.toEqual({
+      url: assets[0],
+      statusCode: 404,
+    })
+    expect(slowProbeAborted).toBe(true)
+  })
+
+  it('does not wait for a body it does not need', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(new ReadableStream({ start() {} }), { status: 200 })
+    )
+
+    await expect(probeConnectorAssets([assets[0]])).resolves.toBeNull()
+  })
+
   it('keeps a confirmed failure when the deadline aborts another probe', async () => {
     const controller = new AbortController()
 
@@ -223,5 +253,40 @@ describe('checkConnectorUrl', () => {
       statusCode: 404,
     })
     expect(notify).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a stalled response body inside the preflight deadline', async () => {
+    vi.useFakeTimers()
+
+    try {
+      vi.spyOn(global, 'fetch').mockImplementation((_input: any, init?: any) =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                init?.signal?.addEventListener('abort', () =>
+                  controller.error(new DOMException('Aborted', 'AbortError'))
+                )
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'text/html' } }
+          )
+        )
+      )
+
+      const notify = vi.fn(() => new Promise<void>(() => {}))
+      const reporter = { notify } as unknown as ErrorReporter
+
+      const verdict = checkConnectorUrl(DOCUMENT_URL, reporter)
+      const expected = expect(verdict).resolves.toMatchObject({
+        errorCode: 'preflight_failed',
+        error: 'The Connector did not respond in time.',
+      })
+
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expected
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

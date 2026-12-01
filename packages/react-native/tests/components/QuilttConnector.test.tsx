@@ -1908,6 +1908,41 @@ describe('QuilttConnector', () => {
       )
     })
 
+    it('does not report a lost handshake after a late Load recovers', async () => {
+      const onLoad = vi.fn()
+      render(<QuilttConnector {...defaultProps} onLoad={onLoad} startupTimeoutMs={50} />)
+
+      await waitForWebView()
+      await waitFor(() => expect(notifyMock).toHaveBeenCalled(), { timeout: 2000 })
+      setWebViewRef()
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+      await waitFor(() => expect(onLoad).toHaveBeenCalled())
+
+      // The boot-marker reply races the recovery it exists to explain.
+      act(() => {
+        capturedWebViewProps.onMessage({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            data: JSON.stringify({ source: 'quiltt', type: 'startup_state', booted: true }),
+          },
+        })
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(
+        notifyMock.mock.calls.some(
+          ([error]) =>
+            error instanceof Error &&
+            error.message === 'Connector booted but the Load handshake was not received'
+        )
+      ).toBe(false)
+    })
+
     it('recovers when Load arrives after the timeout screen is showing', async () => {
       const onLoad = vi.fn()
       const onExitError = vi.fn()
