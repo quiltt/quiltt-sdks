@@ -22,7 +22,7 @@
  * This script is an advisor, not a fatal gate. It runs as the first link of the
  * `publish` chain in package.json:
  *
- *   check:published && build:packages && changeset tag && pnpm -r publish
+ *   check:published && build:packages && publish-packages.ts
  *
  * so its exit code decides whether the release proceeds:
  *
@@ -33,6 +33,11 @@
  *   2 — no verdict could be reached (no publishable packages, packages
  *       disagreeing on a version, or the registry unreachable). Always fatal:
  *       a registry outage must never be mistaken for "nothing to publish".
+ *
+ * The verdict is advisory here, but it is also re-checked per package by
+ * publish-packages.ts, which skips versions that are already live and tolerates
+ * a `409 Conflict` rather than failing the run. That per-package check is what
+ * makes a re-run converge even when this probe reads a stale 404.
  *
  * The verdict is also written to `GITHUB_OUTPUT` (`check_ran` +
  * `should_publish`) when that is set, for anyone reading the run's outputs; the
@@ -63,6 +68,11 @@ const REGISTRY = process.env.REGISTRY_URL ?? 'https://registry.npmjs.org'
 
 const ATTEMPTS = 3
 const TIMEOUT_MS = 10_000
+// Registry reads lag behind writes: the 6.3.0 re-run probed a version that had
+// been published 66 seconds earlier and still got 404. Confirm "not found"
+// before concluding, otherwise the release republishes versions that are live.
+const NOT_FOUND_RETRIES = 3
+const NOT_FOUND_DELAY_MS = 15_000
 
 /**
  * Exit codes are a small contract with the `publish` chain in package.json.
@@ -159,12 +169,18 @@ async function statusOf(url: string): Promise<number | null> {
  */
 async function versionExists(name: string, version: string): Promise<boolean> {
   const url = `${REGISTRY}/${name.replace('/', '%2F')}/${version}`
+  let notFound = 0
 
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+  for (let attempt = 1; attempt <= ATTEMPTS + NOT_FOUND_RETRIES; attempt += 1) {
     const status = await statusOf(url)
 
     if (status === 200) return true
-    if (status === 404) return false
+    if (status === 404) {
+      notFound += 1
+      if (notFound > NOT_FOUND_RETRIES) return false
+      await sleep(NOT_FOUND_DELAY_MS)
+      continue
+    }
     if (status === 429 || (status !== null && status >= 500)) {
       // Rate limited or a transient registry error — back off and retry.
       await sleep(500 * 2 ** (attempt - 1))

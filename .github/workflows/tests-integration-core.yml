@@ -6,10 +6,34 @@ on:
       - main
     paths:
       - 'packages/core/**'
+    # Release jobs rewrite these five files with nothing but version strings; a
+    # commit touching only those cannot break a build, so it needs no CI.
+    paths-ignore:
+      - "packages/android/connector/build.gradle.kts"
+      - "packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"
+      - "packages/flutter/pubspec.yaml"
+      - "packages/flutter/lib/quiltt_sdk_version.dart"
+      - "packages/ios/Sources/QuilttConnector/QuilttSdkVersion.swift"
+      - "**/CHANGELOG.md"
   pull_request:
     paths:
       - 'packages/core/**'
+    # Release jobs rewrite these five files with nothing but version strings; a
+    # commit touching only those cannot break a build, so it needs no CI.
+    paths-ignore:
+      - "packages/android/connector/build.gradle.kts"
+      - "packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"
+      - "packages/flutter/pubspec.yaml"
+      - "packages/flutter/lib/quiltt_sdk_version.dart"
+      - "packages/ios/Sources/QuilttConnector/QuilttSdkVersion.swift"
+      - "**/CHANGELOG.md"
   workflow_dispatch:
+
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -17,6 +41,7 @@ permissions:
 jobs:
   test-core:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Placeholder
         run: echo 'No integration tests are defined for @quiltt/core yet.'

@@ -16,6 +16,7 @@ jobs:
   publish-flutter:
     name: Publish Flutter
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # No `environment:` on purpose. pub.dev only requires one when its automated
     # publishing config sets "Require GitHub Actions environment" — that is
     # currently unchecked, so declaring one would couple this workflow to a
@@ -64,7 +65,7 @@ jobs:
           fi
           echo "Release token is present and accepted by GitHub."
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
           token: ${{ secrets.RELEASE_GITHUB_TOKEN }}
@@ -95,7 +96,7 @@ jobs:
       # credential. Without it `dart pub publish` finds no credential and falls
       # back to interactive OAuth, which waits forever for a browser click that
       # never comes in CI.
-      - uses: flutter-actions/setup-pubdev-credentials@v1
+      - uses: flutter-actions/setup-pubdev-credentials@2bee905b7704ff12e0d8366e69253e8429438170 # v1.1
 
       - name: Install dependencies
         run: flutter pub get
@@ -142,7 +143,7 @@ jobs:
         run: dart pub publish --force
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: "flutter/v${{ steps.version.outputs.version }}"
           name: "Flutter SDK v${{ steps.version.outputs.version }}"
