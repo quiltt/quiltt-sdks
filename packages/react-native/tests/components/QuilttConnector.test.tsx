@@ -1874,6 +1874,58 @@ describe('QuilttConnector', () => {
       )
     })
 
+    it('keeps failure detection armed after replaying a held handshake', async () => {
+      const onEvent = vi.fn()
+      const { getByText } = render(<QuilttConnector {...defaultProps} onEvent={onEvent} />)
+
+      await waitForWebView()
+      setWebViewRef()
+
+      act(() => {
+        capturedWebViewProps.onLoadStart({
+          nativeEvent: { url: 'https://plaid.example/oauth' },
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+      onEvent.mockClear()
+
+      // The held handshake only proves the document committed, so a real
+      // failure after it must still surface.
+      act(() => {
+        capturedWebViewProps.onHttpError({
+          nativeEvent: {
+            statusCode: 503,
+            description: 'Service Unavailable',
+            url: 'https://test-connector.quiltt.app/',
+          },
+        })
+      })
+
+      await waitFor(() => expect(getByText('Exit')).toBeTruthy())
+      expect(onEvent).toHaveBeenCalledWith(
+        ConnectorSDKEventType.ExitError,
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'webview_failed', statusCode: 503 }),
+        })
+      )
+    })
+
     it('delivers the session once the Connector commits after a redirect', async () => {
       const onLoad = vi.fn()
       render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)

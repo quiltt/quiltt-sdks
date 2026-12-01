@@ -614,9 +614,11 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
             isConnectorDocumentUrl(committedDocumentUrlRef.current ?? undefined) &&
             !loadedRef.current
           ) {
-            markStartupSettled()
-            loadedRef.current = true
-            setStartupFailure(null)
+            // A held handshake cannot prove the Connector booted, only that it
+            // committed, so it stops the timeout without marking the document
+            // loaded: the error handlers and the failure report stay armed.
+            clearStartupTimer()
+            setStartupResolved(true)
             // No-op in a document that already received its options.
             initInjectedJavaScript()
             onEvent?.(ConnectorSDKEventType.Load, pending)
@@ -629,9 +631,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         }
       },
       [
+        clearStartupTimer,
         initInjectedJavaScript,
         isConnectorDocumentUrl,
-        markStartupSettled,
         onEvent,
         onLoad,
         rememberDocument,
