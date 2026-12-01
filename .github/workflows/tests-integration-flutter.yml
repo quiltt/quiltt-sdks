@@ -6,27 +6,25 @@ on:
       - main
     paths:
       - "packages/flutter/**"
-    # Release jobs rewrite these five files with nothing but version strings; a
-    # commit touching only those cannot break a build, so it needs no CI.
-    paths-ignore:
-      - "packages/android/connector/build.gradle.kts"
-      - "packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"
-      - "packages/flutter/pubspec.yaml"
-      - "packages/flutter/lib/quiltt_sdk_version.dart"
-      - "packages/ios/Sources/QuilttConnector/QuilttSdkVersion.swift"
-      - "**/CHANGELOG.md"
+      # Version-only files (see release-js.yml's `paths-ignore`) are negated
+      # here: GitHub rejects `paths` and `paths-ignore` on the same event.
+      - "!packages/android/connector/build.gradle.kts"
+      - "!packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"
+      - "!packages/flutter/pubspec.yaml"
+      - "!packages/flutter/lib/quiltt_sdk_version.dart"
+      - "!packages/ios/Sources/QuilttConnector/QuilttSdkVersion.swift"
+      - "!**/CHANGELOG.md"
   pull_request:
     paths:
       - "packages/flutter/**"
-    # Release jobs rewrite these five files with nothing but version strings; a
-    # commit touching only those cannot break a build, so it needs no CI.
-    paths-ignore:
-      - "packages/android/connector/build.gradle.kts"
-      - "packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"
-      - "packages/flutter/pubspec.yaml"
-      - "packages/flutter/lib/quiltt_sdk_version.dart"
-      - "packages/ios/Sources/QuilttConnector/QuilttSdkVersion.swift"
-      - "**/CHANGELOG.md"
+      # Version-only files (see release-js.yml's `paths-ignore`) are negated
+      # here: GitHub rejects `paths` and `paths-ignore` on the same event.
+      - "!packages/android/connector/build.gradle.kts"
+      - "!packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"
+      - "!packages/flutter/pubspec.yaml"
+      - "!packages/flutter/lib/quiltt_sdk_version.dart"
+      - "!packages/ios/Sources/QuilttConnector/QuilttSdkVersion.swift"
+      - "!**/CHANGELOG.md"
   workflow_dispatch:
 
 concurrency:
