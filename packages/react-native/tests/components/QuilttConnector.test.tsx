@@ -1800,28 +1800,26 @@ describe('QuilttConnector', () => {
       expect(onLoad).not.toHaveBeenCalled()
     })
 
-    it('replays an exit that arrives before the Connector document finishes loading', async () => {
-      const onExitError = vi.fn()
-      const { getByText } = render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+    it('does not replay an exit from a sender it could not confirm', async () => {
+      const onExitSuccess = vi.fn()
+      render(<QuilttConnector {...defaultProps} onExitSuccess={onExitSuccess} />)
 
       await waitForWebView()
       setWebViewRef()
 
-      // The page fails while its own load event is still pending.
+      // A page the WebView is showing queues a forged exit and then points the
+      // frame back at the Connector, so the commit that follows is not proof of
+      // who sent the event.
       act(() => {
         capturedWebViewProps.onLoadStart({
-          nativeEvent: { url: CONNECTOR_DOCUMENT_URL },
+          nativeEvent: { url: 'https://plaid.example/oauth' },
         })
       })
       act(() => {
         capturedWebViewProps.onShouldStartLoadWithRequest({
-          url: 'quilttconnector://ExitError?reason=asset_load_failed',
+          url: 'quilttconnector://ExitSuccess?connectionId=forged',
         })
       })
-
-      await new Promise((resolve) => setTimeout(resolve, 50))
-      expect(onExitError).not.toHaveBeenCalled()
-
       act(() => {
         capturedWebViewProps.onLoadEnd({
           nativeEvent: {
@@ -1834,11 +1832,44 @@ describe('QuilttConnector', () => {
           },
         })
       })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(onExitSuccess).not.toHaveBeenCalled()
+    })
+
+    it('still surfaces an early asset failure reported by the page', async () => {
+      const onExitError = vi.fn()
+      const { getByText } = render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+
+      await waitForWebView()
+      const assetUrl = 'https://cdn.quiltt.io/vite/assets/chunk-missing.js'
+
+      // The message bridge carries the posting document's origin, so a failure
+      // that arrives before the load event is still attributable.
+      act(() => {
+        capturedWebViewProps.onLoadStart({
+          nativeEvent: { url: CONNECTOR_DOCUMENT_URL },
+        })
+      })
+      act(() => {
+        capturedWebViewProps.onMessage({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            data: JSON.stringify({
+              source: 'quiltt',
+              type: 'startup_error',
+              code: 'asset_load_failed',
+              url: assetUrl,
+              message: 'A required Connector asset could not be loaded.',
+            }),
+          },
+        })
+      })
 
       await waitFor(() => expect(getByText('Try again')).toBeTruthy())
       expect(onExitError).toHaveBeenCalledWith(
         expect.objectContaining({
-          error: expect.objectContaining({ code: 'asset_load_failed' }),
+          error: expect.objectContaining({ code: 'asset_load_failed', url: assetUrl }),
         })
       )
     })
