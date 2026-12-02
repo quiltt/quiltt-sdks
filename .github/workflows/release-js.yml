@@ -4,8 +4,9 @@ on:
   push:
     branches:
       - main
-    # Release jobs rewrite these five files with nothing but version strings; a
-    # commit touching only those cannot break a build, so it needs no CI.
+    # Push only. `chore: release` rewrites these five files and is never part of
+    # a PR; a PR touching one of them must still run CI, because
+    # build.gradle.kts and the version sources are executable/compiled code.
     paths-ignore:
       - "packages/android/connector/build.gradle.kts"
       - "packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"

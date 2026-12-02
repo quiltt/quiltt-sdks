@@ -374,6 +374,12 @@ Workflows without a path filter (`ci-js.yml`, `tests-unit.yml`, `bundlewatch.yml
 instead — GitHub rejects a workflow that declares both `paths` and `paths-ignore`
 for one event, and silently schedules nothing for it.
 
+The exclusion applies to the **`push` trigger only**. A release commit is never
+part of a pull request, and these are not just version strings:
+`build.gradle.kts` is a Gradle build script that executes at build time, and the
+version constants are compiled source. A PR touching one of them therefore runs
+the full suite, which is also what CI reports — nothing is silently skipped.
+
 `[skip ci]` is deliberately **not** used for this. The skip instruction lives in
 the commit message, and the `flutter/v*` tag pushed right after points at that same
 commit — the instruction would suppress the tag push `release-flutter.yml` depends

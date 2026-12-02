@@ -141,17 +141,24 @@ function sleep(ms: number): Promise<void> {
 
 /** GET a registry URL, returning the HTTP status (or null on a transport error). */
 async function statusOf(url: string): Promise<number | null> {
+  // Send only the npm token. GITHUB_TOKEN must never reach a third-party
+  // registry: in the release job it holds RELEASE_GITHUB_TOKEN, a repo +
+  // workflow PAT, and this probe reads a public version that needs no auth.
+  const headers: Record<string, string> = {
+    // npm asks automated clients to identify themselves. The version endpoint
+    // only answers `application/json` — the abbreviated packument media type
+    // returns 406.
+    'user-agent': 'quiltt-sdks-release-check/1.0',
+    accept: 'application/json',
+  }
+  if (process.env.NODE_AUTH_TOKEN) {
+    headers.authorization = `Bearer ${process.env.NODE_AUTH_TOKEN}`
+  }
+
   try {
     const response = await fetch(url, {
       method: 'GET',
-      headers: {
-        // npm asks automated clients to identify themselves. The version
-        // endpoint only answers `application/json` — the abbreviated packument
-        // media type returns 406.
-        'user-agent': 'quiltt-sdks-release-check/1.0',
-        accept: 'application/json',
-        authorization: `Bearer ${process.env.NODE_AUTH_TOKEN ?? process.env.GITHUB_TOKEN ?? ''}`,
-      },
+      headers,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       redirect: 'follow',
     })

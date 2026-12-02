@@ -154,17 +154,26 @@ async function isPublished(
   attempts = LOOKUP_ATTEMPTS
 ): Promise<boolean> {
   const url = `${REGISTRY}/${name.replace('/', '%2F')}/${version}`
+  // Only the npm token ever leaves this process. The release job runs this with
+  // GITHUB_TOKEN set to RELEASE_GITHUB_TOKEN (a repo + workflow PAT), so a
+  // fallback would hand that credential to a third-party registry the moment
+  // NODE_AUTH_TOKEN is dropped in favour of trusted publishing. Reading a public
+  // version needs no credential at all, so the header is sent only when the npm
+  // token is present (a private mirror may require it).
+  const headers: Record<string, string> = {
+    'user-agent': 'quiltt-sdks-publish/1.0',
+    accept: 'application/json',
+  }
+  if (process.env.NODE_AUTH_TOKEN) {
+    headers.authorization = `Bearer ${process.env.NODE_AUTH_TOKEN}`
+  }
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     let status: number | null = null
     try {
       const response = await fetch(url, {
         method: 'GET',
-        headers: {
-          'user-agent': 'quiltt-sdks-publish/1.0',
-          accept: 'application/json',
-          authorization: `Bearer ${process.env.NODE_AUTH_TOKEN ?? process.env.GITHUB_TOKEN ?? ''}`,
-        },
+        headers,
         signal: AbortSignal.timeout(TIMEOUT_MS),
         redirect: 'follow',
       })
