@@ -1,5 +1,12 @@
 # @quiltt/react
 
+## 6.3.1
+
+### Patch Changes
+
+- Updated dependencies [[`f4ebf97`](https://github.com/quiltt/quiltt-sdks/commit/f4ebf97e3be22c5f8759afb838cf185a1db999d9)]:
+  - @quiltt/core@6.3.1
+
 ## 6.3.0
 
 ### Patch Changes
