@@ -36,16 +36,16 @@ overrides:
   'serialize-javascript@<=7.0.5': ^7.1.2
   'sharp@<=0.35.3': 0.35.5
   'srvx@<=0.12.0': 0.12.0
-  'tar@<=7.5.21': 7.5.21
+  'tar@<=7.5.21': 8.0.2
   'undici@<=7.28.0': 7.29.0
   'unhead@<=3.1.7': 3.1.7
   'uuid@<=11.1.1': 11.1.1
   'vite@<=7.3.2': ^7.3.2 || ^8.0.7
   'ws@<=8.21.1': 8.21.1
   'cjs-module-lexer@1': ^2.2.0
-  'minimatch@10': 11.0.7
-  'minimatch@3': 11.0.7
-  'minimatch@9': 11.0.7
+  'minimatch@10': 11.0.8
+  'minimatch@3': 11.0.8
+  'minimatch@9': 11.0.8
   'powershell-utils@0': 0.2.1
   'simple-git@3': ^4.0.1
   # yargs 18 is ESM-only and dropped the v17 chained API that React Native's
