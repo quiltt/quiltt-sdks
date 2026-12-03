@@ -1,1 +1,1 @@
-const quilttSdkVersion = "6.3.0";
+const quilttSdkVersion = "6.3.1";
