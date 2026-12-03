@@ -1,5 +1,11 @@
 # @quiltt/core
 
+## 6.3.1
+
+### Patch Changes
+
+- [#609](https://github.com/quiltt/quiltt-sdks/pull/609) [`f4ebf97`](https://github.com/quiltt/quiltt-sdks/commit/f4ebf97e3be22c5f8759afb838cf185a1db999d9) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Fix `apiBase`, `authBase` and `cdnBase` arriving as client-reference functions in React Server Components. The config, session and storage modules were emitted inside a `'use client'` chunk, so a server component importing them received functions that throw when called instead of the expected strings
+
 ## 6.3.0
 
 ### Minor Changes

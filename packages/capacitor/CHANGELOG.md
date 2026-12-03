@@ -1,5 +1,13 @@
 # @quiltt/capacitor
 
+## 6.3.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @quiltt/react@6.3.1
+  - @quiltt/vue@6.3.1
+
 ## 6.3.0
 
 ### Patch Changes

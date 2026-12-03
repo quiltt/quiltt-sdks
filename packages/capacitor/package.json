@@ -1,6 +1,6 @@
 {
   "name": "@quiltt/capacitor",
-  "version": "6.3.0",
+  "version": "6.3.1",
   "description": "Capacitor plugin for Quiltt Connector",
   "keywords": [
     "quiltt",
