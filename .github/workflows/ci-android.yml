@@ -6,15 +6,6 @@ on:
       - main
     paths:
       - "packages/android/**"
-      # Push only. `chore: release` rewrites these files and is never part of a
-      # PR; a PR touching one of them must still run CI. Negated instead of
-      # `paths-ignore` because GitHub rejects both on one event.
-      - "!packages/android/connector/build.gradle.kts"
-      - "!packages/android/connector/src/main/java/app/quiltt/connector/QuilttSdkVersion.kt"
-      - "!packages/flutter/pubspec.yaml"
-      - "!packages/flutter/lib/quiltt_sdk_version.dart"
-      - "!packages/ios/Sources/QuilttConnector/QuilttSdkVersion.swift"
-      - "!**/CHANGELOG.md"
   pull_request:
     paths:
       - "packages/android/**"

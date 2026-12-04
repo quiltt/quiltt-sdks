@@ -362,31 +362,17 @@ therefore also required for Flutter releases.
 
 ### Version-Only Commits
 
-`release-mobile.yml` commits `chore: release vX.Y.Z` to `main`. It touches only the
-five platform version files (`build.gradle.kts`, `QuilttSdkVersion.kt`,
-`pubspec.yaml`, `quiltt_sdk_version.dart`, `QuilttSdkVersion.swift`), so every
-workflow that also triggers on `main` excludes them: a push that changes nothing
-else cannot break a build and does not re-run the full CI matrix.
+`release-mobile.yml` commits `chore: release vX.Y.Z` to `main`. It touches only
+platform version files, but affected workflows do not maintain a duplicated list
+of those paths. GitHub Actions does not support sharing `paths` or `paths-ignore`
+configuration across workflow files, and the files can still contain executable
+or compiled code. A release commit therefore runs the normal CI for the paths it
+changes rather than relying on filters that could drift.
 
-Workflows without a path filter (`ci-js.yml`, `tests-unit.yml`, `bundlewatch.yml`,
-`release-js.yml`) use `paths-ignore` for this. Workflows that already filter on
-`paths` negate the same files inside that list (`- "!packages/flutter/pubspec.yaml"`)
-instead — GitHub rejects a workflow that declares both `paths` and `paths-ignore`
-for one event, and silently schedules nothing for it.
-
-The exclusion applies to the **`push` trigger only**. A release commit is never
-part of a pull request, and these are not just version strings:
-`build.gradle.kts` is a Gradle build script that executes at build time, and the
-version constants are compiled source. A PR touching one of them therefore runs
-the full suite, which is also what CI reports — nothing is silently skipped.
-
-`[skip ci]` is deliberately **not** used for this. The skip instruction lives in
-the commit message, and the `flutter/v*` tag pushed right after points at that same
-commit — the instruction would suppress the tag push `release-flutter.yml` depends
-on, leaving the Flutter SDK quietly unpublished.
-
-`packages/*/package.json` is intentionally *not* ignored: a dependency-only change
-to a manifest still needs the full test suite.
+`[skip ci]` is deliberately **not** used. The skip instruction lives in the
+commit message, and the `flutter/v*` tag pushed right after points at that same
+commit — the instruction would suppress `release-flutter.yml`, leaving the
+Flutter SDK unpublished.
 
 ## Related Documentation
 
