@@ -10,7 +10,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: flutter-actions/setup-flutter@v4
+    - uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
       with:
         version: ${{ inputs.flutter-version }}
         channel: stable

@@ -12,6 +12,12 @@ on:
       - ".github/workflows/ci-flutter.yml"
   workflow_dispatch:
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -23,13 +29,14 @@ jobs:
   build:
     name: "Flutter ${{ matrix.flutter-version }} CI"
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         flutter-version: ["3.41.6", "3.38.0", "3.32.0"] # current stable; previous stable; minimum version with Dart >=3.8.0
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-flutter
         with:

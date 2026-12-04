@@ -11,12 +11,19 @@ on:
       - 'packages/core/**'
   workflow_dispatch:
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
   test-core:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Placeholder
         run: echo 'No integration tests are defined for @quiltt/core yet.'

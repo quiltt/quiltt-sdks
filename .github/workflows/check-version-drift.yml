@@ -10,6 +10,12 @@ on:
       - ".github/actions/check-version-drift/**"
       - ".github/workflows/check-version-drift.yml"
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -17,9 +23,10 @@ jobs:
   check-version-drift:
     name: Package Version Lock Step
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js Environment
         uses: ./.github/actions/setup-js
