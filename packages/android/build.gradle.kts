@@ -15,7 +15,7 @@ subprojects {
         resolutionStrategy {
             force(
                 "commons-io:commons-io:2.14.0",
-                "com.google.guava:guava:33.7.2-jre",
+                "com.google.guava:guava:33.8.0-jre",
                 "org.ow2.asm:asm:9.11",
                 "org.ow2.asm:asm-analysis:9.11",
                 "org.ow2.asm:asm-commons:9.11",
@@ -23,17 +23,17 @@ subprojects {
                 "org.ow2.asm:asm-util:9.11",
                 "com.google.protobuf:protobuf-java:3.25.5",
                 "org.bouncycastle:bcprov-jdk18on:1.87",
-                "io.netty:netty-buffer:4.1.138.Final",
-                "io.netty:netty-codec:4.1.138.Final",
-                "io.netty:netty-codec-http:4.1.138.Final",
-                "io.netty:netty-codec-http2:4.1.138.Final",
-                "io.netty:netty-codec-socks:4.1.138.Final",
-                "io.netty:netty-common:4.1.138.Final",
-                "io.netty:netty-handler:4.1.138.Final",
-                "io.netty:netty-handler-proxy:4.1.138.Final",
-                "io.netty:netty-resolver:4.1.138.Final",
-                "io.netty:netty-transport:4.1.138.Final",
-                "io.netty:netty-transport-native-unix-common:4.1.138.Final",
+                "io.netty:netty-buffer:4.1.139.Final",
+                "io.netty:netty-codec:4.1.139.Final",
+                "io.netty:netty-codec-http:4.1.139.Final",
+                "io.netty:netty-codec-http2:4.1.139.Final",
+                "io.netty:netty-codec-socks:4.1.139.Final",
+                "io.netty:netty-common:4.1.139.Final",
+                "io.netty:netty-handler:4.1.139.Final",
+                "io.netty:netty-handler-proxy:4.1.139.Final",
+                "io.netty:netty-resolver:4.1.139.Final",
+                "io.netty:netty-transport:4.1.139.Final",
+                "io.netty:netty-transport-native-unix-common:4.1.139.Final",
             )
         }
     }

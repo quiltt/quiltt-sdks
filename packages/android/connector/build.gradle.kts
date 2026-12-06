@@ -81,12 +81,13 @@ dependencies {
     
     // Direct dependencies to fix security vulnerabilities in transitive dependencies
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
-    implementation("io.netty:netty-codec:4.1.138.Final")
-    implementation("io.netty:netty-codec-http:4.1.138.Final")
-    implementation("io.netty:netty-codec-http2:4.1.138.Final")
-    implementation("io.netty:netty-handler:4.1.138.Final")
-    implementation("io.netty:netty-handler-proxy:4.1.138.Final")
+    implementation("io.netty:netty-codec:4.1.139.Final")
+    implementation("io.netty:netty-codec-http:4.1.139.Final")
+    implementation("io.netty:netty-codec-http2:4.1.139.Final")
+    implementation("io.netty:netty-handler:4.1.139.Final")
+    implementation("io.netty:netty-handler-proxy:4.1.139.Final")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.0")
+    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.10.0")
 }
 
 publishing {
