@@ -18,13 +18,13 @@
   },
   "dependencies": {
     "@quiltt/vue": "workspace:*",
-    "nuxt": "4.6.4"
+    "nuxt": "4.7.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "24.12.2",
     "typescript": "^6.0.3",
-    "vue-tsc": "3.2.5"
+    "vue-tsc": "3.3.12"
   },
   "publishConfig": {
     "access": "restricted"
