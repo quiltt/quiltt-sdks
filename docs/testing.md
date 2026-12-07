@@ -37,6 +37,8 @@ Capacitor native E2E:
   `examples/capacitor-vue` on an Android emulator and an iOS Simulator
 - Covers what no Chromium-based test can observe: the Inline Connector's popup handoff to the
   system browser, and a fixture OAuth round trip back to the still-mounted Connector
+- Manual, not in CI: a Finicity sandbox OAuth smoke test on signed physical devices, returning
+  through a verified HTTPS link (`examples/capacitor-e2e/sandbox`). Not yet run on a device.
 
 Native SDK integration:
 
