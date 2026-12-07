@@ -3,6 +3,8 @@ name: Popup handoff
 ---
 # What the platform does with a cross-origin frame's tap-initiated
 # window.open — the call the Inline Connector makes to start bank OAuth.
+- runFlow: common/reset-browser.yaml
+
 - launchApp:
     clearState: true
     stopApp: true

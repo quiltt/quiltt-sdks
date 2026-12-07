@@ -12,6 +12,8 @@ name: Connector OAuth round trip
 #   3. The plugin delivers the URL to the still-mounted component, which posts
 #      it to the Connector frame. The frame completes only if it is the same
 #      instance that started OAuth, then the SDK fires onExitSuccess.
+- runFlow: common/reset-browser.yaml
+
 - launchApp:
     clearState: true
     stopApp: true

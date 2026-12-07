@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+---
+# Each flow starts with no system browser behind the app. A browser left over
+# from an earlier flow (for example Chrome still showing the fixture bank) can
+# return to the front over the relaunched app on the Android emulator. Safari
+# has not done this on the iOS Simulator, so only Android needs it.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - stopApp: com.android.chrome
