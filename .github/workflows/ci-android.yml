@@ -12,6 +12,12 @@ on:
       - ".github/workflows/ci-android.yml"
   workflow_dispatch:
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -23,26 +29,31 @@ jobs:
   build:
     name: "Android CI (JDK ${{ matrix.jdk-version }})"
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         jdk-version: ["17", "21"] # 17 is the AGP 8.x minimum LTS; 21 is current LTS
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: corretto
           java-version: ${{ matrix.jdk-version }}
 
-      - uses: gradle/actions/setup-gradle@v4
+      # v6 defaults to the proprietary 'enhanced' cache provider. `basic` keeps
+      # the actions/cache-backed behaviour these jobs used on v4.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
 
       # Robolectric fetches its own `android-all-instrumented` jar from Maven Central on a cold
       # runner (the tests pin `@Config(sdk = [33])`), and a stalled fetch fails the job before any
       # test runs. `setup-gradle` only caches ~/.gradle, so cache Robolectric's own store.
       - name: Cache Robolectric Android jars
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ runner.os }}-${{ hashFiles('packages/android/connector/build.gradle.kts') }}
@@ -52,7 +63,7 @@ jobs:
       # No Gemfile.lock is committed: `bundler-cache` runs `bundle lock` when one
       # is missing, so it installs and caches the newest compatible gems.
       # The Ruby version is read from .ruby-version.
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           bundler-cache: true
 

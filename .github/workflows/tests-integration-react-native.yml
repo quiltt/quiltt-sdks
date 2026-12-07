@@ -27,14 +27,12 @@ on:
 # only one that matters.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# These jobs only read the repo: they build the example apps and upload
+# artifacts. Nothing here posts checks or statuses.
 permissions:
   contents: read
-  pull-requests: read
-  checks: write
-  statuses: write
-  actions: write
 
 jobs:
   # Build each platform's native binary ONCE and share it with the Maestro
@@ -75,7 +73,7 @@ jobs:
           df -h
 
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
@@ -87,14 +85,14 @@ jobs:
       # --- Android native build prep (moved out of the test jobs) ---
       - name: Setup Java
         if: matrix.platform == 'android'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: "17"
 
       - name: Cache Gradle
         if: matrix.platform == 'android'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -105,7 +103,7 @@ jobs:
 
       - name: Cache Android SDK components
         if: matrix.platform == 'android'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             /usr/local/lib/android/sdk/cmake/3.22.1
@@ -133,14 +131,14 @@ jobs:
       # via restore-keys even on a cache-key miss.
       - name: Cache CocoaPods (Pods project state)
         if: matrix.platform == 'ios'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ./examples/react-native-expo/ios/Pods
           key: ${{ runner.os }}-pods-${{ hashFiles('**/Podfile.lock') }}
 
       - name: Cache CocoaPods (download caches)
         if: matrix.platform == 'ios'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/CocoaPods
@@ -151,7 +149,7 @@ jobs:
 
       - name: Cache iOS DerivedData
         if: matrix.platform == 'ios'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ./examples/react-native-expo/ios/build
           key: ${{ runner.os }}-ios-build-${{ hashFiles('**/Podfile.lock', '**/package.json') }}
@@ -195,7 +193,7 @@ jobs:
 
       - name: Upload iOS app artifact
         if: matrix.platform == 'ios'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rn-ios-app
           path: ./examples/react-native-expo/rn-ios-app.tar.gz
@@ -238,7 +236,7 @@ jobs:
 
       - name: Upload Android APK artifact
         if: matrix.platform == 'android'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rn-android-apk
           path: ./examples/react-native-expo/rn-android-apk.tar.gz
@@ -273,7 +271,7 @@ jobs:
           df -h
 
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
@@ -291,7 +289,7 @@ jobs:
       # reactivecircus/android-emulator-runner provisions the SDK via sdkmanager,
       # which needs a JDK even though no Gradle build happens in this job anymore.
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: "17"
@@ -305,7 +303,7 @@ jobs:
           "$HOME/.maestro/bin/maestro" --version
 
       - name: Download Android APK
-        uses: actions/download-artifact@v4.1.3
+        uses: actions/download-artifact@v8
         with:
           name: rn-android-apk
 
@@ -355,7 +353,7 @@ jobs:
           EXPO_PUBLIC_INSTITUTION_SEARCH_TERM: test
 
       - name: Run Maestro flows (Android)
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34
           target: default
@@ -404,7 +402,7 @@ jobs:
 
       - if: failure()
         name: Upload Maestro artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android_maestro_artifacts_${{ github.sha }}
           path: |
@@ -420,7 +418,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
@@ -438,7 +436,7 @@ jobs:
           "$HOME/.maestro/bin/maestro" --version
 
       - name: Download iOS app
-        uses: actions/download-artifact@v4.1.3
+        uses: actions/download-artifact@v8
         with:
           name: rn-ios-app
 
@@ -547,7 +545,7 @@ jobs:
 
       - if: failure()
         name: Upload Maestro iOS artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios_maestro_artifacts_${{ github.sha }}
           path: |

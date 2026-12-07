@@ -1,12 +1,18 @@
-name: Bundlewatch
+name: Bundle Size
 
 on:
   pull_request:
     branches:
       - main
+
   push:
     branches:
       - main
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -15,12 +21,15 @@ jobs:
   bundlewatch:
     name: Check bundle size
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
 
-      - name: Check bundle size
+      # The `bundlesize` script runs size-limit (see `size-limit` in package.json);
+      # the workflow name predates that switch.
+      - name: Check size limits
         run: pnpm bundlesize

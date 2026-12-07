@@ -146,6 +146,10 @@ Runs on push to `main`. When changesets are present:
 2. **Review and merge**: Maintainers review the PR and merge when ready
 3. **Publish**: Upon merge, GitHub Actions builds and publishes all JS/TS packages to npm, creates git tags (`@quiltt/core@x.y.z`, etc.), and creates GitHub releases
 
+   Publishing is idempotent: [`scripts/publish-packages.ts`](./scripts/publish-packages.ts) skips versions that are already on npm (re-reading a `404` a few times first, because registry reads lag behind writes), tolerates a `409 Conflict` for a package published concurrently, and creates the git tags only for the packages it actually published. A re-run of a failed release therefore converges instead of failing on the version it already shipped.
+
+   Packages are published with [npm provenance](https://docs.npmjs.com/generating-provenance-statements) (`id-token: write`). `NPM_TOKEN` is still the credential; once trusted publishing is configured for the repository on npmjs.com, the token steps in `release-js.yml` can be removed.
+
 Note: `release-js.yml` does not update mobile package version source files. Mobile version file updates are owned by `release-mobile.yml`.
 
 #### Mobile Release (`release-mobile.yml`)
@@ -352,9 +356,23 @@ therefore also required for Flutter releases.
 | `tests-integration-flutter.yml` | Push/PR touching `packages/flutter/**`, manual |
 | `tests-integration-ios.yml` | Push/PR touching `packages/ios/**` or `Package.swift`, manual |
 | `snapshot.yml` | Manual (`workflow_dispatch`) |
-| `bundlewatch.yml` | Push to `main`, pull requests |
+| `bundlewatch.yml` | Push to `main`, pull requests (runs `size-limit` via `pnpm bundlesize`) |
 | `check-deprecations.yml` | Pull requests touching `.changeset/**` or `packages/*/src/**` |
 | `check-version-drift.yml` | Pull requests touching `.changeset/config.json`, package manifests, or the drift check itself |
+
+### Version-Only Commits
+
+`release-mobile.yml` commits `chore: release vX.Y.Z` to `main`. It touches only
+platform version files, but affected workflows do not maintain a duplicated list
+of those paths. GitHub Actions does not support sharing `paths` or `paths-ignore`
+configuration across workflow files, and the files can still contain executable
+or compiled code. A release commit therefore runs the normal CI for the paths it
+changes rather than relying on filters that could drift.
+
+`[skip ci]` is deliberately **not** used. The skip instruction lives in the
+commit message, and the `flutter/v*` tag pushed right after points at that same
+commit — the instruction would suppress `release-flutter.yml`, leaving the
+Flutter SDK unpublished.
 
 ## Related Documentation
 

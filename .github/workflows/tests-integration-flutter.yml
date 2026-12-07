@@ -11,12 +11,16 @@ on:
       - "packages/flutter/**"
   workflow_dispatch:
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# These jobs only read the repo: they build the example apps and upload
+# artifacts. Nothing here posts checks or statuses.
 permissions:
   contents: read
-  pull-requests: read
-  checks: write
-  statuses: write
-  actions: write
 
 jobs:
   test-flutter:
@@ -36,9 +40,9 @@ jobs:
         working-directory: packages/flutter/example
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         if: matrix.platform == 'android'
         with:
           distribution: "temurin"
@@ -51,7 +55,7 @@ jobs:
 
       - name: Cache Android SDK components
         if: matrix.platform == 'android'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             /usr/local/lib/android/sdk/cmake/3.22.1
@@ -97,7 +101,7 @@ jobs:
 
       - name: Run integration tests (Android)
         if: matrix.platform == 'android'
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34
           target: google_apis
@@ -149,7 +153,7 @@ jobs:
 
       - if: failure() && matrix.platform == 'android'
         name: Upload Flutter Android test artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter_android_integration_test_artifacts_${{ github.sha }}
           path: |
@@ -161,7 +165,7 @@ jobs:
 
       - if: failure() && matrix.platform == 'ios'
         name: Upload Flutter iOS test artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter_ios_integration_test_artifacts_${{ github.sha }}
           path: |

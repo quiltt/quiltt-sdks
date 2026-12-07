@@ -7,32 +7,40 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
-  pull-requests: read
-  checks: write
-  statuses: write
-  actions: write
 
 jobs:
   build:
     name: "Validate with Node ${{ matrix.node-version }}"
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         node-version: ["26", "24", "22"] # Current + actively maintained LTS versions
     steps:
       - name: Checkout branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
         with:
           node-version: ${{ matrix.node-version }}
 
+      # Lint and typecheck read the same sources on every Node release, so they
+      # run on one matrix entry instead of three. `.nvmrc` is the version the
+      # release is built with, so that is the one that validates the toolchain.
       - name: Lint
+        if: matrix.node-version == '24'
         run: pnpm lint
 
       - name: Typecheck
+        if: matrix.node-version == '24'
         run: pnpm typecheck

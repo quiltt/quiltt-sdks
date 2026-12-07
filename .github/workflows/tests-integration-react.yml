@@ -22,12 +22,16 @@ on:
       - 'pnpm-workspace.yaml'
   workflow_dispatch:
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# These jobs only read the repo: they build the example apps and upload
+# artifacts. Nothing here posts checks or statuses.
 permissions:
   contents: read
-  pull-requests: read
-  checks: write
-  statuses: write
-  actions: write
 
 jobs:
   test-react-nextjs:
@@ -35,7 +39,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
@@ -45,7 +49,7 @@ jobs:
         working-directory: ./examples/react-nextjs
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -72,7 +76,7 @@ jobs:
 
       - if: failure()
         name: Upload test artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nextjs_test_artifacts_${{ github.sha }}
           path: ./examples/react-nextjs/playwright-report

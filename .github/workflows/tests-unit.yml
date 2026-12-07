@@ -7,19 +7,31 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
-  pull-requests: read
   checks: write
   statuses: write
-  actions: write
 
 jobs:
   check-tool-versions:
     name: Tool Version Consistency
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+
+      # Same Node as every other job: the script relies on native TypeScript
+      # stripping, which only comes with the pinned runtime.
+      - name: Setup environment
+        uses: ./.github/actions/setup-js
+        with:
+          build-packages: "false"
 
       - name: Check tool version consistency
         run: node scripts/check-tool-versions.ts
@@ -27,10 +39,11 @@ jobs:
   test:
     name: Run Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
@@ -39,8 +52,8 @@ jobs:
         run: pnpm run test:unit
 
       - name: Upload coverage to Qlty
-        if: always()
-        uses: qltysh/qlty-action/coverage@v2
+        if: ${{ !cancelled() }}
+        uses: qltysh/qlty-action/coverage@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1
         with:
           token: ${{ secrets.QLTY_COVERAGE_TOKEN }}
           files: coverage/lcov.info
@@ -50,26 +63,31 @@ jobs:
   test-android-unit:
     name: Android Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: packages/android
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: corretto
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      # v6 defaults to the proprietary 'enhanced' cache provider. `basic` keeps
+      # the actions/cache-backed behaviour these jobs used on v4.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
 
       - name: Unit tests with coverage
         run: ./gradlew connector:testDebugUnitTest connector:createDebugUnitTestCoverageReport
 
       - name: Upload coverage to Qlty
-        if: always()
-        uses: qltysh/qlty-action/coverage@v2
+        if: ${{ !cancelled() }}
+        uses: qltysh/qlty-action/coverage@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1
         with:
           token: ${{ secrets.QLTY_COVERAGE_TOKEN }}
           files: packages/android/connector/build/reports/coverage/test/debug/report.xml
@@ -80,12 +98,13 @@ jobs:
   test-flutter-unit:
     name: Flutter Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: packages/flutter
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-flutter
 
@@ -96,8 +115,8 @@ jobs:
         run: flutter test --coverage
 
       - name: Upload coverage to Qlty
-        if: always()
-        uses: qltysh/qlty-action/coverage@v2
+        if: ${{ !cancelled() }}
+        uses: qltysh/qlty-action/coverage@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1
         with:
           token: ${{ secrets.QLTY_COVERAGE_TOKEN }}
           files: packages/flutter/coverage/lcov.info
@@ -108,11 +127,12 @@ jobs:
   test-ios-unit:
     name: iOS Unit Tests
     runs-on: macos-15
+    timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: maxim-lobanov/setup-xcode@v1
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: "16.4"
 
@@ -165,8 +185,8 @@ jobs:
           fi
 
       - name: Upload coverage to Qlty
-        if: always()
-        uses: qltysh/qlty-action/coverage@v2
+        if: ${{ !cancelled() }}
+        uses: qltysh/qlty-action/coverage@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1
         with:
           token: ${{ secrets.QLTY_COVERAGE_TOKEN }}
           files: packages/ios/coverage/lcov.info
@@ -176,11 +196,15 @@ jobs:
   coverage-complete:
     name: Coverage Complete
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [test, test-android-unit, test-flutter-unit, test-ios-unit]
-    if: always()
+    # Signal completion only when every upload actually ran. `always()` reported a
+    # complete coverage set to Qlty even when a test job failed, which makes the
+    # score look whole while a file's coverage is missing.
+    if: ${{ !cancelled() }}
     steps:
       - name: Signal coverage complete to Qlty
-        uses: qltysh/qlty-action/coverage@v2
+        uses: qltysh/qlty-action/coverage@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1
         with:
           token: ${{ secrets.QLTY_COVERAGE_TOKEN }}
           command: complete
