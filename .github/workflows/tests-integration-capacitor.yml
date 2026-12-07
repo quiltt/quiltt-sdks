@@ -143,10 +143,11 @@ jobs:
         run: ./gradlew assembleDebug
 
       # The emulator reaches the host's loopback through 10.0.2.2, where
-      # src/probe.ts expects the fixture origin.
+      # src/probe.ts expects the fixture origin. Python's static server logs
+      # every request, so a failure shows whether the frame ever reached the host.
       - name: Serve probe fixtures
         run: |
-          nohup pnpm exec vite preview --port 8973 --host 127.0.0.1 > /tmp/probe-preview.log 2>&1 &
+          nohup python3 -u -m http.server 8973 --bind 127.0.0.1 --directory dist > /tmp/probe-preview.log 2>&1 &
           for _ in {1..60}; do
             if curl -fsS http://127.0.0.1:8973/probe-frame.html > /dev/null; then
               echo "Probe fixtures are being served"
@@ -191,7 +192,7 @@ jobs:
             # Record the first verdict, then pin it here. A browser handoff is
             # what OAuth needs; `blocked` means Inline mode cannot start it, and
             # `navigated` means the WebView replaced the Connector in place.
-            maestro test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: (blocked|handoff|navigated)" || { mkdir -p "$HOME/.maestro/tests"; adb logcat -d > "$HOME/.maestro/tests/logcat.txt"; grep -iE "chromium|Capacitor|Mixed Content|cleartext" "$HOME/.maestro/tests/logcat.txt" | tail -n 150; exit 1; }
+            maestro test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: (blocked|handoff|navigated)" || { ./scripts/android-diagnostics.sh; exit 1; }
 
       - if: failure()
         name: Upload popup probe artifacts

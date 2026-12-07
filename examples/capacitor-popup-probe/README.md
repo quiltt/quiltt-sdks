@@ -38,8 +38,9 @@ so it reports `navigated` even though the browser opened a real window.
    in place keeps the frame as its referrer (`navigated`). This is what the test observes when the
    platform hands off, because the system browser is then the foreground app.
 
-The second origin is the build output served by `vite preview --port 8973`. CI starts that server
-before launching the app; locally you have to do the same.
+The second origin is the build output served on port 8973: `vite preview` for iOS, and Python's
+`http.server` for Android so the job log shows every fixture request. CI starts that server before
+launching the app; locally you have to do the same.
 
 Because the emulator can only reach that server over plain HTTP while the app runs at
 `https://localhost`, `capacitor.config.ts` sets `android.allowMixedContent`. Without it Android
@@ -96,5 +97,6 @@ Both platforms run in `.github/workflows/tests-integration-capacitor.yml`:
 
 iOS asserts `handoff`. Android asserts only that the platform produced a definite verdict until a
 valid run records it; then pin it in the workflow so a regression fails the job. On failure the
-Android job prints WebView and Capacitor lines from `logcat` and uploads the full log with the Maestro
+Android job runs `scripts/android-diagnostics.sh`, which prints the visible UI text, WebView log lines,
+external intent launches, and fixture server requests, and saves the full `logcat` with the Maestro
 artifacts.
