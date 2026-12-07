@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core'
 const PROBE_PORT = 8973
 const PROBE_SOURCE = 'quiltt-popup-probe'
 const VERDICT_GRACE_MS = 4000
+const FRAME_LOAD_TIMEOUT_MS = 30000
 
 // The bundled app runs at `capacitor://localhost` (iOS) or `https://localhost`
 // (Android), so this origin differs from it and the probe frame is
@@ -20,6 +21,7 @@ const frameElement = document.getElementById('probe-frame') as HTMLIFrameElement
 frameElement.src = `${probeOrigin}/probe-frame.html`
 
 let settled = false
+let frameReady = false
 
 const settle = (verdict: 'blocked' | 'handoff') => {
   if (settled) return
@@ -34,9 +36,25 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') settle('handoff')
 })
 
+// Not a verdict: the platform never loaded the frame, so the probe cannot
+// answer. Said explicitly so a CI failure points at the fixture setup.
+window.setTimeout(() => {
+  if (!frameReady) {
+    detailElement.textContent = `Probe frame did not load from ${probeOrigin}`
+  }
+}, FRAME_LOAD_TIMEOUT_MS)
+
 window.addEventListener('message', (event) => {
   const data = event.data
-  if (data?.source !== PROBE_SOURCE || data.type !== 'dispatched') return
+  if (data?.source !== PROBE_SOURCE) return
+
+  if (data.type === 'ready') {
+    frameReady = true
+    detailElement.textContent = `Probe frame loaded from ${probeOrigin}`
+    return
+  }
+
+  if (data.type !== 'dispatched') return
 
   detailElement.textContent = `window.open returned ${data.opened ? 'a window' : 'null'}`
 

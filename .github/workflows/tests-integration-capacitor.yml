@@ -191,7 +191,7 @@ jobs:
             # Record the first verdict, then pin it here. A browser handoff is
             # what OAuth needs; `blocked` means Inline mode cannot start it, and
             # `navigated` means the WebView replaced the Connector in place.
-            maestro test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: (blocked|handoff|navigated)"
+            maestro test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: (blocked|handoff|navigated)" || { mkdir -p "$HOME/.maestro/tests"; adb logcat -d > "$HOME/.maestro/tests/logcat.txt"; grep -iE "chromium|Capacitor|Mixed Content|cleartext" "$HOME/.maestro/tests/logcat.txt" | tail -n 150; exit 1; }
 
       - if: failure()
         name: Upload popup probe artifacts
@@ -230,6 +230,9 @@ jobs:
           pnpm run build
           pnpm exec cap sync ios
 
+      # A generic destination builds without a specific simulator runtime, which
+      # the runner image does not always provide. The boot step below picks
+      # whichever iPhone simulator is available.
       - name: Build simulator app
         run: |
           xcodebuild \
@@ -237,7 +240,7 @@ jobs:
             -scheme App \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5' \
+            -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios/DerivedData \
             build
 

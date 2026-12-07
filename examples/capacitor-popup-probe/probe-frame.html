@@ -21,6 +21,10 @@
     <p>Cross-origin frame</p>
     <button id="open-popup" type="button">Open popup</button>
     <script>
+      // Tell the parent the cross-origin frame loaded, so a frame the platform
+      // refused to load is reported as such rather than as a missing button.
+      window.parent.postMessage({ source: 'quiltt-popup-probe', type: 'ready' }, '*')
+
       // Mirrors the Connector's Inline-mode handoff: a cross-origin frame calls
       // window.open in response to a tap, and the parent records what the
       // platform did with it.

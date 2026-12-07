@@ -41,11 +41,17 @@ so it reports `navigated` even though the browser opened a real window.
 The second origin is the build output served by `vite preview --port 8973`. CI starts that server
 before launching the app; locally you have to do the same.
 
+Because the emulator can only reach that server over plain HTTP while the app runs at
+`https://localhost`, `capacitor.config.ts` sets `android.allowMixedContent`. Without it Android
+WebView blocks the frame and the probe never shows its button. The setting only affects subresource
+loading, not how the WebView handles `window.open`. The page reports `Probe frame loaded` or
+`Probe frame did not load` under the verdict, so a fixture problem is distinguishable from a verdict.
+
 ## Expected verdicts
 
 | Platform | Expected | Why |
 | --- | --- | --- |
-| iOS | `handoff` (confirmed) | Capacitor's `WebViewDelegationHandler.createWebViewWith` calls `UIApplication.shared.open` for `window.open`. CI shows Safari opening the landed page, which reports `handoff` from the empty referrer |
+| iOS | `handoff` (pinned, not yet passed) | Capacitor's `WebViewDelegationHandler.createWebViewWith` calls `UIApplication.shared.open` for `window.open`. An earlier CI run showed Safari opening the landed page; no run has yet passed the assertion |
 | Android | not yet recorded | Capacitor does not enable multi-window support or implement `onCreateWindow`, so the popup may be dropped or load in place — the probe reports which |
 
 The Android job runs with the permissive pattern until its first result is recorded. Pin it in
@@ -88,5 +94,7 @@ Both platforms run in `.github/workflows/tests-integration-capacitor.yml`:
 - `Popup probe (iOS)` builds for the simulator, boots it, starts the preview server, and runs the
   same flow.
 
-The flow currently asserts that the platform produced a definite verdict. Once the expected verdict
-per platform is recorded here, tighten the flow to assert it exactly so a regression fails the job.
+iOS asserts `handoff`. Android asserts only that the platform produced a definite verdict until a
+valid run records it; then pin it in the workflow so a regression fails the job. On failure the
+Android job prints WebView and Capacitor lines from `logcat` and uploads the full log with the Maestro
+artifacts.

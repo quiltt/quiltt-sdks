@@ -42,7 +42,14 @@ type QuilttConnectorProps = {
   appLauncherUrl?: string
   style?: React.CSSProperties
   className?: string
-} & Omit<ConnectorSDKCallbacks, 'onOpen'>
+} & Omit<ConnectorSDKCallbacks, 'onOpen'> & {
+    /**
+     * @deprecated Never invoked: this component has no open event, because the
+     * Connector is already open once it renders. Use `onLoad` instead. Accepted
+     * only for compatibility and will be removed in the next major release.
+     */
+    onOpen?: ConnectorSDKCallbacks['onOpen']
+  }
 
 const decodeIfEncoded = (value: string): string => {
   try {
