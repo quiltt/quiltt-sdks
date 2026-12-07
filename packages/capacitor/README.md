@@ -22,33 +22,32 @@ npx cap sync
 
 ## Deep Link Configuration
 
-Configure URL schemes for OAuth callbacks from bank authentication. This should match the
-`appLauncherUrl` / `app-launcher-url` you pass to Quiltt components.
+OAuth bank authentication redirects the user back to your app through the `appLauncherUrl`
+(`app-launcher-url`) you pass to the Quiltt components. For production Environments, this must be an
+`https://` URL that is a valid Universal Link (iOS) or App Link (Android) for your app, such as
+`https://app.example.com/quiltt/callback`.
 
-**iOS** — `ios/App/Info.plist`:
+**iOS** — In Xcode, add the Associated Domains capability with an `applinks:app.example.com`
+entry, and host an `apple-app-site-association` file at
+`https://app.example.com/.well-known/apple-app-site-association`.
 
-```xml
-<key>CFBundleURLTypes</key>
-<array>
-  <dict>
-    <key>CFBundleURLSchemes</key>
-    <array>
-      <string>myapp</string>
-    </array>
-  </dict>
-</array>
-```
-
-**Android** — `android/app/src/main/AndroidManifest.xml`:
+**Android** — Add an `<intent-filter android:autoVerify="true">` to `AndroidManifest.xml`:
 
 ```xml
-<intent-filter>
+<intent-filter android:autoVerify="true">
   <action android:name="android.intent.action.VIEW" />
   <category android:name="android.intent.category.DEFAULT" />
   <category android:name="android.intent.category.BROWSABLE" />
-  <data android:scheme="myapp" />
+  <data android:scheme="https" android:host="app.example.com" />
 </intent-filter>
 ```
+
+Host `assetlinks.json` at `https://app.example.com/.well-known/assetlinks.json`. See Capacitor's
+[Deep Links guide](https://capacitorjs.com/docs/guides/deep-links).
+
+The Capacitor components listen for the incoming app link themselves, so you don't need to forward
+it. Keep the screen that hosts `QuilttConnector` mounted while the link opens: navigating away from
+or remounting it loses the in-progress connection.
 
 ## Vue 3
 
@@ -66,26 +65,14 @@ createApp(App).use(QuilttPlugin).mount('#app')
 
 ```vue
 <script setup lang="ts">
-import { QuilttConnector, QuilttConnectorPlugin } from '@quiltt/capacitor/vue'
-import { onMounted, onUnmounted, ref } from 'vue'
-
-const connectorRef = ref()
-
-onMounted(() => {
-  QuilttConnectorPlugin.addListener('deepLink', ({ url }) => {
-    connectorRef.value?.handleOAuthCallback(url)
-  })
-})
-onUnmounted(() => QuilttConnectorPlugin.removeAllListeners())
+import { QuilttConnector } from '@quiltt/capacitor/vue'
 </script>
 
 <template>
   <QuilttConnector
-    ref="connectorRef"
     connector-id="YOUR_CONNECTOR_ID"
     app-launcher-url="https://app.example.com/quiltt/callback"
     @exit-success="(m) => console.log('Connected:', m.connectionId)"
-    @navigate="(url) => QuilttConnectorPlugin.openUrl({ url })"
     style="width: 100%; height: 100vh"
   />
 </template>
@@ -120,7 +107,9 @@ export const App = () => (
 )
 ```
 
-OAuth is handled automatically—bank auth opens in the system browser and deep link callbacks are captured on return.
+OAuth is handled automatically: bank authentication opens in the system browser and the app link
+returns the user to the app, where the Connector completes the flow with the Quiltt server. Keep the
+Connector mounted while the link opens.
 
 For modal-based connection:
 
@@ -137,14 +126,13 @@ Use the native plugin directly with Angular, Svelte, or vanilla JS:
 ```typescript
 import { QuilttConnector } from '@quiltt/capacitor'
 
-// Open OAuth URL in system browser
+// Open a URL in the system browser
 await QuilttConnector.openUrl({ url: 'https://...' })
-
-// Listen for deep link callbacks
-await QuilttConnector.addListener('deepLink', ({ url }) => {
-  console.log('OAuth callback:', url)
-})
 ```
+
+When you use the framework components, OAuth app links are handled for you. If you build your own
+integration on the plugin, subscribe to `'deepLink'` events with `addListener` or check
+`getAppLauncherUrl()` to detect the return, and keep the Connector mounted.
 
 ## Reconnection
 
@@ -177,7 +165,7 @@ import { QuilttConnector } from '@quiltt/capacitor'
 | `connectionId`   | `string`             | Existing connection ID for reconnection                        |
 | `institution`    | `string`             | Pre-select an institution                                      |
 | `themeMode`      | `string`             | Connector UI theme mode (`'light'`, `'dark'`, `'auto'`)       |
-| `appLauncherUrl` | `string`             | App launcher URL (Universal Link/App Link) for OAuth callbacks |
+| `appLauncherUrl` | `string`             | App launcher URL (Universal Link/App Link) that returns users to your app after OAuth |
 | `onLoad`         | `(metadata) => void` | Connector loaded                                               |
 | `onExitSuccess`  | `(metadata) => void` | Connection successful                                          |
 | `onExitAbort`    | `(metadata) => void` | User cancelled                                                 |
@@ -197,7 +185,7 @@ import { QuilttConnector } from '@quiltt/capacitor'
 
 ### OAuth redirects not working
 
-- Verify `appLauncherUrl` matches your configured URL scheme or app link
+- Verify `appLauncherUrl` is a Universal Link or App Link that opens your app
 - Run `npx cap sync` after configuration changes
 
 ### Blank screen after bank auth

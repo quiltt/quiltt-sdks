@@ -16,9 +16,11 @@ type BaseQuilttButtonProps<T extends ElementType> = {
   institution?: string // For Connect Mode
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: 'light' | 'dark' | 'auto'
   /**

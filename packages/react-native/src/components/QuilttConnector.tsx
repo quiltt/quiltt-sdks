@@ -271,6 +271,11 @@ export const handleOAuthUrl = async (
 }
 
 export type QuilttConnectorHandle = {
+  /**
+   * @deprecated The Connector completes OAuth without it: keep the screen that
+   * hosts `QuilttConnector` mounted while the app link opens. This method is
+   * retained only for compatibility and may be removed in a future release.
+   */
   handleOAuthCallback: (url: string) => void
 }
 
@@ -280,9 +285,11 @@ type QuilttConnectorProps = {
   institution?: string
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: 'light' | 'dark' | 'auto'
   /**
@@ -297,7 +304,7 @@ type QuilttConnectorProps = {
    */
   startupTimeoutMs?: number
   testId?: string
-} & ConnectorSDKCallbacks
+} & Omit<ConnectorSDKCallbacks, 'onOpen'>
 
 const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
   (
@@ -550,8 +557,6 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     }, [connectionId, connectorId, connectorOrigin, institution, session?.token])
 
     const isQuilttEvent = useCallback((url: URL) => url.protocol === 'quilttconnector:', [])
-
-    const shouldRender = useCallback((url: URL) => !isQuilttEvent(url), [isQuilttEvent])
 
     const clearLocalStorage = useCallback(() => {
       const script = 'localStorage.clear();'
@@ -961,30 +966,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           return false
         }
 
-        if (shouldRender(url)) {
-          return true
-        }
-
-        // Plaid set oauth url by doing window.location.href = url
-        // So we use `handleOAuthUrl` as a catch all and assume all url got to this step is Plaid OAuth url
-        const metadata = parseMetadata(url, connectorId)
-        handleOAuthUrl(url, () => {
-          onEvent?.(ConnectorSDKEventType.ExitError, metadata)
-          onExit?.(ConnectorSDKEventType.ExitError, metadata)
-          onExitError?.(metadata)
-        })
-        return false
+        return true
       },
-      [
-        connectorId,
-        handleQuilttEvent,
-        isQuilttEvent,
-        isTrustedEventSender,
-        onEvent,
-        onExit,
-        onExitError,
-        shouldRender,
-      ]
+      [handleQuilttEvent, isQuilttEvent, isTrustedEventSender]
     )
 
     // Expose method to handle OAuth callbacks from parent component

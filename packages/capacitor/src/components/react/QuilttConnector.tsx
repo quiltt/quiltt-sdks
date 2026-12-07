@@ -14,6 +14,11 @@ import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@qu
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
 
 export type QuilttConnectorHandle = {
+  /**
+   * @deprecated The Connector completes OAuth without it: keep the screen that
+   * hosts `QuilttConnector` mounted while the app link opens. This method is
+   * retained only for compatibility and may be removed in a future release.
+   */
   handleOAuthCallback: (url: string) => void
 }
 
@@ -23,9 +28,11 @@ type QuilttConnectorProps = {
   institution?: string
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: 'light' | 'dark' | 'auto'
   /**
@@ -35,7 +42,7 @@ type QuilttConnectorProps = {
   appLauncherUrl?: string
   style?: React.CSSProperties
   className?: string
-} & ConnectorSDKCallbacks
+} & Omit<ConnectorSDKCallbacks, 'onOpen'>
 
 const decodeIfEncoded = (value: string): string => {
   try {

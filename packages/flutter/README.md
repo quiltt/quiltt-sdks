@@ -22,10 +22,19 @@ flutter pub add quiltt_connector
 Add `quiltt_connector` as a [dependency in your pubspec.yaml file](https://pub.dev/packages/quiltt_connector/install).
 
 ```dart
+import 'package:flutter/material.dart';
 import 'package:quiltt_connector/quiltt_connector.dart';
 import 'package:quiltt_connector/configuration.dart';
 
-class _Example extends State {
+class _Example extends State<StatefulWidget> {
+  String? connectionId;
+
+  void _setConnectionId(String? id) {
+    setState(() {
+      connectionId = id;
+    });
+  }
+
   connect() {
     QuilttConnectorConfiguration config = QuilttConnectorConfiguration(
       connectorId: "<CONNECTOR_ID>",
@@ -49,7 +58,7 @@ class _Example extends State {
       },
       onExitSuccess: (event) {
         debugPrint("onExitSuccess: ${event.eventMetadata}");
-        _setConnectionId(event.eventMetadata.connectionId!);
+        _setConnectionId(event.eventMetadata.connectionId);
       },
       onExitAbort: (event) {
         debugPrint("onExitAbort: ${event.eventMetadata}");
@@ -86,7 +95,7 @@ class _Example extends State {
       },
       onExitSuccess: (event) {
         debugPrint("onExitSuccess: ${event.eventMetadata}");
-        _setConnectionId(event.eventMetadata.connectionId!);
+        _setConnectionId(event.eventMetadata.connectionId);
       },
       onExitAbort: (event) {
         debugPrint("onExitAbort: ${event.eventMetadata}");
@@ -99,10 +108,12 @@ class _Example extends State {
 
   @override
   Widget build(BuildContext context) {
-    return Container();
+    return Text('Connection ID: ${connectionId ?? "none"}');
   }
 }
 ```
+
+Supported callbacks are `onEvent`, `onExit`, `onExitSuccess`, `onExitAbort`, and `onExitError`.
 
 ## Deep Link Configuration
 

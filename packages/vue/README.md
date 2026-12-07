@@ -181,7 +181,7 @@ import { QuilttPlugin, QuilttSessionKey, QuilttSetSessionKey } from '@quiltt/vue
 | `connection-id` | `string` | — | Existing connection ID for reconnection |
 | `institution` | `string` | — | Pre-select an institution |
 | `theme-mode` | `'light' \| 'dark' \| 'auto'` | — | Connector UI theme mode |
-| `app-launcher-url` | `string` | — | Deep link URL for OAuth callbacks |
+| `app-launcher-url` | `string` | — | App launcher URL that returns users to your app after OAuth |
 | `force-remount-on-connection-change` | `boolean` | `false` | Force complete remount when `connectionId` changes (useful as fallback for clean state) |
 
 | Event | Payload | Description |
@@ -214,16 +214,9 @@ When `connection-id` changes, the component automatically updates the existing c
 
 ## Capacitor / Ionic
 
-For mobile apps, use `@quiltt/capacitor/vue` which adds native OAuth handling:
-
-```typescript
-import { QuilttConnector, QuilttConnectorPlugin } from '@quiltt/capacitor/vue'
-
-// Handle OAuth deep links
-QuilttConnectorPlugin.addListener('deepLink', ({ url }) => {
-  connectorRef.value?.handleOAuthCallback(url)
-})
-```
+For mobile apps, use `@quiltt/capacitor/vue`, which adds native OAuth handling. The components listen
+for the returning app link themselves, so you don't need to subscribe to deep links or forward them.
+Keep the Connector mounted while the link opens.
 
 See [@quiltt/capacitor](../capacitor#readme) for full documentation.
 
