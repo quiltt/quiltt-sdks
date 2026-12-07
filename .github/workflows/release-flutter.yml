@@ -15,7 +15,7 @@ permissions: {}
 jobs:
   publish-flutter:
     name: Publish Flutter
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 20
     # No `environment:` on purpose. pub.dev only requires one when its automated
     # publishing config sets "Require GitHub Actions environment" — that is

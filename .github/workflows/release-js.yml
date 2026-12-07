@@ -14,7 +14,7 @@ jobs:
     if: github.repository == 'quiltt/quiltt-sdks'
 
     name: Release
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 30
 
     permissions:

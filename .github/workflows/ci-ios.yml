@@ -30,7 +30,7 @@ defaults:
 jobs:
   build:
     name: "iOS ${{ matrix.ios-version }} CI"
-    runs-on: macos-15
+    runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 60
     strategy:
       fail-fast: false

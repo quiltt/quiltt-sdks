@@ -15,7 +15,7 @@ jobs:
   # ── 1. Extract the version from the Changesets tag ───────────────────────────
   prepare:
     name: Extract version
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -111,7 +111,7 @@ jobs:
   update-versions:
     name: Update version files
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 15
     permissions:
       contents: write
@@ -285,7 +285,7 @@ jobs:
   publish-android:
     name: Publish Android
     needs: [prepare, update-versions]
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 90
     permissions:
       contents: write
@@ -389,7 +389,7 @@ jobs:
   release-ios:
     name: Release iOS
     needs: [prepare, update-versions]
-    runs-on: macos-15
+    runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 90
     permissions:
       contents: write

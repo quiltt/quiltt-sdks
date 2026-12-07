@@ -21,7 +21,7 @@ permissions:
 jobs:
   check-tool-versions:
     name: Tool Version Consistency
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +38,7 @@ jobs:
 
   test:
     name: Run Tests
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 20
 
     steps:
@@ -62,7 +62,7 @@ jobs:
 
   test-android-unit:
     name: Android Unit Tests
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 40
     defaults:
       run:
@@ -97,7 +97,7 @@ jobs:
 
   test-flutter-unit:
     name: Flutter Unit Tests
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 30
     defaults:
       run:
@@ -126,7 +126,7 @@ jobs:
 
   test-ios-unit:
     name: iOS Unit Tests
-    runs-on: macos-15
+    runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 30
 
     steps:
@@ -195,7 +195,7 @@ jobs:
 
   coverage-complete:
     name: Coverage Complete
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 5
     needs: [test, test-android-unit, test-flutter-unit, test-ios-unit]
     # Signal completion only when every upload actually ran. `always()` reported a
