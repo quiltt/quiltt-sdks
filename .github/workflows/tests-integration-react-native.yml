@@ -49,7 +49,7 @@ jobs:
           - platform: android
             os: warp-ubuntu-latest-x64-4x
           - platform: ios
-            os: warp-macos-15-arm64-6x
+            os: warp-macos-26-arm64-6x
     steps:
       - name: Free disk space
         if: matrix.platform == 'android'
@@ -413,7 +413,7 @@ jobs:
 
   test-react-native-expo-maestro-ios:
     name: React Native Expo Maestro (iOS)
-    runs-on: warp-macos-15-arm64-6x
+    runs-on: warp-macos-26-arm64-6x
     needs: build-react-native
     timeout-minutes: 90
     steps:
