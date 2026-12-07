@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quiltt Capacitor Popup Probe</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        padding: 1rem;
+      }
+
+      #probe-frame {
+        width: 100%;
+        height: 60vh;
+        border: 1px solid #9aa;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>CAPACITOR POPUP PROBE</h1>
+    <p id="probe-verdict">RESULT: pending</p>
+    <p id="probe-detail">Waiting for a tap in the frame</p>
+    <iframe id="probe-frame" title="probe-frame"></iframe>
+    <script type="module" src="/src/probe.ts"></script>
+  </body>
+</html>

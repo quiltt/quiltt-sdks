@@ -8,6 +8,7 @@ on:
     branches:
       - main
     paths:
+      - 'examples/capacitor-popup-probe/**'
       - 'examples/capacitor-react/**'
       - 'examples/capacitor-vue/**'
       - 'packages/capacitor/**'
@@ -18,6 +19,7 @@ on:
       - 'pnpm-workspace.yaml'
   pull_request:
     paths:
+      - 'examples/capacitor-popup-probe/**'
       - 'examples/capacitor-react/**'
       - 'examples/capacitor-vue/**'
       - 'packages/capacitor/**'
@@ -95,3 +97,189 @@ jobs:
         with:
           name: ${{ matrix.artifact-name }}
           path: ${{ matrix.working-directory }}/playwright-report
+  # Answers a question no browser test can: what a native WebView does with the
+  # `window.open` call the Inline Connector makes for bank OAuth. The probe app
+  # embeds a cross-origin frame, taps a button inside it, and reports one of
+  # three verdicts — see examples/capacitor-popup-probe/README.md.
+  probe-android:
+    name: Popup probe (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ./examples/capacitor-popup-probe
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-js
+        with:
+          build-packages: "false"
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build web assets and sync Android
+        run: |
+          pnpm run build
+          pnpm exec cap sync android
+
+      - name: Build debug APK
+        working-directory: ./examples/capacitor-popup-probe/android
+        run: ./gradlew assembleDebug
+
+      # The emulator reaches the host's loopback through 10.0.2.2, where
+      # src/probe.ts expects the fixture origin.
+      - name: Serve probe fixtures
+        run: |
+          nohup pnpm exec vite preview --port 8973 --host 127.0.0.1 > /tmp/probe-preview.log 2>&1 &
+          for _ in {1..60}; do
+            if curl -fsS http://127.0.0.1:8973/probe-frame.html > /dev/null; then
+              echo "Probe fixtures are being served"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/probe-preview.log
+          exit 1
+
+      - name: Install Maestro CLI
+        env:
+          MAESTRO_VERSION: "2.13.0"
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Run popup probe
+        uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: ./examples/capacitor-popup-probe
+          script: |
+            adb wait-for-device
+            until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 1; done
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            # Record the first verdict, then pin it here. A browser handoff is
+            # what OAuth needs; `blocked` means Inline mode cannot start it, and
+            # `navigated` means the WebView replaced the Connector in place.
+            maestro test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: (blocked|handoff|navigated)"
+
+      - if: failure()
+        name: Upload popup probe artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: capacitor_popup_probe_android_${{ github.sha }}
+          path: ~/.maestro/tests
+          retention-days: 3
+          if-no-files-found: warn
+
+  # Capacitor 8.4 generates the storyboard-based UIKit lifecycle, which the iOS
+  # 26+ SDK requires to be scene-based. Pin Xcode 16.4, like the iOS SDK
+  # integration job, until Capacitor adopts the scene lifecycle.
+  probe-ios:
+    name: Popup probe (iOS)
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ./examples/capacitor-popup-probe
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: "16.4"
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-js
+        with:
+          build-packages: "false"
+
+      - name: Build web assets and sync iOS
+        run: |
+          pnpm run build
+          pnpm exec cap sync ios
+
+      - name: Build simulator app
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5' \
+            -derivedDataPath ios/DerivedData \
+            build
+
+      - name: Serve probe fixtures
+        run: |
+          nohup pnpm exec vite preview --port 8973 --host 127.0.0.1 > /tmp/probe-preview.log 2>&1 &
+          for _ in {1..60}; do
+            if curl -fsS http://127.0.0.1:8973/probe-frame.html > /dev/null; then
+              echo "Probe fixtures are being served"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/probe-preview.log
+          exit 1
+
+      - name: Install Maestro CLI
+        env:
+          MAESTRO_VERSION: "2.13.0"
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Boot simulator and install app
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available | grep "iPhone 16 Pro" | grep -v "Max\|Plus" | head -1 | awk -F '[()]' '{print $2}')
+          if [ -z "$DEVICE_ID" ]; then
+            DEVICE_ID=$(xcrun simctl list devices available | grep -m1 "iPhone" | awk -F '[()]' '{print $2}')
+          fi
+          if [ -z "$DEVICE_ID" ]; then
+            echo "::error::No available iPhone simulator found"
+            xcrun simctl list devices available
+            exit 1
+          fi
+
+          echo "Using simulator: $DEVICE_ID"
+          echo "MAESTRO_DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+
+      - name: Run popup probe
+        run: |
+          maestro --device "$MAESTRO_DEVICE_ID" test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: handoff"
+
+      - if: failure()
+        name: Upload popup probe artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: capacitor_popup_probe_ios_${{ github.sha }}
+          path: ~/.maestro/tests
+          retention-days: 3
+          if-no-files-found: warn

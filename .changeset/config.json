@@ -24,6 +24,7 @@
     "tag": false
   },
   "ignore": [
+    "@quiltt/examples-capacitor-popup-probe",
     "@quiltt/examples-capacitor-react",
     "@quiltt/examples-capacitor-vue",
     "@quiltt/examples-nextjs",

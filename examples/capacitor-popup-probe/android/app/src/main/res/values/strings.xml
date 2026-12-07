@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Quiltt Capacitor Popup Probe</string>
+    <string name="title_activity_main">Quiltt Capacitor Popup Probe</string>
+    <string name="package_name">dev.quiltt.examples.capacitorpopupprobe</string>
+    <string name="custom_url_scheme">dev.quiltt.examples.capacitorpopupprobe</string>
+</resources>

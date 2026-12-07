@@ -1,0 +1,32 @@
+appId: dev.quiltt.examples.capacitorpopupprobe
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+
+# The native shell renders the probe, then the cross-origin frame loads from the
+# host preview server (10.0.2.2 on Android, localhost on iOS).
+- extendedWaitUntil:
+    visible: "CAPACITOR POPUP PROBE"
+    timeout: 60000
+
+- extendedWaitUntil:
+    visible: "Open popup"
+    timeout: 60000
+
+# The tap has to happen inside the frame: a user gesture is what allows the
+# popup, exactly as in the Connector.
+- tapOn: "Open popup"
+
+# One of:
+#   RESULT: handoff   — the app was backgrounded and the system browser took over
+#   RESULT: blocked   — nothing happened; window.open did not open a window
+#   RESULT: navigated — the app's WebView navigated to the popup target in place
+#
+# CI passes the expected verdict with `-e EXPECTED_VERDICT=...`. Android is still
+# recorded with the permissive pattern until its result is pinned.
+- extendedWaitUntil:
+    visible: "${EXPECTED_VERDICT}"
+    timeout: 30000
+
+- assertNotVisible: "RESULT: pending"
