@@ -16,12 +16,10 @@ name: Connector OAuth round trip
     clearState: true
     stopApp: true
 
-- runFlow: common/dismiss-anr.yaml
-
-- scrollUntilVisible:
-    element: "Connect fixture bank"
-    timeout: 60000
-    centerElement: true
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "Connect fixture bank"
 
 - assertVisible: "Mounted .*"
 
@@ -30,9 +28,10 @@ name: Connector OAuth round trip
 # Handoff: the bank page is open in the system browser, not the app.
 - runFlow: common/dismiss-chrome-prompts.yaml
 
-- extendedWaitUntil:
-    visible: "FIXTURE BANK"
-    timeout: 30000
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "Approve and return to app"
 
 - tapOn: "Approve and return to app"
 
@@ -41,19 +40,19 @@ name: Connector OAuth round trip
     text: "Open"
     optional: true
 
-- runFlow: common/dismiss-anr.yaml
-
 # Return and completion, in the Connector frame and then in the app's
 # onExitSuccess handler. A reloaded Connector would show "never started OAuth"
 # and fire onExitError instead.
-- extendedWaitUntil:
-    visible: "OAuth complete .*"
-    timeout: 30000
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "OAuth complete .*"
 
 - assertNotVisible: ".*never started OAuth.*"
 
-- scrollUntilVisible:
-    element: "Inline ExitSuccess: conn_fixture_.*"
-    timeout: 30000
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "Inline ExitSuccess: conn_fixture_.*"
 
 - assertNotVisible: "Inline ExitError"

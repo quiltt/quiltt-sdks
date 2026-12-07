@@ -7,19 +7,12 @@ name: Popup handoff
     clearState: true
     stopApp: true
 
-- runFlow: common/dismiss-anr.yaml
-
-- extendedWaitUntil:
-    visible: "CAPACITOR POPUP PROBE"
-    timeout: 60000
-
-- runFlow: common/dismiss-anr.yaml
-
 # The frame loads from the host fixture server (10.0.2.2 on Android, localhost
 # on iOS).
-- extendedWaitUntil:
-    visible: "Open popup"
-    timeout: 60000
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "Open popup"
 
 # The tap has to happen inside the frame: a user gesture is what allows the
 # popup, exactly as in the Connector.
@@ -33,8 +26,9 @@ name: Popup handoff
 #                       target there; that is the outcome OAuth needs.
 #   RESULT: blocked   — nothing happened; window.open did not open a window
 #   RESULT: navigated — the app's WebView navigated to the popup target in place
-- extendedWaitUntil:
-    visible: "${EXPECTED_POPUP_VERDICT}"
-    timeout: 30000
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "${EXPECTED_POPUP_VERDICT}"
 
 - assertNotVisible: "RESULT: pending"

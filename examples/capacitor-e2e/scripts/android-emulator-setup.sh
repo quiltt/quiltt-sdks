@@ -12,6 +12,9 @@ echo "Build type: $(adb shell getprop ro.build.type | tr -d '\r')"
 # background ANRs from covering the app under test.
 adb shell settings put global anr_show_background 0 || true
 adb shell settings put global show_first_crash_dialog 0 || true
+# Suppresses crash and ANR dialogs outright; the flows still dismiss any that
+# appear (maestro/common/wait-for.yaml).
+adb shell settings put global hide_error_dialogs 1 || true
 adb shell svc power stayon true || true
 adb shell wm dismiss-keyguard || true
 

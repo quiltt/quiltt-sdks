@@ -169,16 +169,7 @@ jobs:
         run: |
           sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
           nohup node ../capacitor-e2e/scripts/serve-fixtures.mjs --cert "$FIXTURE_CERTS/cert.pem" --key "$FIXTURE_CERTS/key.pem" > /tmp/capacitor-e2e-fixtures.log 2>&1 &
-          for _ in {1..30}; do
-            if curl -fsS http://127.0.0.1:8973/popup-frame.html > /dev/null &&
-              curl -fsS --cacert "$FIXTURE_CERTS/ca.pem" --resolve fixture.quiltt.app:443:127.0.0.1 https://fixture.quiltt.app/ > /dev/null; then
-              echo "Fixtures are being served"
-              exit 0
-            fi
-            sleep 1
-          done
-          cat /tmp/capacitor-e2e-fixtures.log
-          exit 1
+          node ../capacitor-e2e/scripts/wait-for-fixtures.mjs --ca "$FIXTURE_CERTS/ca.pem" || { cat /tmp/capacitor-e2e-fixtures.log; exit 1; }
 
       # Without this the runner cannot take KVM and launches the emulator with
       # `-accel off`, which current emulators refuse: "Software CPU emulation is
@@ -294,16 +285,8 @@ jobs:
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder || true
           nohup node ../capacitor-e2e/scripts/serve-fixtures.mjs --cert "$FIXTURE_CERTS/cert.pem" --key "$FIXTURE_CERTS/key.pem" > /tmp/capacitor-e2e-fixtures.log 2>&1 &
-          for _ in {1..30}; do
-            if curl -fsS http://127.0.0.1:8973/popup-frame.html > /dev/null &&
-              curl -fsS --cacert "$FIXTURE_CERTS/ca.pem" https://fixture.quiltt.app/ > /dev/null; then
-              echo "Fixtures are being served"
-              exit 0
-            fi
-            sleep 1
-          done
-          cat /tmp/capacitor-e2e-fixtures.log
-          exit 1
+          node ../capacitor-e2e/scripts/wait-for-fixtures.mjs --ca "$FIXTURE_CERTS/ca.pem" || { cat /tmp/capacitor-e2e-fixtures.log; exit 1; }
+          dscacheutil -q host -a name fixture.quiltt.app
 
       - name: Install Maestro CLI
         env:

@@ -76,7 +76,8 @@ separately.
 - `scripts/`:
   - `make-fixture-certs.sh` creates a throwaway CA and a certificate for
     `fixture.quiltt.app`, per run.
-  - `serve-fixtures.mjs` serves `fixtures/` and logs each request.
+  - `serve-fixtures.mjs` serves `fixtures/` and logs each request;
+    `wait-for-fixtures.mjs` waits for it and checks the certificate against the CA.
   - `prepare-native.mjs` adds the launcher URL scheme to the generated native
     project. On Android it also adds debug-only trust in the fixture CA.
   - `android-emulator-setup.sh` settles the emulator, skips Chrome's first run,
