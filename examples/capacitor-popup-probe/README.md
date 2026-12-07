@@ -20,6 +20,9 @@ This app answers that question on a real iOS Simulator and Android Emulator:
 It deliberately has **no dependency on `@quiltt/capacitor`**: the probe measures the platform, not the
 plugin, so a plugin packaging problem cannot mask the answer.
 
+It only means something in a native shell. A desktop browser popup carries the frame as its referrer,
+so it reports `navigated` even though the browser opened a real window.
+
 ## How it works
 
 1. `index.html` is served from the bundled Capacitor origin (`capacitor://localhost` on iOS,
@@ -29,8 +32,11 @@ plugin, so a plugin packaging problem cannot mask the answer.
 3. Tapping **Open popup** inside the frame calls `window.open('./probe-landed.html', '_blank')` from a
    user gesture.
 4. The frame reports back. If the app becomes hidden within four seconds, the probe reports
-   `handoff`; otherwise it reports `blocked`. If the WebView navigates in place, `probe-landed.html`
-   renders `RESULT: navigated` instead.
+   `handoff`; otherwise it reports `blocked`.
+5. If the popup target loads at all, `probe-landed.html` reports the verdict itself: a navigation the
+   platform opened in a browser arrives with no referrer (`handoff`), while a WebView that navigated
+   in place keeps the frame as its referrer (`navigated`). This is what the test observes when the
+   platform hands off, because the system browser is then the foreground app.
 
 The second origin is the build output served by `vite preview --port 8973`. CI starts that server
 before launching the app; locally you have to do the same.
@@ -39,7 +45,7 @@ before launching the app; locally you have to do the same.
 
 | Platform | Expected | Why |
 | --- | --- | --- |
-| iOS | `handoff` | Capacitor's `WebViewDelegationHandler.createWebViewWith` calls `UIApplication.shared.open` for `window.open`, so Safari takes over |
+| iOS | `handoff` (confirmed) | Capacitor's `WebViewDelegationHandler.createWebViewWith` calls `UIApplication.shared.open` for `window.open`. CI shows Safari opening the landed page, which reports `handoff` from the empty referrer |
 | Android | not yet recorded | Capacitor does not enable multi-window support or implement `onCreateWindow`, so the popup may be dropped or load in place — the probe reports which |
 
 The Android job runs with the permissive pattern until its first result is recorded. Pin it in

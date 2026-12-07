@@ -6,7 +6,21 @@
     <title>Popup probe landed</title>
   </head>
   <body>
-    <h1>RESULT: navigated</h1>
-    <p>The popup target loaded in the app's WebView instead of a new window.</p>
+    <h1 id="probe-verdict">RESULT: pending</h1>
+    <p id="probe-explanation"></p>
+    <script>
+      // A popup handed to the system browser arrives without a referrer, because
+      // the platform opens the URL itself. A WebView that navigated in place
+      // keeps the frame as its referrer. Either way this page is what the test
+      // observes, so it reports the verdict itself.
+      const navigatedInPlace = document.referrer.includes('/probe-frame.html')
+
+      document.getElementById('probe-verdict').textContent = navigatedInPlace
+        ? 'RESULT: navigated'
+        : 'RESULT: handoff'
+      document.getElementById('probe-explanation').textContent = navigatedInPlace
+        ? "The app's WebView loaded the popup target in place."
+        : 'The platform opened the popup target outside the app.'
+    </script>
   </body>
 </html>

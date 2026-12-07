@@ -19,7 +19,9 @@ appId: dev.quiltt.examples.capacitorpopupprobe
 - tapOn: "Open popup"
 
 # One of:
-#   RESULT: handoff   — the app was backgrounded and the system browser took over
+#   RESULT: handoff   — the system browser took over. It may be the foreground
+#                       app when this is read, because the platform opened the
+#                       target there; that is still the successful outcome.
 #   RESULT: blocked   — nothing happened; window.open did not open a window
 #   RESULT: navigated — the app's WebView navigated to the popup target in place
 #
