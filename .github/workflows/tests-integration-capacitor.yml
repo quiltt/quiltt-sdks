@@ -188,6 +188,13 @@ jobs:
           script: |
             adb wait-for-device
             until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 1; done
+            until [ "$(adb shell getprop init.svc.bootanim | tr -d '\r')" = "stopped" ]; do sleep 1; done
+            # Same settling as the React Native Maestro job: keep system dialogs
+            # such as background ANRs from covering the probe.
+            adb shell settings put global anr_show_background 0 || true
+            adb shell settings put global show_first_crash_dialog 0 || true
+            adb shell svc power stayon true || true
+            adb shell wm dismiss-keyguard || true
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             # Record the first verdict, then pin it here. A browser handoff is
             # what OAuth needs; `blocked` means Inline mode cannot start it, and

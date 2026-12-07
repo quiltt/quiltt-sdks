@@ -4,11 +4,15 @@ appId: dev.quiltt.examples.capacitorpopupprobe
     clearState: true
     stopApp: true
 
+- runFlow: dismiss-anr.yaml
+
 # The native shell renders the probe, then the cross-origin frame loads from the
 # host preview server (10.0.2.2 on Android, localhost on iOS).
 - extendedWaitUntil:
     visible: "CAPACITOR POPUP PROBE"
     timeout: 60000
+
+- runFlow: dismiss-anr.yaml
 
 - extendedWaitUntil:
     visible: "Open popup"

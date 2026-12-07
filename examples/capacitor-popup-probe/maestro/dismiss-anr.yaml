@@ -1,0 +1,12 @@
+appId: dev.quiltt.examples.capacitorpopupprobe
+---
+# The CI emulator sometimes shows "<app> isn't responding" for a system app
+# (Pixel Launcher) over the probe. Dismiss it the same way the React Native
+# Maestro flows do, so the probe measures the WebView, not emulator load.
+- runFlow:
+    when:
+      visible: .*isn't responding.*
+    commands:
+      - tapOn:
+          text: Wait
+          optional: true
