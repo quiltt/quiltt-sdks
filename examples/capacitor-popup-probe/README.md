@@ -53,7 +53,7 @@ loading, not how the WebView handles `window.open`. The page reports `Probe fram
 | Platform | Expected | Why |
 | --- | --- | --- |
 | iOS | `handoff` (pinned, not yet passed) | Capacitor's `WebViewDelegationHandler.createWebViewWith` calls `UIApplication.shared.open` for `window.open`. An earlier CI run showed Safari opening the landed page; no run has yet passed the assertion |
-| Android | not yet recorded | Capacitor does not enable multi-window support or implement `onCreateWindow`, so the popup may be dropped or load in place — the probe reports which |
+| Android | not yet pinned; handoff observed | CI logcat shows the probe app sending `ACTION_VIEW` for the popup URL to Chrome, and Chrome loading `probe-landed.html`. Chrome's first-run and notification prompts covered the verdict, so no run has passed the assertion yet |
 
 The Android job runs with the permissive pattern until its first result is recorded. Pin it in
 `.github/workflows/tests-integration-capacitor.yml` once known, so a changed platform behaviour fails

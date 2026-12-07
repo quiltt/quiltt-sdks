@@ -200,6 +200,7 @@ jobs:
             # Chrome's command-line file once Chrome is the debug app.
             adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line' || true
             adb shell am set-debug-app --persistent com.android.chrome || true
+            adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             # Record the first verdict, then pin it here. A browser handoff is
             # what OAuth needs; `blocked` means Inline mode cannot start it, and
