@@ -263,28 +263,6 @@ importers:
         specifier: 0.1.5
         version: 0.1.5(react-native@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.8)(supports-color@10.2.2))(react@19.2.8)(vite@8.3.7(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))
 
-  examples/capacitor-popup-probe:
-    dependencies:
-      '@capacitor/android':
-        specifier: 8.4.3
-        version: 8.4.3(@capacitor/core@8.4.3)
-      '@capacitor/core':
-        specifier: 8.4.3
-        version: 8.4.3
-      '@capacitor/ios':
-        specifier: 8.4.3
-        version: 8.4.3(@capacitor/core@8.4.3)
-    devDependencies:
-      '@capacitor/cli':
-        specifier: 8.4.3
-        version: 8.4.3(supports-color@10.2.2)
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      vite:
-        specifier: 8.3.7
-        version: 8.3.7(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
-
   examples/capacitor-react:
     dependencies:
       '@capacitor/android':

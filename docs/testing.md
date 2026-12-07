@@ -31,11 +31,12 @@ React Native example:
 
 - Maestro flows: `examples/react-native-expo/maestro`
 
-Capacitor native probe:
+Capacitor native E2E:
 
-- Maestro flow: `examples/capacitor-popup-probe/maestro`
-- Verifies what a native iOS or Android WebView does with the `window.open` call the Inline Connector
-  uses for bank OAuth, which no Chromium-based test can observe
+- Maestro flows: `examples/capacitor-e2e/maestro`, run against both `examples/capacitor-react` and
+  `examples/capacitor-vue` on an Android emulator and an iOS Simulator
+- Covers what no Chromium-based test can observe: the Inline Connector's popup handoff to the
+  system browser, and a fixture OAuth round trip back to the still-mounted Connector
 
 Native SDK integration:
 

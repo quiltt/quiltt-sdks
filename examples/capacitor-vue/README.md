@@ -21,6 +21,7 @@ The app reads these variables (with safe defaults in `src/App.vue`):
 - `VITE_QUILTT_AUTH_TOKEN`: Session token for `QuilttPlugin`
 - `VITE_QUILTT_CONNECTOR_ID`: Connector ID passed to `QuilttButton` and `QuilttConnector`
 - `VITE_APP_LAUNCHER_URL`: Value passed to the `app-launcher-url` prop for mobile OAuth callbacks
+- `VITE_QUILTT_E2E`: Set to `true` only for the native E2E suite, which adds a popup probe to the app
 
 Create a `.env` file in this directory for local testing with real values:
 
@@ -52,6 +53,9 @@ pnpm run test:e2e
 ```
 
 This runs the Playwright project configured in `playwright.config.ts` against the Vite dev server.
+
+Native iOS and Android flows for this app live in [`../capacitor-e2e`](../capacitor-e2e), shared with
+the other Capacitor example.
 
 ## Related Docs
 

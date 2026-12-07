@@ -1,0 +1,116 @@
+# Capacitor native E2E
+
+Shared native test cases for the Capacitor example apps,
+[`capacitor-react`](../capacitor-react) and [`capacitor-vue`](../capacitor-vue). CI
+runs every flow in [`maestro/`](./maestro) against both apps on an Android emulator
+and an iOS Simulator (`Native E2E` jobs in
+[`tests-integration-capacitor.yml`](../../.github/workflows/tests-integration-capacitor.yml)).
+To add a case, add a flow to `maestro/`. It then runs in all four app × platform
+cells, without a new app or job.
+
+The flows cover what a browser test can't: what a native WebView does when the
+Connector hands off to the system browser for bank OAuth, and how it returns. They
+run against local fixtures, with no live Connector, institution or bank
+credentials.
+
+## Cases
+
+| Flow | What it checks |
+| --- | --- |
+| [`popup-handoff.yaml`](./maestro/popup-handoff.yaml) | What the platform does when a cross-origin frame calls `window.open` on a tap: hands off to the system browser, blocks it, or navigates the app's WebView in place |
+| [`connector-oauth.yaml`](./maestro/connector-oauth.yaml) | The real `QuilttConnector` component through an OAuth round trip: browser handoff, return through the app's launcher URL to the still-mounted Connector, and `onExitSuccess` |
+
+### Popup verdicts
+
+The probe's verdict shows both in the app and on the landed page, whichever app is
+in front:
+
+- `RESULT: handoff`: the system browser opened the popup target
+- `RESULT: blocked`: `window.open` opened nothing
+- `RESULT: navigated`: the app's WebView loaded the popup target in place
+
+| Platform | Pinned verdict | Grounding |
+| --- | --- | --- |
+| iOS (Simulator) | `handoff` | Passed in CI. WKWebView sends the popup to Capacitor, which opens it with `UIApplication.open`, and Safari loads it. |
+| Android (emulator, API 34) | `handoff` | CI logcat shows the app sending `ACTION_VIEW` for the popup URL to Chrome, and the fixture server logs Chrome fetching the landed page. An earlier run passed against a pattern that accepted any of the three verdicts. |
+
+`blocked` or `navigated` would mean Inline mode can't start bank OAuth on that
+platform.
+
+### OAuth round trip
+
+1. The app renders `QuilttConnector` with `connectorId="fixture"`. The SDK loads
+   `https://fixture.quiltt.app`, which CI points at
+   [`fixtures/connector.html`](./fixtures/connector.html). That fixture
+   Connector uses the same message contract as the hosted one.
+2. Tapping **Connect fixture bank** makes the fixture Connector send `Navigate`.
+   The SDK's native plugin opens [`fixtures/bank.html`](./fixtures/bank.html) in
+   the system browser.
+3. **Approve and return to app** follows the app's launcher URL,
+   `quiltt-capacitor-e2e://oauth/callback?code=…&state=…`, back into the app.
+4. The plugin delivers the URL to the mounted component. The component posts it
+   to the Connector frame, which completes only if the `state` matches the one it
+   generated when it loaded. A Connector that reloaded on the way back reports
+   "never started OAuth" and fires `onExitError`.
+5. The app's `onExitSuccess` handler logs `Inline ExitSuccess: conn_fixture_…`.
+
+Out of scope: the launcher URL is a custom scheme. A real app should use an HTTPS
+Universal Link (iOS) or verified App Link (Android). Verifying those needs a domain
+that serves `apple-app-site-association` or `assetlinks.json`, plus signing, so
+this suite can't exercise the OS handing a verified HTTPS link to the app. The
+part this suite does cover is the same whichever link type returns: the plugin
+delivers the URL to the mounted component, which completes OAuth.
+
+A full OAuth round trip against a real institution on physical devices is tracked
+separately.
+
+## Layout
+
+- `fixtures/`: pages served to the device. The popup probe frame and landed page
+  and the fixture bank use plain HTTP on port 8973. The fixture Connector uses
+  HTTPS on port 443.
+- `harness/popupProbe.ts`: the probe UI. Both apps mount it when built with
+  `VITE_QUILTT_E2E=true`. It uses no framework, so the two apps share one
+  definition.
+- `maestro/`: one flow per case. Shared steps live in `maestro/common/`.
+- `scripts/`:
+  - `make-fixture-certs.sh` creates a throwaway CA and a certificate for
+    `fixture.quiltt.app`, per run.
+  - `serve-fixtures.mjs` serves `fixtures/` and logs each request.
+  - `prepare-native.mjs` adds the launcher URL scheme to the generated native
+    project. On Android it also adds debug-only trust in the fixture CA.
+  - `android-emulator-setup.sh` settles the emulator, skips Chrome's first run,
+    and maps `fixture.quiltt.app` to the host in the app's WebView.
+  - `android-diagnostics.sh` prints visible text, WebView logs, intents and
+    fixture requests when an Android run fails.
+
+## Fixture setup per platform
+
+| | Android emulator | iOS Simulator |
+| --- | --- | --- |
+| Fixture host from the device | `10.0.2.2` | `localhost` |
+| `fixture.quiltt.app` resolves through | WebView `--host-resolver-rules` | `/etc/hosts` on the runner |
+| Fixture CA trusted through | Debug network security config | `simctl keychain add-root-cert` |
+| Popup probe frame | Needs `android.allowMixedContent` (E2E builds only), because the app runs at `https://localhost` | Loads as is |
+
+None of this ships: the native projects are generated in CI and never committed,
+and `allowMixedContent` is only set when `VITE_QUILTT_E2E=true`.
+
+## Running locally
+
+From an example app directory, with the packages built:
+
+```bash
+export VITE_QUILTT_E2E=true VITE_QUILTT_CONNECTOR_ID=fixture \
+  VITE_APP_LAUNCHER_URL=quiltt-capacitor-e2e://oauth/callback
+../capacitor-e2e/scripts/make-fixture-certs.sh /tmp/capacitor-e2e-certs
+pnpm run build
+pnpm exec cap add android   # or ios
+node ../capacitor-e2e/scripts/prepare-native.mjs android \
+  --scheme quiltt-capacitor-e2e --ca /tmp/capacitor-e2e-certs/ca.pem
+pnpm exec cap sync android
+```
+
+Then serve the fixtures, map the fixture host and trust the CA as the workflow
+does, and run
+`maestro test ../capacitor-e2e/maestro -e APP_ID=<app id> -e EXPECTED_POPUP_VERDICT="RESULT: handoff"`.

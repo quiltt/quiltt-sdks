@@ -8,7 +8,7 @@ on:
     branches:
       - main
     paths:
-      - 'examples/capacitor-popup-probe/**'
+      - 'examples/capacitor-e2e/**'
       - 'examples/capacitor-react/**'
       - 'examples/capacitor-vue/**'
       - 'packages/capacitor/**'
@@ -19,7 +19,7 @@ on:
       - 'pnpm-workspace.yaml'
   pull_request:
     paths:
-      - 'examples/capacitor-popup-probe/**'
+      - 'examples/capacitor-e2e/**'
       - 'examples/capacitor-react/**'
       - 'examples/capacitor-vue/**'
       - 'packages/capacitor/**'
@@ -97,25 +97,37 @@ jobs:
         with:
           name: ${{ matrix.artifact-name }}
           path: ${{ matrix.working-directory }}/playwright-report
-  # Answers a question no browser test can: what a native WebView does with the
-  # `window.open` call the Inline Connector makes for bank OAuth. The probe app
-  # embeds a cross-origin frame, taps a button inside it, and reports one of
-  # three verdicts — see examples/capacitor-popup-probe/README.md.
-  probe-android:
-    name: Popup probe (Android)
+  # Native E2E: every flow in examples/capacitor-e2e/maestro runs against each
+  # example app on each platform, so a new case is a new flow, not a new app or
+  # job. The flows answer what no browser test can — what a native WebView does
+  # with the Connector's popup and OAuth handoff — against local fixtures, with
+  # no live Connector or bank credentials. See examples/capacitor-e2e/README.md.
+  native-android:
+    name: Native E2E (${{ matrix.app }}, Android)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: react
+            app-id: dev.quiltt.examples.capacitorreact
+          - app: vue
+            app-id: dev.quiltt.examples.capacitorvue
+    env:
+      VITE_QUILTT_E2E: "true"
+      VITE_QUILTT_CONNECTOR_ID: fixture
+      VITE_APP_LAUNCHER_URL: quiltt-capacitor-e2e://oauth/callback
+      FIXTURE_CERTS: /tmp/capacitor-e2e-certs
     defaults:
       run:
-        working-directory: ./examples/capacitor-popup-probe
+        working-directory: ./examples/capacitor-${{ matrix.app }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
-        with:
-          build-packages: "false"
 
       - name: Setup Java
         uses: actions/setup-java@v6
@@ -129,33 +141,43 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          key: ${{ runner.os }}-gradle-capacitor-${{ hashFiles('pnpm-lock.yaml', 'packages/capacitor/android/build.gradle') }}
           restore-keys: |
-            ${{ runner.os }}-gradle-
+            ${{ runner.os }}-gradle-capacitor-
 
-      - name: Build web assets and sync Android
+      - name: Create fixture certificates
+        run: ../capacitor-e2e/scripts/make-fixture-certs.sh "$FIXTURE_CERTS"
+
+      # The native projects are generated, not committed; prepare-native.mjs
+      # adds the launcher URL scheme and, for this debug build only, trust in the
+      # per-run fixture CA.
+      - name: Build web assets and Android project
         run: |
           pnpm run build
+          pnpm exec cap add android
+          node ../capacitor-e2e/scripts/prepare-native.mjs android --scheme quiltt-capacitor-e2e --ca "$FIXTURE_CERTS/ca.pem"
           pnpm exec cap sync android
 
       - name: Build debug APK
-        working-directory: ./examples/capacitor-popup-probe/android
+        working-directory: ./examples/capacitor-${{ matrix.app }}/android
         run: ./gradlew assembleDebug
 
-      # The emulator reaches the host's loopback through 10.0.2.2, where
-      # src/probe.ts expects the fixture origin. Python's static server logs
-      # every request, so a failure shows whether the frame ever reached the host.
-      - name: Serve probe fixtures
+      # The emulator reaches the host's loopback through 10.0.2.2. The fixture
+      # Connector must be on 443: the SDK only trusts Quiltt hosts on the default
+      # HTTPS port.
+      - name: Serve fixtures
         run: |
-          nohup python3 -u -m http.server 8973 --bind 127.0.0.1 --directory dist > /tmp/probe-preview.log 2>&1 &
-          for _ in {1..60}; do
-            if curl -fsS http://127.0.0.1:8973/probe-frame.html > /dev/null; then
-              echo "Probe fixtures are being served"
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
+          nohup node ../capacitor-e2e/scripts/serve-fixtures.mjs --cert "$FIXTURE_CERTS/cert.pem" --key "$FIXTURE_CERTS/key.pem" > /tmp/capacitor-e2e-fixtures.log 2>&1 &
+          for _ in {1..30}; do
+            if curl -fsS http://127.0.0.1:8973/popup-frame.html > /dev/null &&
+              curl -fsS --cacert "$FIXTURE_CERTS/ca.pem" --resolve fixture.quiltt.app:443:127.0.0.1 https://fixture.quiltt.app/ > /dev/null; then
+              echo "Fixtures are being served"
               exit 0
             fi
             sleep 1
           done
-          cat /tmp/probe-preview.log
+          cat /tmp/capacitor-e2e-fixtures.log
           exit 1
 
       # Without this the runner cannot take KVM and launches the emulator with
@@ -175,7 +197,11 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           "$HOME/.maestro/bin/maestro" --version
 
-      - name: Run popup probe
+      # Popup verdict: `handoff` — window.open from the cross-origin frame opens
+      # Chrome (logcat shows the app's ACTION_VIEW to Chrome, which loads the
+      # landed page). `blocked` or `navigated` would mean Inline mode cannot
+      # start OAuth on Android.
+      - name: Run native E2E flows
         uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34
@@ -184,48 +210,46 @@ jobs:
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          working-directory: ./examples/capacitor-popup-probe
+          working-directory: ./examples/capacitor-${{ matrix.app }}
           script: |
-            adb wait-for-device
-            until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 1; done
-            until [ "$(adb shell getprop init.svc.bootanim | tr -d '\r')" = "stopped" ]; do sleep 1; done
-            # Same settling as the React Native Maestro job: keep system dialogs
-            # such as background ANRs from covering the probe.
-            adb shell settings put global anr_show_background 0 || true
-            adb shell settings put global show_first_crash_dialog 0 || true
-            adb shell svc power stayon true || true
-            adb shell wm dismiss-keyguard || true
-            # A handoff opens Chrome, whose first-run screen would hide the landed
-            # page that reports the verdict. Skip it; the emulator image honours
-            # Chrome's command-line file once Chrome is the debug app.
-            adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line' || true
-            adb shell am set-debug-app --persistent com.android.chrome || true
-            adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
+            ../capacitor-e2e/scripts/android-emulator-setup.sh
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            # Record the first verdict, then pin it here. A browser handoff is
-            # what OAuth needs; `blocked` means Inline mode cannot start it, and
-            # `navigated` means the WebView replaced the Connector in place.
-            maestro test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: (blocked|handoff|navigated)" || { ./scripts/android-diagnostics.sh; exit 1; }
+            maestro test ../capacitor-e2e/maestro -e APP_ID=${{ matrix.app-id }} -e EXPECTED_POPUP_VERDICT="RESULT: handoff" || { ../capacitor-e2e/scripts/android-diagnostics.sh; exit 1; }
 
       - if: failure()
-        name: Upload popup probe artifacts
+        name: Upload native E2E artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: capacitor_popup_probe_android_${{ github.sha }}
-          path: ~/.maestro/tests
+          name: capacitor_${{ matrix.app }}_android_e2e_${{ github.sha }}
+          path: |
+            ~/.maestro/tests
+            /tmp/capacitor-e2e-fixtures.log
           retention-days: 3
           if-no-files-found: warn
 
   # Capacitor 8.4 generates the storyboard-based UIKit lifecycle, which the iOS
   # 26+ SDK requires to be scene-based. Pin Xcode 16.4, like the iOS SDK
   # integration job, until Capacitor adopts the scene lifecycle.
-  probe-ios:
-    name: Popup probe (iOS)
+  native-ios:
+    name: Native E2E (${{ matrix.app }}, iOS)
     runs-on: macos-15
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: react
+            app-id: dev.quiltt.examples.capacitorreact
+          - app: vue
+            app-id: dev.quiltt.examples.capacitorvue
+    env:
+      VITE_QUILTT_E2E: "true"
+      VITE_QUILTT_CONNECTOR_ID: fixture
+      VITE_APP_LAUNCHER_URL: quiltt-capacitor-e2e://oauth/callback
+      FIXTURE_CERTS: /tmp/capacitor-e2e-certs
     defaults:
       run:
-        working-directory: ./examples/capacitor-popup-probe
+        working-directory: ./examples/capacitor-${{ matrix.app }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -236,12 +260,15 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-js
-        with:
-          build-packages: "false"
 
-      - name: Build web assets and sync iOS
+      - name: Create fixture certificates
+        run: ../capacitor-e2e/scripts/make-fixture-certs.sh "$FIXTURE_CERTS"
+
+      - name: Build web assets and iOS project
         run: |
           pnpm run build
+          pnpm exec cap add ios
+          node ../capacitor-e2e/scripts/prepare-native.mjs ios --scheme quiltt-capacitor-e2e
           pnpm exec cap sync ios
 
       # A generic destination builds without a specific simulator runtime, which
@@ -258,17 +285,24 @@ jobs:
             -derivedDataPath ios/DerivedData \
             build
 
-      - name: Serve probe fixtures
+      # The Simulator shares the host's resolver and loopback, so mapping the
+      # fixture Connector's host here reaches the fixture server. macOS lets
+      # unprivileged processes bind 443.
+      - name: Serve fixtures
         run: |
-          nohup pnpm exec vite preview --port 8973 --host 127.0.0.1 > /tmp/probe-preview.log 2>&1 &
-          for _ in {1..60}; do
-            if curl -fsS http://127.0.0.1:8973/probe-frame.html > /dev/null; then
-              echo "Probe fixtures are being served"
+          echo "127.0.0.1 fixture.quiltt.app" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder || true
+          nohup node ../capacitor-e2e/scripts/serve-fixtures.mjs --cert "$FIXTURE_CERTS/cert.pem" --key "$FIXTURE_CERTS/key.pem" > /tmp/capacitor-e2e-fixtures.log 2>&1 &
+          for _ in {1..30}; do
+            if curl -fsS http://127.0.0.1:8973/popup-frame.html > /dev/null &&
+              curl -fsS --cacert "$FIXTURE_CERTS/ca.pem" https://fixture.quiltt.app/ > /dev/null; then
+              echo "Fixtures are being served"
               exit 0
             fi
             sleep 1
           done
-          cat /tmp/probe-preview.log
+          cat /tmp/capacitor-e2e-fixtures.log
           exit 1
 
       - name: Install Maestro CLI
@@ -295,17 +329,27 @@ jobs:
           echo "MAESTRO_DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
+          # Lets the app's WebView accept the fixture Connector's certificate.
+          xcrun simctl keychain "$DEVICE_ID" add-root-cert "$FIXTURE_CERTS/ca.pem"
           xcrun simctl install "$DEVICE_ID" ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
 
-      - name: Run popup probe
+      # Popup verdict: `handoff` — window.open from the cross-origin frame opens
+      # Safari.
+      - name: Run native E2E flows
         run: |
-          maestro --device "$MAESTRO_DEVICE_ID" test maestro/popup-probe.yaml -e EXPECTED_VERDICT="RESULT: handoff"
+          maestro --device "$MAESTRO_DEVICE_ID" test ../capacitor-e2e/maestro -e APP_ID=${{ matrix.app-id }} -e EXPECTED_POPUP_VERDICT="RESULT: handoff"
 
       - if: failure()
-        name: Upload popup probe artifacts
+        name: Show fixture requests
+        run: cat /tmp/capacitor-e2e-fixtures.log
+
+      - if: failure()
+        name: Upload native E2E artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: capacitor_popup_probe_ios_${{ github.sha }}
-          path: ~/.maestro/tests
+          name: capacitor_${{ matrix.app }}_ios_e2e_${{ github.sha }}
+          path: |
+            ~/.maestro/tests
+            /tmp/capacitor-e2e-fixtures.log
           retention-days: 3
           if-no-files-found: warn

@@ -1,0 +1,9 @@
+# Every top-level flow here runs for every app × platform cell of the native
+# matrix in .github/workflows/tests-integration-capacitor.yml. Add a case by
+# adding a flow; helpers live in common/ and are not run on their own.
+#
+# Flows receive:
+#   APP_ID                 — the example app's bundle or application ID
+#   EXPECTED_POPUP_VERDICT — the platform's pinned popup-handoff verdict
+flows:
+  - "*"

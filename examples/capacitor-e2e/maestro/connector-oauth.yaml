@@ -1,0 +1,59 @@
+appId: ${APP_ID}
+name: Connector OAuth round trip
+---
+# Drives the real @quiltt/capacitor Inline Connector component through an OAuth
+# round trip against fixtures — no live Connector, institution, or credentials:
+#
+#   1. The fixture Connector (https://fixture.quiltt.app) asks the SDK to
+#      Navigate to the fixture bank. The SDK's native plugin opens it in the
+#      system browser.
+#   2. Approving on the fixture bank follows the app's launcher URL back into
+#      the app, as a bank's OAuth redirect does.
+#   3. The plugin delivers the URL to the still-mounted component, which posts
+#      it to the Connector frame. The frame completes only if it is the same
+#      instance that started OAuth, then the SDK fires onExitSuccess.
+- launchApp:
+    clearState: true
+    stopApp: true
+
+- runFlow: common/dismiss-anr.yaml
+
+- scrollUntilVisible:
+    element: "Connect fixture bank"
+    timeout: 60000
+    centerElement: true
+
+- assertVisible: "Mounted .*"
+
+- tapOn: "Connect fixture bank"
+
+# Handoff: the bank page is open in the system browser, not the app.
+- runFlow: common/dismiss-chrome-prompts.yaml
+
+- extendedWaitUntil:
+    visible: "FIXTURE BANK"
+    timeout: 30000
+
+- tapOn: "Approve and return to app"
+
+# Safari asks before following a custom-scheme link into an app.
+- tapOn:
+    text: "Open"
+    optional: true
+
+- runFlow: common/dismiss-anr.yaml
+
+# Return and completion, in the Connector frame and then in the app's
+# onExitSuccess handler. A reloaded Connector would show "never started OAuth"
+# and fire onExitError instead.
+- extendedWaitUntil:
+    visible: "OAuth complete .*"
+    timeout: 30000
+
+- assertNotVisible: ".*never started OAuth.*"
+
+- scrollUntilVisible:
+    element: "Inline ExitSuccess: conn_fixture_.*"
+    timeout: 30000
+
+- assertNotVisible: "Inline ExitError"
