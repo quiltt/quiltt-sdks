@@ -31,8 +31,8 @@ in front:
 
 | Platform | Pinned verdict | Grounding |
 | --- | --- | --- |
-| iOS (Simulator) | `handoff` | Passed in CI. WKWebView sends the popup to Capacitor, which opens it with `UIApplication.open`, and Safari loads it. |
-| Android (emulator, API 34) | `handoff` | CI logcat shows the app sending `ACTION_VIEW` for the popup URL to Chrome, and the fixture server logs Chrome fetching the landed page. An earlier run passed against a pattern that accepted any of the three verdicts. |
+| iOS (Simulator) | `handoff` | Pinned and passing in CI for both apps. WKWebView sends the popup to Capacitor, which opens it with `UIApplication.open`, and Safari loads it. |
+| Android (emulator, API 34) | `handoff` | Pinned and passing in CI for both apps. Logcat shows the app sending `ACTION_VIEW` for the popup URL to Chrome, and the fixture server logs Chrome fetching the landed page. |
 
 `blocked` or `navigated` would mean Inline mode can't start bank OAuth on that
 platform.
