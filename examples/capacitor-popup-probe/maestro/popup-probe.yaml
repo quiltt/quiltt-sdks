@@ -22,6 +22,13 @@ appId: dev.quiltt.examples.capacitorpopupprobe
 # popup, exactly as in the Connector.
 - tapOn: "Open popup"
 
+# Fallback if Chrome still shows its first-run screen over the landed page.
+- runFlow:
+    when:
+      visible: "Use without an account"
+    commands:
+      - tapOn: "Use without an account"
+
 # One of:
 #   RESULT: handoff   — the system browser took over. It may be the foreground
 #                       app when this is read, because the platform opened the
