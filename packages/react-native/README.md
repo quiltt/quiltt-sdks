@@ -93,7 +93,7 @@ When users authenticate with a financial institution, OAuth may open in an exter
 
 Keep the screen that hosts `QuilttConnector` mounted while the link opens. Do not navigate away from it or remount it in response to the link, or the in-progress connection is lost.
 
-**Platform Note:** This is primarily relevant for **Android**, where OAuth flows typically open in an external browser. On **iOS**, the OAuth flow usually stays within the app's WebView.
+**Platform Note:** Where the bank's OAuth page opens varies. On **Android** it typically opens in an external browser; on **iOS** it may stay in the app's WebView, open an in-app Safari view, or hand off to the Safari app, depending on the institution's flow.
 
 Your app must be configured to open `appLauncherUrl` as a Universal Link (iOS) or App Link (Android). See the [React Native Linking documentation](https://reactnative.dev/docs/linking).
 
