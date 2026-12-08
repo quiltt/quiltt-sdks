@@ -11,11 +11,16 @@ concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 permissions: {}
 
+# Every job here stays on GitHub-hosted runners. This workflow holds the Android
+# signing key, the Maven Central credentials, the iOS signing certificate and
+# RELEASE_GITHUB_TOKEN, it only runs on a tag push, so none of it can be
+# exercised by a PR, and it runs a handful of times per release cycle — the
+# WarpBuild speed-up buys nothing. See the same note in release-js.yml.
 jobs:
   # ── 1. Extract the version from the Changesets tag ───────────────────────────
   prepare:
     name: Extract version
-    runs-on: warp-ubuntu-latest-x64-4x
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -111,7 +116,7 @@ jobs:
   update-versions:
     name: Update version files
     needs: prepare
-    runs-on: warp-ubuntu-latest-x64-4x
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
@@ -285,7 +290,7 @@ jobs:
   publish-android:
     name: Publish Android
     needs: [prepare, update-versions]
-    runs-on: warp-ubuntu-latest-x64-4x
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: write
@@ -389,7 +394,7 @@ jobs:
   release-ios:
     name: Release iOS
     needs: [prepare, update-versions]
-    runs-on: warp-macos-15-arm64-6x
+    runs-on: macos-15
     timeout-minutes: 90
     permissions:
       contents: write

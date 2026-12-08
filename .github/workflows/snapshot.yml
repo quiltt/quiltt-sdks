@@ -19,7 +19,10 @@ jobs:
     if: github.repository == 'quiltt/quiltt-sdks'
 
     name: Publish snapshot
-    runs-on: warp-ubuntu-latest-x64-4x
+    # Deliberately GitHub-hosted: this job publishes real versions to the public
+    # npm registry with NPM_TOKEN, and it is manual-dispatch only, so a mistake
+    # would not be caught before someone runs it. See the note in release-js.yml.
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     permissions:

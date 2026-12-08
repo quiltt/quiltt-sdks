@@ -14,7 +14,16 @@ jobs:
     if: github.repository == 'quiltt/quiltt-sdks'
 
     name: Release
-    runs-on: warp-ubuntu-latest-x64-4x
+    # Deliberately GitHub-hosted, unlike everything else in this repo. npm
+    # documents provenance as requiring "a GitHub-hosted runner"
+    # (docs.npmjs.com/generating-provenance-statements → Publishing packages
+    # with provenance via GitHub Actions), and WarpBuild registers as a
+    # self-hosted runner. This workflow only runs on push to main, so a broken
+    # `--provenance` publish cannot be caught by a PR — it fails at release time
+    # and takes the downstream mobile/flutter releases with it. The job also
+    # holds NPM_TOKEN and RELEASE_GITHUB_TOKEN. Releases are infrequent enough
+    # that WarpBuild's speed is worth nothing here.
+    runs-on: ubuntu-latest
     timeout-minutes: 30
 
     permissions:
