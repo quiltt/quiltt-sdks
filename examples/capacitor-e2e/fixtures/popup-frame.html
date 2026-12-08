@@ -29,6 +29,12 @@
       // window.open in response to a tap, and the parent records what the
       // platform did with it.
       document.getElementById('open-popup').addEventListener('click', () => {
+        // Announce the attempt before calling window.open. The parent only
+        // counts a backgrounding as a handoff while an attempt is in flight,
+        // so unrelated backgrounding (a browser prompt, a system dialog) can't
+        // settle the verdict on its own.
+        window.parent.postMessage({ source: 'quiltt-popup-probe', type: 'attempt' }, '*')
+
         let opened = null
         let error = null
 

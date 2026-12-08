@@ -29,6 +29,10 @@ in front:
 - `RESULT: blocked`: `window.open` opened nothing
 - `RESULT: navigated`: the app's WebView loaded the popup target in place
 
+`handoff` is only recorded for a backgrounding that happens after the frame
+announces a popup attempt, so a browser prompt or system dialog that backgrounds
+the app earlier can't stand in for a real handoff.
+
 | Platform | Pinned verdict | Grounding |
 | --- | --- | --- |
 | iOS (Simulator) | `handoff` | Pinned and passing in CI for both apps. WKWebView sends the popup to Capacitor, which opens it with `UIApplication.open`, and Safari loads it. |

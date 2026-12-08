@@ -54,6 +54,7 @@ export const mountPopupProbe = (container: HTMLElement, platform: string): (() =
 
   let settled = false
   let frameReady = false
+  let attemptInFlight = false
   const timers: number[] = []
 
   const settle = (verdict: 'blocked' | 'handoff') => {
@@ -63,10 +64,13 @@ export const mountPopupProbe = (container: HTMLElement, platform: string): (() =
   }
 
   // A handoff backgrounds the app, so visibility flips before the grace period
-  // below expires. In a desktop browser the opener stays visible and a real
-  // popup still reports `blocked`; this probe is meant to run in a native shell.
+  // below expires. Only count that while a popup attempt is in flight: the app
+  // also backgrounds for unrelated reasons, such as a browser prompt or a
+  // system dialog, and treating those as a verdict would mask a blocked popup.
+  // In a desktop browser the opener stays visible and a real popup still
+  // reports `blocked`; this probe is meant to run in a native shell.
   const handleVisibilityChange = () => {
-    if (document.visibilityState === 'hidden') settle('handoff')
+    if (document.visibilityState === 'hidden' && attemptInFlight) settle('handoff')
   }
 
   const handleMessage = (event: MessageEvent) => {
@@ -76,6 +80,12 @@ export const mountPopupProbe = (container: HTMLElement, platform: string): (() =
     if (data.type === 'ready') {
       frameReady = true
       detailElement.textContent = `Probe frame loaded from ${origin}`
+      return
+    }
+
+    if (data.type === 'attempt') {
+      attemptInFlight = true
+      detailElement.textContent = 'Popup attempt in flight'
       return
     }
 

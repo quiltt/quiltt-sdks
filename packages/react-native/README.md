@@ -99,7 +99,7 @@ Your app must be configured to open `appLauncherUrl` as a Universal Link (iOS) o
 
 #### Supported callbacks
 
-`@quiltt/react-native` invokes `onLoad`, `onEvent`, `onExit`, `onExitSuccess`, `onExitAbort`, and `onExitError`. It does not invoke `onOpen`.
+`@quiltt/react-native` invokes `onLoad`, `onEvent`, `onExit`, `onExitSuccess`, `onExitAbort`, and `onExitError`. It does not invoke `onOpen`. See the [JavaScript API callbacks](https://www.quiltt.dev/connector/javascript#callbacks) for the event behind each callback and the metadata it carries.
 
 ## Typescript support
 

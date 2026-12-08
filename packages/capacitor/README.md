@@ -171,6 +171,8 @@ import { QuilttConnector } from '@quiltt/capacitor'
 | `onExitAbort`    | `(metadata) => void` | User cancelled                                                 |
 | `onExitError`    | `(metadata) => void` | Error occurred                                                 |
 
+See the [JavaScript API callbacks](https://www.quiltt.dev/connector/javascript#callbacks) for the event behind each callback and the metadata it carries.
+
 ### Re-exports
 
 `@quiltt/capacitor/react` re-exports everything from `@quiltt/react`:

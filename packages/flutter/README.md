@@ -113,7 +113,7 @@ class _Example extends State<StatefulWidget> {
 }
 ```
 
-Supported callbacks are `onEvent`, `onExit`, `onExitSuccess`, `onExitAbort`, and `onExitError`.
+Supported callbacks are `onEvent`, `onExit`, `onExitSuccess`, `onExitAbort`, and `onExitError`. See the [JavaScript API callbacks](https://www.quiltt.dev/connector/javascript#callbacks) for the event behind each callback and the metadata it carries.
 
 ## Deep Link Configuration
 
