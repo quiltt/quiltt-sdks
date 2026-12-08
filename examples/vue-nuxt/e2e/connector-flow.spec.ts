@@ -120,11 +120,20 @@ test.describe('Connector: Full Bank Connection', () => {
     await otpInput.fill('000000')
     await otpInput.press('Enter')
 
-    // --- Mock bank login screen ---
-    // This connector (1h6bz4vo9z) is pre-configured for Mock Bank and skips institution search
-    await expect(frame.getByRole('heading', { name: 'Log in at Mock Bank' })).toBeVisible({
-      timeout: 15000,
-    })
+    // --- Mock bank selection ---
+    // The connector confirms the profile and, unless it is already scoped to an institution,
+    // asks for the institution and login before showing the Mock bank login screen.
+    const bankHeading = frame.getByRole('heading', { name: 'Log in at Mock Bank' })
+    const letsGo = frame.getByRole('button', { name: /Let.s Go/i })
+
+    await expect(letsGo.or(bankHeading).first()).toBeVisible({ timeout: 15000 })
+    if (await letsGo.isVisible()) {
+      await letsGo.click()
+      await frame.getByText('Mock Test Bank', { exact: true }).first().click({ timeout: 15000 })
+      await frame.locator('button', { hasText: /^Mock Test Bank$/ }).click({ timeout: 15000 })
+    }
+
+    await expect(bankHeading).toBeVisible({ timeout: 15000 })
 
     // Clicking "Continue to login" opens an OAuth popup window
     const [popup] = await Promise.all([
