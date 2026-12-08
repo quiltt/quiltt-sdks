@@ -318,13 +318,28 @@ describe('QuilttConnector (capacitor vue)', () => {
     wrapper.unmount()
   })
 
-  it('ignores a navigate message that does not target a web URL', async () => {
+  it('only opens navigate messages that target a web URL', async () => {
     primePluginMocks()
 
     const wrapper = mount(QuilttConnector, { props: { connectorId: 'connector_test' } })
     await nextTick()
 
-    for (const url of ['sms:+15551234567', 'tel:+15551234567', 'quiltt-app://open']) {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://connector_test.quiltt.app',
+        data: {
+          source: 'quiltt',
+          type: 'Navigate',
+          url: 'http://localhost:8973/bank.html',
+        },
+      })
+    )
+
+    await nextTick()
+
+    expect(pluginMocks.openUrl).toHaveBeenCalledWith({ url: 'http://localhost:8973/bank.html' })
+
+    for (const url of ['sms:+15551234567', 'tel:+15551234567', 'quiltt-app://open', 'not a url']) {
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: 'https://connector_test.quiltt.app',
@@ -335,7 +350,7 @@ describe('QuilttConnector (capacitor vue)', () => {
 
     await nextTick()
 
-    expect(pluginMocks.openUrl).not.toHaveBeenCalled()
+    expect(pluginMocks.openUrl).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
