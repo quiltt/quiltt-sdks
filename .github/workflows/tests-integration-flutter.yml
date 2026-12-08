@@ -34,7 +34,10 @@ jobs:
           - platform: android
             os: warp-ubuntu-latest-x64-4x;nested-virtualization.enabled=true
           - platform: ios
-            os: warp-macos-15-arm64-6x
+            # GitHub ran this leg on macos-26-arm64 (macOS 26.7.2, iOS 26.2
+            # simulator) via macos-latest. Keep the same image so the upgrade
+            # stays out of this change.
+            os: warp-macos-26-arm64-6x
     defaults:
       run:
         working-directory: packages/flutter/example
