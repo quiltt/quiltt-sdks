@@ -1,5 +1,21 @@
 # @quiltt/react-native
 
+## 6.3.2
+
+### Patch Changes
+
+- [#617](https://github.com/quiltt/quiltt-sdks/pull/617) [`2240321`](https://github.com/quiltt/quiltt-sdks/commit/2240321e7a5be710d6557a02da6cc6b22af1c491) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Deprecate the `onOpen` prop on the `@quiltt/react-native` and `@quiltt/capacitor` Connector components. Neither component ever invoked it; it is still accepted so existing code keeps compiling, and will be removed in the next major release. Use `onLoad` instead.
+
+  Deprecate `handleOAuthCallback` on both Connector handles: OAuth completes without it as long as the hosting screen stays mounted, and the method is retained only for compatibility.
+
+- [#617](https://github.com/quiltt/quiltt-sdks/pull/617) [`2240321`](https://github.com/quiltt/quiltt-sdks/commit/2240321e7a5be710d6557a02da6cc6b22af1c491) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Align Connector documentation with SDK behaviour. The `themeMode` JSDoc now states that an unset value falls back to the Dashboard default and then `light`, rather than claiming `light` is the default.
+
+  Correct the OAuth app-link guidance in the React Native, Vue, and Capacitor READMEs: the returning app link needs no forwarding, and the Connector must stay mounted while it opens. Fix the Flutter README examples, which called an undefined `_setConnectionId`, and list the callbacks each mobile SDK actually supports.
+
+- Updated dependencies [[`2240321`](https://github.com/quiltt/quiltt-sdks/commit/2240321e7a5be710d6557a02da6cc6b22af1c491)]:
+  - @quiltt/core@6.3.2
+  - @quiltt/react@6.3.2
+
 ## 6.3.1
 
 ### Patch Changes
