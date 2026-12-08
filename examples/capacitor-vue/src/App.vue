@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { QuilttButton, QuilttConnector } from '@quiltt/capacitor/vue'
 
+import { type ExitRecorder, mountExitRecorder } from '../../capacitor-e2e/harness/exitRecorder'
 import { mountPopupProbe } from '../../capacitor-e2e/harness/popupProbe'
 
 const connectorId = import.meta.env.VITE_QUILTT_CONNECTOR_ID ?? 'connector'
@@ -14,18 +15,51 @@ const isE2E = import.meta.env.VITE_QUILTT_E2E === 'true'
 const popupProbe = ref<HTMLElement | null>(null)
 let unmountPopupProbe: (() => void) | undefined
 
+// Provider sandbox smoke builds add the shared exit recorder; see
+// examples/capacitor-e2e/sandbox.
+const isSandboxSmoke = import.meta.env.VITE_QUILTT_SANDBOX_SMOKE === 'true'
+const exitRecorderElement = ref<HTMLElement | null>(null)
+let exitRecorder: ExitRecorder | undefined
+
 onMounted(() => {
   if (popupProbe.value) {
     unmountPopupProbe = mountPopupProbe(popupProbe.value, Capacitor.getPlatform())
   }
+  if (exitRecorderElement.value) {
+    exitRecorder = mountExitRecorder(exitRecorderElement.value)
+  }
 })
 
-onBeforeUnmount(() => unmountPopupProbe?.())
+onBeforeUnmount(() => {
+  unmountPopupProbe?.()
+  exitRecorder?.unmount()
+  exitRecorder = undefined
+})
 
 const events = ref<string[]>([])
 
 const addEvent = (message: string) => {
   events.value = [message, ...events.value].slice(0, 8)
+}
+
+const onInlineLoad = () => {
+  exitRecorder?.load()
+  addEvent('Load')
+}
+
+const onInlineExitSuccess = (metadata: { connectionId?: string; profileId?: string }) => {
+  exitRecorder?.exitSuccess(metadata)
+  addEvent(`Inline ExitSuccess: ${metadata.connectionId ?? 'n/a'}`)
+}
+
+const onInlineExitAbort = () => {
+  exitRecorder?.exitAbort()
+  addEvent('Inline ExitAbort')
+}
+
+const onInlineExitError = () => {
+  exitRecorder?.exitError()
+  addEvent('Inline ExitError')
 }
 </script>
 
@@ -40,6 +74,11 @@ const addEvent = (message: string) => {
       <div v-if="isE2E" class="panel">
         <h2>CAPACITOR POPUP PROBE</h2>
         <div ref="popupProbe" />
+      </div>
+
+      <div v-if="isSandboxSmoke" class="panel">
+        <h2>SANDBOX SMOKE</h2>
+        <div ref="exitRecorderElement" />
       </div>
 
       <div class="panel">
@@ -64,10 +103,10 @@ const addEvent = (message: string) => {
           :app-launcher-url="appLauncherUrl"
           theme-mode="auto"
           style="width: 100%; height: 100%"
-          @load="() => addEvent('Load')"
-          @exit-success="(metadata: any) => addEvent(`Inline ExitSuccess: ${metadata.connectionId ?? 'n/a'}`)"
-          @exit-abort="() => addEvent('Inline ExitAbort')"
-          @exit-error="() => addEvent('Inline ExitError')"
+          @load="onInlineLoad"
+          @exit-success="onInlineExitSuccess"
+          @exit-abort="onInlineExitAbort"
+          @exit-error="onInlineExitError"
         />
       </div>
 

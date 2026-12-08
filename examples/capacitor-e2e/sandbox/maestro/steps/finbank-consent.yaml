@@ -1,0 +1,52 @@
+appId: ${APP_ID}
+---
+# In the system browser (Safari or Chrome): Finbank OAuth's sign-in and consent.
+# Mirrors complete_finicity_aggregation_flow_with_oauth in the quiltt/quiltt
+# system spec helpers, which uses the #usernameId, #passwordId and #signinFormId
+# elements. Chrome exposes HTML ids to Maestro; Safari does not, so iOS falls
+# back to the field labels. Neither has been run on a device yet.
+- runFlow: ../../../maestro/common/dismiss-chrome-prompts.yaml
+
+# Both variants of the sign-in page show a password field.
+- extendedWaitUntil:
+    visible: "(?i).*password.*"
+    timeout: 45000
+
+- runFlow:
+    when:
+      visible:
+        id: "usernameId"
+    commands:
+      - tapOn:
+          id: "usernameId"
+      - inputText: ${FINICITY_USERNAME}
+      - tapOn:
+          id: "passwordId"
+      - inputText: ${FINICITY_PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: "signinFormId"
+
+- runFlow:
+    when:
+      notVisible:
+        id: "signinFormId"
+      visible: "(?i).*(user ?name|user ?id).*"
+    commands:
+      - tapOn: "(?i).*(user ?name|user ?id).*"
+      - inputText: ${FINICITY_USERNAME}
+      - tapOn: "(?i).*password.*"
+      - inputText: ${FINICITY_PASSWORD}
+      - hideKeyboard
+      - tapOn: "(?i)(sign ?in|log ?in|submit)"
+
+# Account selection or consent, then Allow.
+- extendedWaitUntil:
+    visible: "(?i)(allow|authorize|approve)"
+    timeout: 60000
+- tapOn: "(?i)(allow|authorize|approve)"
+
+# No "Open in app" prompt may appear: Universal Links and verified App Links
+# open the app without one, and tapping it would turn this into the
+# custom-scheme path the test exists to rule out.
+- assertNotVisible: "(?i)open in .*"

@@ -1,0 +1,69 @@
+appId: ${APP_ID}
+name: Finicity sandbox OAuth round trip (physical device)
+env:
+  INSTITUTION: Finbank OAuth
+  CONSENT: manual
+---
+# Provider sandbox smoke test for the @quiltt/capacitor Inline Connector, on a
+# signed physical device against a deployed sandbox environment. Not part of the
+# CI matrix in ../../maestro: it needs a fresh sandbox session baked into the
+# build, a verified HTTPS app link and a real device. See ../README.md.
+#
+# Mirrors the quiltt/quiltt Finicity "connects using OAuth" system spec, but in
+# the native app: Add screen, institution search, Finicity's start screen, then
+# consent at Finbank OAuth in the real system browser. The bank's redirect must
+# come back through the verified HTTPS appLauncherUrl on its own: this flow never
+# opens the link, never calls handleOAuthCallback and never taps an "Open in
+# app" prompt (a prompt means the link was not verified).
+#
+# Env:
+#   APP_ID          the example app's bundle or application ID
+#   INSTITUTION     the sandbox institution (default "Finbank OAuth")
+#   CONSENT         "auto" drives the browser consent below; "manual" waits for
+#                   an operator to complete it on the device
+#   FINICITY_USERNAME, FINICITY_PASSWORD
+#                   Finicity's sandbox test profile (CONSENT=auto only)
+#
+# Passes when the app comes back to the same page instance, the Inline
+# Connector has not reloaded, and onExitSuccess has fired exactly once.
+- launchApp:
+    stopApp: true
+
+- extendedWaitUntil:
+    visible: "Smoke onLoad count: 1"
+    timeout: 60000
+- assertVisible: "Smoke onExitSuccess count: 0"
+
+# Remember this page instance. A WebView reload or a cold relaunch on return
+# shows a different mount ID.
+- copyTextFrom: "Smoke mount: mount_.*"
+
+- runFlow: steps/start-oauth.yaml
+
+- runFlow:
+    when:
+      true: ${CONSENT === 'auto'}
+    file: steps/finbank-consent.yaml
+
+# Return and completion. Connections are created from Finicity's webhooks, so
+# allow well past the Rails spec's 120s for device and network slack, and for
+# an operator completing consent by hand.
+- extendedWaitUntil:
+    visible: "Smoke onExitSuccess count: 1"
+    timeout: 900000
+
+# Same page, same Connector frame, one success.
+- assertVisible: ${maestro.copiedText}
+- assertVisible: "Smoke onLoad count: 1"
+- assertVisible: "Smoke other exits: abort=0 error=0"
+- assertVisible: "Smoke connection: conn_.*"
+- assertVisible: "Smoke profile: p_.*"
+
+# "Exactly once": give a duplicate ExitSuccess time to arrive, then check the
+# count did not move.
+- extendedWaitUntil:
+    visible: "Smoke onExitSuccess count: [2-9].*"
+    timeout: 15000
+    optional: true
+- assertVisible: "Smoke onExitSuccess count: 1"
+- assertVisible: "Smoke other exits: abort=0 error=0"

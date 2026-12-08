@@ -4,16 +4,24 @@
 // `cap add <platform>`; the native projects are not committed, so the example
 // apps stay free of test configuration.
 //
-// Both platforms:
-//   - registers the E2E launcher URL scheme, so the fixture bank's redirect
-//     returns to the app the way a bank's OAuth redirect does
-// Android only (debug builds):
-//   - trusts the per-run fixture CA, so the WebView accepts the fixture
-//     Connector's certificate for https://fixture.quiltt.app
+// Fixture mode (--scheme), used by the native E2E matrix:
+//   - both platforms register the E2E launcher URL scheme, so the fixture
+//     bank's redirect returns to the app the way a bank's OAuth redirect does
+//   - Android (debug builds) trusts the per-run fixture CA, so the WebView
+//     accepts the fixture Connector's certificate for https://fixture.quiltt.app.
+//     iOS trusts the CA through the Simulator keychain instead (see the workflow).
 //
-// iOS trusts the CA through the Simulator keychain instead (see the workflow).
+// App link mode (--app-link), used by the provider sandbox smoke test on
+// signed physical devices (see ../sandbox/README.md):
+//   - Android adds an auto-verified App Link intent filter for the URL's host
+//     and path
+//   - iOS adds an Associated Domains entitlement for the URL's host
+//   - no custom scheme and no fixture CA: the return must be a verified HTTPS
+//     link, delivered by the OS
 //
-// Usage: node prepare-native.mjs <android|ios> --scheme <scheme> [--ca ca.pem]
+// Usage:
+//   node prepare-native.mjs <android|ios> --scheme <scheme> [--ca ca.pem]
+//   node prepare-native.mjs <android|ios> --app-link https://host/path
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,16 +31,26 @@ const MARKER = 'quiltt-capacitor-e2e'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { scheme: { type: 'string' }, ca: { type: 'string' } },
+  options: {
+    scheme: { type: 'string' },
+    ca: { type: 'string' },
+    'app-link': { type: 'string' },
+  },
 })
 
 const [platform] = positionals
-const { scheme, ca } = values
+const { scheme, ca, 'app-link': appLink } = values
 
-if (!scheme || !['android', 'ios'].includes(platform)) {
-  console.error('Usage: prepare-native.mjs <android|ios> --scheme <scheme> [--ca ca.pem]')
+const usage = () => {
+  console.error(
+    'Usage: prepare-native.mjs <android|ios> --scheme <scheme> [--ca ca.pem]\n' +
+      '       prepare-native.mjs <android|ios> --app-link https://host/path'
+  )
   process.exit(1)
 }
+
+if (!['android', 'ios'].includes(platform) || Boolean(scheme) === Boolean(appLink)) usage()
+if (appLink && ca) usage()
 
 const patch = (path, transform) => {
   const source = readFileSync(path, 'utf8')
@@ -49,6 +67,24 @@ const patch = (path, transform) => {
 const replaceOnce = (source, anchor, replacement) => {
   if (!source.includes(anchor)) throw new Error(`Anchor not found: ${anchor}`)
   return source.replace(anchor, replacement)
+}
+
+if (appLink) {
+  let url
+  try {
+    url = new URL(appLink)
+  } catch {
+    console.error(`--app-link is not a URL: ${appLink}`)
+    process.exit(1)
+  }
+  // Universal Links and App Links are HTTPS only; a custom scheme would skip
+  // the OS verification this mode exists to exercise.
+  if (url.protocol !== 'https:' || url.search || url.hash) {
+    console.error('--app-link must be an https:// URL without a query or fragment')
+    process.exit(1)
+  }
+  prepareAppLink(url)
+  process.exit(0)
 }
 
 if (platform === 'android') {
@@ -127,6 +163,66 @@ if (platform === 'ios') {
 \t\t</dict>
 \t</array>
 ${anchor}`
+    )
+  })
+}
+
+function prepareAppLink(url) {
+  const pathPrefix = url.pathname === '/' ? '' : url.pathname
+
+  if (platform === 'android') {
+    patch(join('android', 'app', 'src', 'main', 'AndroidManifest.xml'), (source) =>
+      // The template has a single activity, MainActivity, with
+      // launchMode="singleTask", so a returning link reaches the running
+      // activity through onNewIntent instead of recreating it.
+      replaceOnce(
+        source,
+        '</activity>',
+        `    <!-- ${MARKER}: verified App Link for the OAuth return -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${url.host}"${
+                  pathPrefix ? ` android:pathPrefix="${pathPrefix}"` : ''
+                } />
+            </intent-filter>
+        </activity>`
+      )
+    )
+    return
+  }
+
+  const appDir = join('ios', 'App', 'App')
+  const project = join('ios', 'App', 'App.xcodeproj', 'project.pbxproj')
+  if (!existsSync(project)) throw new Error(`${project} not found; run cap add ios first`)
+
+  // The template has no entitlements file. The path is relative to the
+  // project's source root, like INFOPLIST_FILE.
+  writeFileSync(
+    join(appDir, 'App.entitlements'),
+    `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ${MARKER}: generated by examples/capacitor-e2e/scripts/prepare-native.mjs -->
+<plist version="1.0">
+<dict>
+\t<key>com.apple.developer.associated-domains</key>
+\t<array>
+\t\t<string>applinks:${url.host}</string>
+\t</array>
+</dict>
+</plist>
+`
+  )
+  console.log(`Wrote ${join(appDir, 'App.entitlements')}`)
+
+  // The template's Debug and Release configurations both set INFOPLIST_FILE.
+  patch(project, (source) => {
+    const anchor = 'INFOPLIST_FILE = App/Info.plist;'
+    if (source.split(anchor).length !== 3) throw new Error(`Expected two ${anchor} entries`)
+    return source.replaceAll(
+      anchor,
+      `CODE_SIGN_ENTITLEMENTS = App/App.entitlements; /* ${MARKER} */\n\t\t\t\t${anchor}`
     )
   })
 }

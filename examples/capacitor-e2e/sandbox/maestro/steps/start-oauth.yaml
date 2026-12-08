@@ -1,0 +1,40 @@
+appId: ${APP_ID}
+---
+# In the app: Connector Add screen, institution search, then Finicity's start
+# screen. Mirrors complete_connection_add_screen,
+# complete_connection_search_screen and start_finicity_connect_flow in the
+# quiltt/quiltt system spec helpers.
+- extendedWaitUntil:
+    visible: "Let's Go"
+    timeout: 60000
+- tapOn: "Let's Go"
+
+- extendedWaitUntil:
+    visible: "Select an Institution"
+    timeout: 30000
+
+# The sandbox institution may not be in the default list on a deployed
+# environment, so search for it when it isn't.
+- runFlow:
+    when:
+      notVisible: ${INSTITUTION}
+    commands:
+      - tapOn: ".*[Ss]earch.*"
+      - inputText: ${INSTITUTION}
+      - hideKeyboard
+- extendedWaitUntil:
+    visible: ${INSTITUTION}
+    timeout: 30000
+- tapOn: ${INSTITUTION}
+
+# Finicity's widget, inside the Connector frame.
+- extendedWaitUntil:
+    visible: "We use (Finicity|Mastercard Data Connect) to link your accounts.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ${INSTITUTION}
+    timeout: 45000
+- tapOn: "Next"
+
+# Finicity asks the Connector to open the bank; in Inline mode the Connector
+# calls window.open, which the platform hands to the system browser.

@@ -1,0 +1,12 @@
+appId: ${APP_ID}
+name: Inline Connector exit matches backend ownership
+---
+# Run right after finicity-oauth.yaml passes and `sandbox-session.mjs verify`
+# prints the IDs, without relaunching the app. Checks that the onExitSuccess the
+# still-mounted Inline Connector fired carries the Connection and profile the
+# backend says the sandbox session owns.
+#
+# Env: APP_ID, CONNECTION_ID, PROFILE_ID (from `sandbox-session.mjs verify`)
+- assertVisible: "Smoke onExitSuccess count: 1"
+- assertVisible: "Smoke connection: ${CONNECTION_ID}"
+- assertVisible: "Smoke profile: ${PROFILE_ID}"
