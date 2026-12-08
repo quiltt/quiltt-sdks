@@ -13,12 +13,22 @@
       // the platform opens the URL itself. A WebView that navigated in place
       // keeps the frame as its referrer. Either way this page is what the test
       // observes, so it reports the verdict itself.
+      //
+      // A missing referrer on its own is not proof of a browser tab: a platform
+      // that opens the URL in a new WebView inside the app also arrives without
+      // one. So an embedded WebView's user agent is the second signal -- Chrome
+      // and Safari never report it, and claiming `handoff` for a WebView would
+      // let a broken handoff pass.
       const navigatedInPlace = document.referrer.includes('/popup-frame.html')
+      const embeddedWebView =
+        /;\s*wv\)/.test(navigator.userAgent) ||
+        (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent))
+      const inApp = navigatedInPlace || embeddedWebView
 
-      document.getElementById('probe-verdict').textContent = navigatedInPlace
+      document.getElementById('probe-verdict').textContent = inApp
         ? 'RESULT: navigated'
         : 'RESULT: handoff'
-      document.getElementById('probe-explanation').textContent = navigatedInPlace
+      document.getElementById('probe-explanation').textContent = inApp
         ? "The app's WebView loaded the popup target in place."
         : 'The platform opened the popup target outside the app.'
     </script>

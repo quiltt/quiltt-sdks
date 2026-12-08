@@ -27,7 +27,8 @@ in front:
 
 - `RESULT: handoff`: the system browser opened the popup target
 - `RESULT: blocked`: `window.open` opened nothing
-- `RESULT: navigated`: the app's WebView loaded the popup target in place
+- `RESULT: navigated`: the app's WebView loaded the popup target itself, in
+  place or in a new WebView, instead of handing it to the system browser
 
 `handoff` is only recorded for a backgrounding that happens after the frame
 announces a popup attempt, so a browser prompt or system dialog that backgrounds

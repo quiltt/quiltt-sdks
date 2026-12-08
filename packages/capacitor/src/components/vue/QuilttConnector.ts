@@ -26,6 +26,7 @@ import type { ConnectorSDKCallbackMetadata } from '@quiltt/vue'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/vue'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
+import { isWebUrl } from '../../utils'
 
 const decodeIfEncoded = (value: string): string => {
   try {
@@ -257,7 +258,7 @@ export const QuilttConnector = defineComponent({
 
         case 'Navigate':
           // OAuth URL - open in system browser
-          if (url) {
+          if (url && isWebUrl(url)) {
             QuilttConnectorPlugin.openUrl({ url })
           }
           break

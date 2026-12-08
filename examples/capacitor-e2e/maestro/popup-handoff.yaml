@@ -27,7 +27,8 @@ name: Popup handoff
 #                       app when this is read, because the platform opened the
 #                       target there; that is the outcome OAuth needs.
 #   RESULT: blocked   — nothing happened; window.open did not open a window
-#   RESULT: navigated — the app's WebView navigated to the popup target in place
+#   RESULT: navigated — the app's WebView loaded the popup target itself,
+#                       in place or in a new WebView
 - runFlow:
     file: common/wait-for.yaml
     env:

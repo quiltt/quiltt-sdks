@@ -197,6 +197,23 @@ describe('QuilttConnector (capacitor)', () => {
     expect(pluginMocks.openUrl).toHaveBeenCalledTimes(1)
   })
 
+  it('ignores navigate events that do not target a web URL', () => {
+    primePluginMocks()
+
+    render(<QuilttConnector connectorId="connector_test" />)
+
+    for (const url of ['sms:+15551234567', 'tel:+15551234567', 'quiltt-app://open']) {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type: 'Navigate', url },
+        })
+      )
+    }
+
+    expect(pluginMocks.openUrl).not.toHaveBeenCalled()
+  })
+
   it('routes connector lifecycle events to callback props with metadata', () => {
     primePluginMocks()
 

@@ -12,6 +12,7 @@ import type { ConnectorSDKCallbackMetadata, ConnectorSDKCallbacks } from '@quilt
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/react'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
+import { isWebUrl } from '../../utils'
 
 export type QuilttConnectorHandle = {
   /**
@@ -284,7 +285,7 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
 
           case 'Navigate':
             // OAuth URL - open in system browser
-            if (url) {
+            if (url && isWebUrl(url)) {
               QuilttConnectorPlugin.openUrl({ url })
             }
             break
