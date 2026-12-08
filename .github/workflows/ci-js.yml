@@ -19,7 +19,7 @@ permissions:
 jobs:
   build:
     name: "Validate with Node ${{ matrix.node-version }}"
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 20
     strategy:
       fail-fast: false

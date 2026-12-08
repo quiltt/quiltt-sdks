@@ -15,6 +15,10 @@ permissions: {}
 jobs:
   publish-flutter:
     name: Publish Flutter
+    # Deliberately GitHub-hosted, unlike the rest of the repo. This job mints
+    # the OIDC token pub.dev trusts to authorize a public release and holds
+    # RELEASE_GITHUB_TOKEN, and it only runs on a tag push, so a mistake could
+    # not be caught by a PR. See the note in release-js.yml.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # No `environment:` on purpose. pub.dev only requires one when its automated

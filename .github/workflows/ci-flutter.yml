@@ -28,7 +28,7 @@ defaults:
 jobs:
   build:
     name: "Flutter ${{ matrix.flutter-version }} CI"
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 20
     strategy:
       fail-fast: false

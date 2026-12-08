@@ -27,7 +27,7 @@ permissions:
 jobs:
   test-ios:
     name: iOS Integration Tests
-    runs-on: macos-15
+    runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 60
     defaults:
       run:

@@ -22,7 +22,7 @@ permissions:
 jobs:
   check-version-drift:
     name: Package Version Lock Step
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 10
     steps:
       - name: Checkout Repo
