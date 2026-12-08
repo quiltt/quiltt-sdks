@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+---
+# Waits for ${TARGET}, scrolling to it if needed. The CI emulator can raise a
+# "Pixel Launcher isn't responding" dialog at any point under load, which hides
+# everything behind it, so each attempt dismisses it first.
+- repeat:
+    while:
+      notVisible: ${TARGET}
+    times: 15
+    commands:
+      - runFlow: dismiss-anr.yaml
+      - scrollUntilVisible:
+          element: ${TARGET}
+          timeout: 4000
+          optional: true
+
+- assertVisible: ${TARGET}

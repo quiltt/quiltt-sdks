@@ -26,6 +26,7 @@ import type { ConnectorSDKCallbackMetadata } from '@quiltt/vue'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/vue'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
+import { isWebUrl } from '../../utils'
 
 const decodeIfEncoded = (value: string): string => {
   try {
@@ -66,9 +67,11 @@ export const QuilttConnector = defineComponent({
     },
     /**
      * The theme mode for the Connector UI.
-     * - 'light': Force light theme (default)
+     * - 'light': Force light theme
      * - 'dark': Force dark theme
      * - 'auto': Follow device/system preference
+     *
+     * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
      */
     themeMode: {
       type: String as PropType<'light' | 'dark' | 'auto' | undefined>,
@@ -255,7 +258,7 @@ export const QuilttConnector = defineComponent({
 
         case 'Navigate':
           // OAuth URL - open in system browser
-          if (url) {
+          if (url && isWebUrl(url)) {
             QuilttConnectorPlugin.openUrl({ url })
           }
           break

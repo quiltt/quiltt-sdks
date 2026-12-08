@@ -15,9 +15,11 @@ type QuilttContainerProps<T extends ElementType> = PropsWithChildren<
     connectionId?: string // For Reconnect Mode
     /**
      * The theme mode for the Connector UI.
-     * - 'light': Force light theme (default)
+     * - 'light': Force light theme
      * - 'dark': Force dark theme
      * - 'auto': Follow device/system preference
+     *
+     * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
      */
     themeMode?: 'light' | 'dark' | 'auto'
     /**

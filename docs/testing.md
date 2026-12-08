@@ -31,6 +31,13 @@ React Native example:
 
 - Maestro flows: `examples/react-native-expo/maestro`
 
+Capacitor native E2E:
+
+- Maestro flows: `examples/capacitor-e2e/maestro`, run against both `examples/capacitor-react` and
+  `examples/capacitor-vue` on an Android emulator and an iOS Simulator
+- Covers what no Chromium-based test can observe: the Inline Connector's popup handoff to the
+  system browser, and a fixture OAuth round trip back to the still-mounted Connector
+
 Native SDK integration:
 
 - Android instrumentation tests in `packages/android/app/src/androidTest`

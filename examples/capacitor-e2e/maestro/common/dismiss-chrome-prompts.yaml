@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+---
+# Android hands external URLs to Chrome, which can show its first-run screen or
+# a notification prompt over the page. The workflow disables both up front; these
+# taps cover an image that ignores that.
+- tapOn:
+    text: "Use without an account"
+    optional: true
+- tapOn:
+    text: "No thanks"
+    optional: true

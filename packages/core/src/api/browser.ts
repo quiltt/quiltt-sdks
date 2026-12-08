@@ -165,9 +165,11 @@ export type ConnectorSDKConnectOptions = ConnectorSDKCallbacks & {
   institution?: string
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: 'light' | 'dark' | 'auto'
   /**
@@ -186,9 +188,11 @@ export type ConnectorSDKReconnectOptions = ConnectorSDKCallbacks & {
   connectionId: string
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: 'light' | 'dark' | 'auto'
   /**
@@ -212,9 +216,11 @@ export type ConnectorSDKConnectorOptions = ConnectorSDKCallbacks & {
   nonce?: string
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: 'light' | 'dark' | 'auto'
   /**

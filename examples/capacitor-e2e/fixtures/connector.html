@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fixture Connector</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        padding: 1rem;
+      }
+
+      button {
+        font-size: 1.25rem;
+        padding: 0.75rem 1.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>FIXTURE CONNECTOR</h2>
+    <p id="fixture-status">Starting</p>
+    <button id="start-oauth" type="button">Connect fixture bank</button>
+    <script>
+      // Stands in for the hosted Connector at https://<connectorId>.quiltt.app.
+      // It speaks the same MessageBus contract the SDK components handle — Load,
+      // Navigate, ExitSuccess, ExitError out; OAuthCallback in — so the test
+      // exercises the real @quiltt/capacitor component without a live
+      // Connector, institution, or bank credentials.
+      const params = new URLSearchParams(window.location.search)
+      const appLauncherUrl = params.get('app_launcher_url')
+      const statusElement = document.getElementById('fixture-status')
+
+      // Generated once per page load and kept only in memory. A reloaded or
+      // remounted Connector loses it, so a completion that matches it proves the
+      // same Connector instance survived the trip to the browser and back.
+      const mountId = Math.random().toString(36).slice(2, 10)
+      let pendingState = null
+
+      const setStatus = (text) => {
+        statusElement.textContent = text
+      }
+
+      const post = (message) => {
+        window.parent.postMessage({ source: 'quiltt', ...message }, '*')
+      }
+
+      // The fixture bank is plain HTTP on the host, reached the same way as the
+      // popup probe fixtures.
+      const bankOrigin = /Android/i.test(navigator.userAgent)
+        ? 'http://10.0.2.2:8973'
+        : 'http://localhost:8973'
+
+      setStatus(`Mounted ${mountId}`)
+      post({ type: 'Load' })
+
+      document.getElementById('start-oauth').addEventListener('click', () => {
+        if (!appLauncherUrl) {
+          setStatus('No app_launcher_url was passed to the Connector')
+          post({ type: 'ExitError' })
+          return
+        }
+
+        pendingState = `state-${mountId}`
+        const bankUrl = new URL('/bank.html', bankOrigin)
+        bankUrl.searchParams.set('state', pendingState)
+        bankUrl.searchParams.set('redirect_uri', appLauncherUrl)
+
+        setStatus(`Waiting for OAuth return ${mountId}`)
+        post({ type: 'Navigate', url: bankUrl.toString() })
+      })
+
+      window.addEventListener('message', (event) => {
+        if (event.source !== window.parent) return
+        const data = event.data
+        if (data?.source !== 'quiltt' || data.type !== 'OAuthCallback') return
+
+        const returnedState = data.data?.params?.state
+
+        if (!pendingState) {
+          setStatus('OAuth callback arrived, but this Connector never started OAuth')
+          post({ type: 'ExitError' })
+          return
+        }
+
+        if (returnedState !== pendingState) {
+          setStatus(`OAuth callback state mismatch: ${returnedState ?? 'missing'}`)
+          post({ type: 'ExitError' })
+          return
+        }
+
+        pendingState = null
+        setStatus(`OAuth complete ${mountId}`)
+        post({ type: 'ExitSuccess', connectionId: `conn_fixture_${mountId}` })
+      })
+    </script>
+  </body>
+</html>

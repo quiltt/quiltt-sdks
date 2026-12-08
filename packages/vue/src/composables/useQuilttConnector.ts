@@ -45,9 +45,11 @@ export interface UseQuilttConnectorOptions extends ConnectorSDKCallbacks {
   institution?: MaybeRefOrGetter<string | undefined>
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: MaybeRefOrGetter<string | undefined>
   appLauncherUrl?: MaybeRefOrGetter<string | undefined>

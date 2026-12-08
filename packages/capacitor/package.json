@@ -50,7 +50,7 @@
     "dist/**",
     "src/**",
     "ios/Sources",
-    "QuilttConnector",
+    "Package.swift",
     "QuilttConnector.podspec",
     "LICENSE.md",
     "CHANGELOG.md"
@@ -62,7 +62,7 @@
     "lint": "TIMING=1 biome check . --fix",
     "typecheck": "node node_modules/typescript-7/bin/tsc --project tsconfig.json --noEmit",
     "verify": "npm run verify:ios && npm run verify:android && npm run verify:web",
-    "verify:ios": "xcodebuild build -scheme QuilttConnector -destination generic/platform=iOS",
+    "verify:ios": "xcodebuild build -scheme QuilttCapacitor -destination generic/platform=iOS",
     "verify:android": "cd android && ./gradlew clean build test && cd ..",
     "verify:web": "npm run build"
   },

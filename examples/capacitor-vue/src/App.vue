@@ -1,10 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+import { Capacitor } from '@capacitor/core'
 import { QuilttButton, QuilttConnector } from '@quiltt/capacitor/vue'
+
+import { mountPopupProbe } from '../../capacitor-e2e/harness/popupProbe'
 
 const connectorId = import.meta.env.VITE_QUILTT_CONNECTOR_ID ?? 'connector'
 const appLauncherUrl = import.meta.env.VITE_APP_LAUNCHER_URL ?? 'https://app.example.com/quiltt/callback'
+
+// Native E2E builds add the shared popup probe; see examples/capacitor-e2e.
+const isE2E = import.meta.env.VITE_QUILTT_E2E === 'true'
+const popupProbe = ref<HTMLElement | null>(null)
+let unmountPopupProbe: (() => void) | undefined
+
+onMounted(() => {
+  if (popupProbe.value) {
+    unmountPopupProbe = mountPopupProbe(popupProbe.value, Capacitor.getPlatform())
+  }
+})
+
+onBeforeUnmount(() => unmountPopupProbe?.())
 
 const events = ref<string[]>([])
 
@@ -21,6 +37,11 @@ const addEvent = (message: string) => {
     </header>
 
     <section class="app-content">
+      <div v-if="isE2E" class="panel">
+        <h2>CAPACITOR POPUP PROBE</h2>
+        <div ref="popupProbe" />
+      </div>
+
       <div class="panel">
         <h2>Modal Connector</h2>
         <QuilttButton

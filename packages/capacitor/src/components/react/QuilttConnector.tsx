@@ -12,8 +12,14 @@ import type { ConnectorSDKCallbackMetadata, ConnectorSDKCallbacks } from '@quilt
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/react'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
+import { isWebUrl } from '../../utils'
 
 export type QuilttConnectorHandle = {
+  /**
+   * @deprecated The Connector completes OAuth without it: keep the screen that
+   * hosts `QuilttConnector` mounted while the app link opens. This method is
+   * retained only for compatibility and may be removed in a future release.
+   */
   handleOAuthCallback: (url: string) => void
 }
 
@@ -23,9 +29,11 @@ type QuilttConnectorProps = {
   institution?: string
   /**
    * The theme mode for the Connector UI.
-   * - 'light': Force light theme (default)
+   * - 'light': Force light theme
    * - 'dark': Force dark theme
    * - 'auto': Follow device/system preference
+   *
+   * When omitted, the Connector uses the Dashboard default, falling back to 'light'.
    */
   themeMode?: 'light' | 'dark' | 'auto'
   /**
@@ -35,7 +43,14 @@ type QuilttConnectorProps = {
   appLauncherUrl?: string
   style?: React.CSSProperties
   className?: string
-} & ConnectorSDKCallbacks
+} & Omit<ConnectorSDKCallbacks, 'onOpen'> & {
+    /**
+     * @deprecated Never invoked: this component has no open event, because the
+     * Connector is already open once it renders. Use `onLoad` instead. Accepted
+     * only for compatibility and will be removed in the next major release.
+     */
+    onOpen?: ConnectorSDKCallbacks['onOpen']
+  }
 
 const decodeIfEncoded = (value: string): string => {
   try {
@@ -270,7 +285,7 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
 
           case 'Navigate':
             // OAuth URL - open in system browser
-            if (url) {
+            if (url && isWebUrl(url)) {
               QuilttConnectorPlugin.openUrl({ url })
             }
             break

@@ -318,6 +318,42 @@ describe('QuilttConnector (capacitor vue)', () => {
     wrapper.unmount()
   })
 
+  it('only opens navigate messages that target a web URL', async () => {
+    primePluginMocks()
+
+    const wrapper = mount(QuilttConnector, { props: { connectorId: 'connector_test' } })
+    await nextTick()
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://connector_test.quiltt.app',
+        data: {
+          source: 'quiltt',
+          type: 'Navigate',
+          url: 'http://localhost:8973/bank.html',
+        },
+      })
+    )
+
+    await nextTick()
+
+    expect(pluginMocks.openUrl).toHaveBeenCalledWith({ url: 'http://localhost:8973/bank.html' })
+
+    for (const url of ['sms:+15551234567', 'tel:+15551234567', 'quiltt-app://open', 'not a url']) {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type: 'Navigate', url },
+        })
+      )
+    }
+
+    await nextTick()
+
+    expect(pluginMocks.openUrl).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
   it('treats a message with no payload as malformed', async () => {
     primePluginMocks()
 

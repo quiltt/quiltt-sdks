@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fixture Bank</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        padding: 1.5rem;
+      }
+
+      a {
+        display: inline-block;
+        font-size: 1.25rem;
+        padding: 0.75rem 1.5rem;
+        border: 1px solid #333;
+        border-radius: 6px;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>FIXTURE BANK</h1>
+    <p id="bank-status">No credentials needed</p>
+    <a id="approve" href="/bank.html">Approve and return to app</a>
+    <script>
+      // Stands in for an institution's OAuth consent page, which the Connector
+      // opens in the system browser. Approving sends the user back through the
+      // app's launcher URL with an authorization code and the Connector's state,
+      // as a bank's OAuth redirect would.
+      const params = new URLSearchParams(window.location.search)
+      const redirectUri = params.get('redirect_uri')
+      const approve = document.getElementById('approve')
+
+      if (redirectUri) {
+        const callback = new URL(redirectUri)
+        callback.searchParams.set('code', 'fixture-code')
+        callback.searchParams.set('state', params.get('state') ?? '')
+        approve.href = callback.toString()
+      } else {
+        document.getElementById('bank-status').textContent = 'Missing redirect_uri'
+      }
+    </script>
+  </body>
+</html>

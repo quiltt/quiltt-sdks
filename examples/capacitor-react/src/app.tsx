@@ -1,11 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { Capacitor } from '@capacitor/core'
 import { QuilttButton, QuilttConnector, QuilttProvider } from '@quiltt/capacitor/react'
+
+import { mountPopupProbe } from '../../capacitor-e2e/harness/popupProbe'
 
 const defaultToken = import.meta.env.VITE_QUILTT_AUTH_TOKEN ?? 'test-auth-token'
 const defaultConnectorId = import.meta.env.VITE_QUILTT_CONNECTOR_ID ?? 'connector'
 const defaultAppLauncherUri =
   import.meta.env.VITE_APP_LAUNCHER_URL ?? 'https://app.example.com/quiltt/callback'
+// Native E2E builds add the shared popup probe; see examples/capacitor-e2e.
+const isE2E = import.meta.env.VITE_QUILTT_E2E === 'true'
+
+const PopupProbe = () => {
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!containerRef.current) return
+    return mountPopupProbe(containerRef.current, Capacitor.getPlatform())
+  }, [])
+
+  return <div ref={containerRef} />
+}
 
 export const App = () => {
   const [events, setEvents] = useState<string[]>([])
@@ -23,6 +39,13 @@ export const App = () => {
         </header>
 
         <section className="app-content">
+          {isE2E ? (
+            <div className="panel">
+              <h2>CAPACITOR POPUP PROBE</h2>
+              <PopupProbe />
+            </div>
+          ) : null}
+
           <div className="panel">
             <h2>Modal Connector</h2>
             <QuilttButton

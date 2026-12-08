@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Popup probe frame</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        padding: 1rem;
+      }
+
+      button {
+        font-size: 1.25rem;
+        padding: 0.75rem 1.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <p>Cross-origin frame</p>
+    <button id="open-popup" type="button">Open popup</button>
+    <script>
+      // Tell the parent the cross-origin frame loaded, so a frame the platform
+      // refused to load is reported as such rather than as a missing button.
+      window.parent.postMessage({ source: 'quiltt-popup-probe', type: 'ready' }, '*')
+
+      // Mirrors the Connector's Inline-mode handoff: a cross-origin frame calls
+      // window.open in response to a tap, and the parent records what the
+      // platform did with it.
+      document.getElementById('open-popup').addEventListener('click', () => {
+        // Announce the attempt before calling window.open. The parent only
+        // counts a backgrounding as a handoff while an attempt is in flight,
+        // so unrelated backgrounding (a browser prompt, a system dialog) can't
+        // settle the verdict on its own.
+        window.parent.postMessage({ source: 'quiltt-popup-probe', type: 'attempt' }, '*')
+
+        let opened = null
+        let error = null
+
+        try {
+          opened = window.open('./popup-landed.html', '_blank')
+        } catch (cause) {
+          error = String(cause)
+        }
+
+        window.parent.postMessage(
+          {
+            source: 'quiltt-popup-probe',
+            type: 'dispatched',
+            opened: Boolean(opened),
+            error,
+          },
+          '*'
+        )
+      })
+    </script>
+  </body>
+</html>

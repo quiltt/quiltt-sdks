@@ -77,7 +77,7 @@ export const App = () => {
         appLauncherUrl={appLauncherUrl}
         themeMode="auto"
 
-        // See the JavaScript API docs for the full list of available callbacks...
+        // Supported callbacks: onLoad, onEvent, onExit, onExitSuccess, onExitAbort, onExitError
         onExitSuccess={handleExitSuccess}
       />
     </QuilttProvider>
@@ -87,69 +87,19 @@ export const App = () => {
 export default App
 ```
 
-### Handling OAuth Deep Links
+### Handling OAuth App Links
 
-When users authenticate with financial institutions, they'll be redirected back to your app via a deep link. You need to listen for these deep links and pass them to the `QuilttConnector` to complete the OAuth flow.
+When users authenticate with a financial institution, OAuth may open in an external browser and then return to your app through the `appLauncherUrl` you configured. That link only brings the user back to your app: the Connector learns from the Quiltt server that the bank step finished, so you don't need to forward the URL or call `handleOAuthCallback`.
 
-**Platform Note:** This deep link handling is primarily needed for **Android**, where OAuth flows typically open in an external browser. On **iOS**, the OAuth flow usually stays within the app's web view, so this fallback mechanism may not be necessary. However, implementing it ensures consistent behavior across both platforms.
+Keep the screen that hosts `QuilttConnector` mounted while the link opens. Do not navigate away from it or remount it in response to the link, or the in-progress connection is lost.
 
-#### Example with Deep Link Handling
+**Platform Note:** Where the bank's OAuth page opens varies. On **Android** it typically opens in an external browser; on **iOS** it may stay in the app's WebView, open an in-app Safari view, or hand off to the Safari app, depending on the institution's flow.
 
-```tsx
-import { useEffect, useRef } from 'react'
-import { Linking, View } from 'react-native'
-import { QuilttProvider, QuilttConnector } from '@quiltt/react-native'
-import type { ConnectorSDKCallbackMetadata, QuilttConnectorHandle } from '@quiltt/react-native'
+Your app must be configured to open `appLauncherUrl` as a Universal Link (iOS) or App Link (Android). See the [React Native Linking documentation](https://reactnative.dev/docs/linking).
 
-export const ConnectorScreen = () => {
-  const connectorRef = useRef<QuilttConnectorHandle>(null)
+#### Supported callbacks
 
-  const sessionToken = 'YOUR_SESSION_TOKEN_FROM_SERVER'
-  const appLauncherUrl = 'https://myapp.com/quiltt/callback'
-
-  // Listen for deep links and handle OAuth callbacks
-  useEffect(() => {
-    const subscription = Linking.addEventListener('url', (event) => {
-      console.log('Deep link received:', event.url)
-
-      // Check if this is an OAuth callback for Quiltt
-      if (event.url.includes('quiltt-connect/callback') || event.url.includes('quiltt/callback')) {
-        console.log('Processing Quiltt OAuth callback')
-        connectorRef.current?.handleOAuthCallback(event.url)
-      }
-    })
-
-    return () => subscription.remove()
-  }, [])
-
-  const handleExitSuccess = (metadata: ConnectorSDKCallbackMetadata) => {
-    console.log('Successfully created connection!', {
-      connectionId: metadata.connectionId,
-    })
-  }
-
-  return (
-    <QuilttProvider token={sessionToken}>
-      <View style={{ flex: 1 }}>
-        <QuilttConnector
-          ref={connectorRef}
-          connectorId="YOUR_CONNECTOR_ID"
-          appLauncherUrl={appLauncherUrl}
-          onExitSuccess={handleExitSuccess}
-        />
-      </View>
-    </QuilttProvider>
-  )
-}
-
-export default ConnectorScreen
-```
-
-**Important Notes:**
-
-- The `ref` prop is required when handling OAuth callbacks
-- The deep link URL pattern should match your `appLauncherUrl` configuration
-- Make sure your app is properly configured to handle deep links (see [React Native Linking documentation](https://reactnative.dev/docs/linking))
+`@quiltt/react-native` invokes `onLoad`, `onEvent`, `onExit`, `onExitSuccess`, `onExitAbort`, and `onExitError`. It does not invoke `onOpen`. See the [JavaScript API callbacks](https://www.quiltt.dev/connector/javascript#callbacks) for the event behind each callback and the metadata it carries.
 
 ## Typescript support
 
