@@ -1,3 +1,3 @@
 import Foundation
 
-public let quilttSdkVersion = "6.3.1"
+public let quilttSdkVersion = "6.3.2"
