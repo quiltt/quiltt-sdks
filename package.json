@@ -20,7 +20,7 @@
     "dev": "turbo run dev --parallel",
     "lint": "biome check . --fix",
     "lint:flutter": "pnpm --filter @quiltt/flutter lint",
-    "publish": "pnpm run check:published || { [ $? -eq 1 ] && { echo 'Already on npm - nothing to publish.'; exit 0; }; echo 'check:published could not determine the registry state - see the log above.'; exit 1; } && pnpm run build:packages && node scripts/publish-packages.ts",
+    "publish": "node scripts/publish-packages.ts",
     "test": "turbo run test",
     "test:unit": "vitest run --coverage",
     "test:e2e": "turbo run test:component",

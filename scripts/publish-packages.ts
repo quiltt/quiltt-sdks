@@ -22,12 +22,30 @@
  * few retries before a package is considered unpublished, and a rejected
  * publish is re-checked against the registry before it is treated as a failure.
  *
+ * Everything the release has to decide lives here rather than in a `||` chain in
+ * package.json, where the same logic was four nested braces deep:
+ *
+ *   1. `needsPublish()` asks check-published-versions.ts whether this version is
+ *      still missing from npm.
+ *   2. If it is, `buildPackages()` builds the packages and each one is
+ *      published in dependency order.
+ *   3. `tagRelease()` runs `changeset tag` — whatever step 1 and 2 concluded.
+ *
+ * Step 3 is not decoration: changesets/action pushes the tags this script
+ * reports and creates a GitHub Release for each, and release-mobile.yml is
+ * triggered by the `@quiltt/core@*` tag push. A version can be on npm without
+ * its tags ever reaching origin, so tagging has to happen even when publishing
+ * did not.
+ *
+ * Usage:
+ *   node scripts/publish-packages.ts   # publish if needed, then tag
+ *
  * Exit codes:
  *   0 — every package is on npm (published now, already published, or both)
- *   1 — at least one package could not be published
+ *   1 — the release could not be completed
  */
 
-import { execFile } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,10 +53,18 @@ import { promisify } from 'node:util'
 
 const run = promisify(execFile)
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const ROOT = join(SCRIPT_DIR, '..')
 const PACKAGES_DIR = join(ROOT, 'packages')
 const CONFIG_PATH = join(ROOT, '.changeset', 'config.json')
+const CHECK_SCRIPT = join(SCRIPT_DIR, 'check-published-versions.ts')
 const REGISTRY = process.env.REGISTRY_URL ?? 'https://registry.npmjs.org'
+
+// check-published-versions.ts' verdict, restated here because the two files are
+// one contract. "Nothing to do" has its own code so it can never be confused
+// with a registry failure.
+const EXIT_PUBLISH = 0
+const EXIT_NOTHING_TO_DO = 1
 
 const TIMEOUT_MS = 10_000
 // A genuine first release is "not found" on every package, so the pre-publish
@@ -217,6 +243,57 @@ async function publishPackage(pkg: PackageInfo): Promise<void> {
   })
 }
 
+/**
+ * Ask check-published-versions.ts whether this version is still missing from
+ * npm. Its stdout is inherited rather than captured: it can wait fifteen
+ * seconds at a time for the registry to replicate, and the release log is the
+ * only place that wait is visible.
+ */
+function needsPublish(): boolean {
+  const check = spawnSync('node', [CHECK_SCRIPT], { cwd: ROOT, stdio: 'inherit' })
+
+  if (check.status === EXIT_PUBLISH) return true
+  if (check.status === EXIT_NOTHING_TO_DO) return false
+
+  const detail = check.error?.message ?? `exit ${check.status ?? check.signal}`
+  throw new Error(`check-published-versions.ts could not determine the registry state (${detail})`)
+}
+
+/**
+ * Build the workspace packages that are about to be published. Inherited stdio
+ * keeps a multi-minute build streaming into the release log instead of
+ * appearing as a silent stall.
+ */
+function buildPackages(): void {
+  const result = spawnSync('pnpm', ['run', 'build:packages'], { cwd: ROOT, stdio: 'inherit' })
+  if (result.status !== 0) {
+    const detail = result.error?.message ?? `exit ${result.status}`
+    throw new Error(`pnpm run build:packages failed (${detail})`)
+  }
+}
+
+/**
+ * Run `changeset tag` and forward its output.
+ *
+ * changesets/action only pushes tags — and creates the GitHub Releases that
+ * release-mobile.yml and release-flutter.yml hang off — for the packages whose
+ * `New tag: <name>@<version>` lines appear on this script's stdout. Running
+ * `changeset tag` through execFile captured that output and dropped it, so the
+ * 6.3.2 release published to npm and silently skipped both SDK releases.
+ *
+ * This runs whether or not anything was published: a version can be on npm
+ * without its tags ever reaching origin, and only tagging repairs that.
+ * `changeset tag` skips tags that already exist on origin, so a release that is
+ * fully published and tagged stays a no-op.
+ */
+async function tagRelease(): Promise<void> {
+  const tagged = await run('pnpm', ['exec', 'changeset', 'tag'], {
+    cwd: ROOT,
+    env: process.env,
+  })
+  process.stdout.write(tagged.stdout)
+}
+
 async function main(): Promise<number> {
   const [packages, config] = await Promise.all([readPackages(), readConfig()])
   const ignored = new Set(config.ignore ?? [])
@@ -238,43 +315,42 @@ async function main(): Promise<number> {
   const version = [...versions][0]
   let published = 0
 
-  for (const pkg of sortByDependency(candidates)) {
-    if (await isPublished(pkg.name, pkg.version)) {
-      console.log(`${pkg.name}@${pkg.version} is already on npm — skipping.`)
-      continue
-    }
+  if (needsPublish()) {
+    buildPackages()
 
-    try {
-      await publishPackage(pkg)
-      published += 1
-      console.log(`Published ${pkg.name}@${pkg.version}`)
-    } catch (error) {
-      const failure = error as { message?: string; stderr?: string; stdout?: string }
-      const output = [failure.message, failure.stderr, failure.stdout].filter(Boolean).join('\n')
-      if (
-        ALREADY_PUBLISHED.test(output) &&
-        (await isPublished(pkg.name, pkg.version, CONFIRM_ATTEMPTS))
-      ) {
-        console.log(`${pkg.name}@${pkg.version} was published concurrently — skipping.`)
+    for (const pkg of sortByDependency(candidates)) {
+      if (await isPublished(pkg.name, pkg.version)) {
+        console.log(`${pkg.name}@${pkg.version} is already on npm — skipping.`)
         continue
       }
-      console.error(`Failed to publish ${pkg.name}@${pkg.version}`)
-      console.error(output)
-      return 1
+
+      try {
+        await publishPackage(pkg)
+        published += 1
+        console.log(`Published ${pkg.name}@${pkg.version}`)
+      } catch (error) {
+        const failure = error as { message?: string; stderr?: string; stdout?: string }
+        const output = [failure.message, failure.stderr, failure.stdout].filter(Boolean).join('\n')
+        if (
+          ALREADY_PUBLISHED.test(output) &&
+          (await isPublished(pkg.name, pkg.version, CONFIRM_ATTEMPTS))
+        ) {
+          console.log(`${pkg.name}@${pkg.version} was published concurrently — skipping.`)
+          continue
+        }
+        console.error(`Failed to publish ${pkg.name}@${pkg.version}`)
+        console.error(output)
+        return 1
+      }
     }
+  } else {
+    // check-published-versions.ts has already explained the verdict.
+    console.log('Skipping build and publish; reconciling release tags only.')
   }
 
-  // Tag only what was actually published. Changesets/action turns these tags
-  // into GitHub Releases, and release-mobile.yml is triggered by
-  // `@quiltt/core@*`; tagging a failed publish is how a version ends up
-  // "released" without existing on npm.
-  if (published === 0) {
-    console.log(`Every package is already at ${version} on npm — nothing to publish or tag.`)
-    return 0
-  }
+  await tagRelease()
 
-  await run('pnpm', ['exec', 'changeset', 'tag'], { cwd: ROOT, env: process.env })
-  console.log(`Tagged ${published} package(s) at ${version}.`)
+  console.log(`Release ${version} complete (${published} newly published).`)
   return 0
 }
 
