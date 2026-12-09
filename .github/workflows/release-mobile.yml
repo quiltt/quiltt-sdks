@@ -314,6 +314,19 @@ jobs:
         with:
           cache-provider: basic
 
+      # Same step as ci-android.yml, for the same reason: Robolectric fetches
+      # its own `android-all-instrumented` jar from Maven Central on a cold
+      # runner, and a stalled fetch fails the build before any test runs. CI has
+      # cached this since the job was split out; this job did not, so it was the
+      # only place a cold fetch could bite.
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('packages/android/connector/build.gradle.kts') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
       # No Gemfile.lock is committed: `bundler-cache` runs `bundle lock` when one
       # is missing, so it installs and caches the newest compatible gems.
       # The Ruby version is read from .ruby-version.
