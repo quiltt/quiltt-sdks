@@ -50,7 +50,7 @@ paths:
 
 A skill is a directory with a `SKILL.md` whose frontmatter has `name` (equal to the directory name — Copilot silently drops a skill whose name does not match) and `description`.
 
-`.agents/skills/` is the cross-client location. `.claude/skills` is a symlink to it. Generated `pnpm-*` skill symlinks are not repository content; `pnpm check:agents` skips symlinked skill directories and validates only real ones.
+`.agents/skills/` is the cross-client location. `.claude/skills` is a symlink to it. Generated dependency skill symlinks (for example `apollo-client`, installed by pnpm) are not repository content; `pnpm check:agents` skips symlinked skill directories and validates only real ones.
 
 ### Using Skills
 

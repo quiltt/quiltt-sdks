@@ -56,7 +56,7 @@ If the agent handles the task efficiently without a skill, do not add one.
 - **`.github/instructions/` is the single source of truth for rules.** One file per concern, holding the rule text plus `description`, `applyTo` (read by Copilot), and `paths` (read by Claude) in the same frontmatter. Each tool ignores the key it does not know.
 - **`.claude/rules/` is symlinks, not copies.** Every `<name>.md` points at `../../.github/instructions/<name>.instructions.md`. Edit the target; never edit a link, and never replace it with a copy.
 - **`.agents/skills/` is the single source of truth for skills.** `.claude/skills` is a symlink to that directory, so skill content exists exactly once.
-- **Generated `pnpm-*` skill symlinks are not repository content.** The agent check skips symlinked skill directories and only validates real ones.
+- **Generated dependency skill symlinks (for example `apollo-client`) are not repository content.** The agent check skips symlinked skill directories and only validates real ones.
 - **Rules cannot be `@`-included.** Copilot does not expand file references inside `*.instructions.md`, and Claude resolves a relative `@` import against the containing file. Put the text inline in the instruction file.
 - **Use `applyTo` / `paths` globs to scope each file narrowly.** Keep each file's domain tight. Both keys carry the same glob list. Write `applyTo` as a comma-separated list of explicit globs; do not use brace expansion, because the comma is the separator.
 
