@@ -19,6 +19,11 @@ export type ResolvableResponse = FetchResponse<ResolvableData>
 /**
  * Minimum search term length the institutions search endpoint accepts.
  * Shorter terms are rejected by the API, so callers should not request them.
+ *
+ * Taken from the API's own validation, `validate_search_term` in
+ * quiltt/quiltt: `platform/app/controllers/api/sdk/connectors_controller.rb`,
+ * which rejects terms outside 3–50 characters. Keep this in sync if that
+ * range changes.
  */
 export const MIN_INSTITUTION_SEARCH_TERM_LENGTH = 3
 
