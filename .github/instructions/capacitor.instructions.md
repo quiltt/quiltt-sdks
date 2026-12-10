@@ -1,12 +1,11 @@
 ---
 description: 'Capacitor plugin conventions for the JS API, web fallback, native bridges, and example apps.'
-applyTo: 'packages/capacitor/**, examples/capacitor-react/**, examples/capacitor-vue/**, examples/capacitor-e2e/**, examples/capacitor-popup-probe/**'
+applyTo: 'packages/capacitor/**, examples/capacitor-react/**, examples/capacitor-vue/**, examples/capacitor-e2e/**'
 paths:
   - 'packages/capacitor/**'
   - 'examples/capacitor-react/**'
   - 'examples/capacitor-vue/**'
   - 'examples/capacitor-e2e/**'
-  - 'examples/capacitor-popup-probe/**'
 ---
 
 # Capacitor

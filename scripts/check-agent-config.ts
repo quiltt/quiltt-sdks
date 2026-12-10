@@ -280,7 +280,7 @@ const linkSources = [
   '.github/copilot-instructions.md',
   'docs/agent-tooling.md',
   ...ruleFiles.map((file) => `${RULES_DIR}/${file}`),
-  `${SKILLS_DIR}/changeset-fragment/SKILL.md`,
+  ...skillNames.map((name) => `${SKILLS_DIR}/${name}/SKILL.md`),
 ].filter((path) => existsSync(absolute(path)))
 
 for (const source of linkSources) {

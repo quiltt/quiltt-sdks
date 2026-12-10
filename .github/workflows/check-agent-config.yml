@@ -3,17 +3,6 @@ name: Agent Config Invariants
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-    paths:
-      - ".agents/**"
-      - ".claude/**"
-      - ".github/copilot-instructions.md"
-      - ".github/instructions/**"
-      - ".github/workflows/check-agent-config.yml"
-      - "AGENTS.md"
-      - "CLAUDE.md"
-      - "docs/agent-tooling.md"
-      - "package.json"
-      - "scripts/check-agent-config.ts"
   workflow_dispatch:
 
 concurrency:
