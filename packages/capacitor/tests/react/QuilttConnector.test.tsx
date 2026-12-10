@@ -561,4 +561,79 @@ describe('QuilttConnector (capacitor)', () => {
       vi.useRealTimers()
     }
   })
+
+  describe('when reconnecting', () => {
+    const loadConnector = (connectionId?: string) => {
+      primePluginMocks()
+
+      const onExitSuccess = vi.fn()
+      const onExitAbort = vi.fn()
+      const onExitError = vi.fn()
+
+      const { container } = render(
+        <QuilttConnector
+          connectorId="connector_test"
+          connectionId={connectionId}
+          onExitSuccess={onExitSuccess}
+          onExitAbort={onExitAbort}
+          onExitError={onExitError}
+        />
+      )
+
+      const iframe = container.querySelector('iframe') as HTMLIFrameElement
+      const postMessageSpy = vi.fn()
+      Object.defineProperty(iframe, 'contentWindow', {
+        value: { postMessage: postMessageSpy },
+        configurable: true,
+      })
+
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin: 'https://connector_test.quiltt.app',
+            data: { source: 'quiltt', type: 'Load' },
+          })
+        )
+      })
+
+      return { postMessageSpy, onExitSuccess, onExitAbort, onExitError }
+    }
+
+    it('sends the reconnect ID to the Connector once it loads', () => {
+      const { postMessageSpy } = loadConnector('connection_reconnect')
+
+      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
+        { source: 'quiltt', type: 'Options', connectionId: 'connection_reconnect' },
+        'https://connector_test.quiltt.app'
+      )
+    })
+
+    it('sends no Options when connecting', () => {
+      const { postMessageSpy } = loadConnector()
+
+      expect(postMessageSpy).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['ExitSuccess', 'onExitSuccess'],
+      ['ExitAbort', 'onExitAbort'],
+      ['ExitError', 'onExitError'],
+    ] as const)('forwards the reconnect ID on %s', (type, callback) => {
+      const callbacks = loadConnector('connection_reconnect')
+
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin: 'https://connector_test.quiltt.app',
+            data: { source: 'quiltt', type, connectionId: 'connection_reconnect' },
+          })
+        )
+      })
+
+      expect(callbacks[callback]).toHaveBeenCalledExactlyOnceWith({
+        connectorId: 'connector_test',
+        connectionId: 'connection_reconnect',
+      })
+    })
+  })
 })

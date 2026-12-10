@@ -209,6 +209,21 @@ export const QuilttConnector = defineComponent({
       }
     }
 
+    // The Connector reads the reconnect ID from an Options message, not from the
+    // iframe URL. Without it, the Connector cannot add the ID to the exits it sends.
+    const postOptionsToIframe = () => {
+      const targetOrigin = connectorOrigin.value
+
+      if (!props.connectionId || !targetOrigin || !iframeRef.value?.contentWindow) {
+        return
+      }
+
+      iframeRef.value.contentWindow.postMessage(
+        { source: 'quiltt', type: 'Options', connectionId: props.connectionId },
+        targetOrigin
+      )
+    }
+
     // Handle messages from the iframe
     const handleMessage = (event: MessageEvent) => {
       // Validate origin
@@ -234,6 +249,7 @@ export const QuilttConnector = defineComponent({
         case 'Load':
           isLoaded.value = true
           loadError.value = null
+          postOptionsToIframe()
           emit('event', ConnectorSDKEventType.Load, metadata)
           emit('load', metadata)
           break

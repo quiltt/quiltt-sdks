@@ -578,4 +578,65 @@ describe('QuilttConnector (capacitor vue)', () => {
 
     wrapper.unmount()
   })
+
+  describe('when reconnecting', () => {
+    const loadConnector = async (connectionId?: string) => {
+      primePluginMocks()
+
+      const wrapper = mount(QuilttConnector, {
+        props: { connectorId: 'connector_test', connectionId },
+      })
+
+      const postMessageSpy = vi.fn()
+      Object.defineProperty(wrapper.find('iframe').element, 'contentWindow', {
+        value: { postMessage: postMessageSpy },
+        configurable: true,
+      })
+
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type: 'Load' },
+        })
+      )
+      await nextTick()
+
+      return { wrapper, postMessageSpy }
+    }
+
+    it('sends the reconnect ID to the Connector once it loads', async () => {
+      const { postMessageSpy } = await loadConnector('connection_reconnect')
+
+      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
+        { source: 'quiltt', type: 'Options', connectionId: 'connection_reconnect' },
+        'https://connector_test.quiltt.app'
+      )
+    })
+
+    it('sends no Options when connecting', async () => {
+      const { postMessageSpy } = await loadConnector()
+
+      expect(postMessageSpy).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['ExitSuccess', 'exit-success'],
+      ['ExitAbort', 'exit-abort'],
+      ['ExitError', 'exit-error'],
+    ] as const)('forwards the reconnect ID on %s', async (type, event) => {
+      const { wrapper } = await loadConnector('connection_reconnect')
+
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type, connectionId: 'connection_reconnect' },
+        })
+      )
+      await nextTick()
+
+      expect(wrapper.emitted(event)).toEqual([
+        [{ connectorId: 'connector_test', connectionId: 'connection_reconnect' }],
+      ])
+    })
+  })
 })
