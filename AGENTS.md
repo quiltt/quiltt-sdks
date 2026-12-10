@@ -1,330 +1,217 @@
-# quiltt-sdks Agent Dispatch Table
+# quiltt-sdks — Agent Instructions
 
-Dispatch table for AI agents working on this monorepo. Routes file types and
-directories to the correct skills, MCP servers, and toolchain commands.
+This is Quiltt's SDK monorepo: JavaScript/TypeScript packages plus native mobile SDKs for a unified fintech API. Follow these instructions when contributing.
 
----
+## Core Instructions & Philosophy
 
-## How to Use This File
+This repository has separate instruction files that must be followed when writing code:
 
-1. Identify what kind of file you're editing (language, framework, directory)
-2. Find the matching section below
-3. Load the listed skills and activate the listed MCP groups **before** writing code
-4. After editing, run the listed quality commands
+- **Comments & internal docs (all files)**: Follow [`.github/instructions/comments.instructions.md`](.github/instructions/comments.instructions.md)
+- **TypeScript/JavaScript (`**/*.{ts,tsx,js,jsx,cjs,mjs}`)**: Follow [`.github/instructions/typescript.instructions.md`](.github/instructions/typescript.instructions.md)
+- **Vue SFCs (`**/*.vue`)**: Follow [`.github/instructions/vue.instructions.md`](.github/instructions/vue.instructions.md)
+- **React Native (`packages/react-native/**`, `examples/react-native-expo/**`)**: Follow [`.github/instructions/react-native.instructions.md`](.github/instructions/react-native.instructions.md)
+- **Capacitor (`packages/capacitor/**`, `examples/capacitor-*`)**: Follow [`.github/instructions/capacitor.instructions.md`](.github/instructions/capacitor.instructions.md)
+- **Examples (`examples/**`)**: Follow [`.github/instructions/examples.instructions.md`](.github/instructions/examples.instructions.md)
+- **Swift (`**/*.swift`, `Package.swift`)**: Follow [`.github/instructions/swift.instructions.md`](.github/instructions/swift.instructions.md)
+- **Kotlin/Java (`packages/android/**`, `packages/capacitor/android/**`, Flutter example Android)**: Follow [`.github/instructions/kotlin.instructions.md`](.github/instructions/kotlin.instructions.md)
+- **Dart (`packages/flutter/**/*.dart`)**: Follow [`.github/instructions/dart.instructions.md`](.github/instructions/dart.instructions.md)
+- **Gradle (`**/*.gradle`, `**/*.gradle.kts`)**: Follow [`.github/instructions/gradle.instructions.md`](.github/instructions/gradle.instructions.md)
+- **Workspace config (`**/package.json`, `pnpm-workspace.yaml`, `turbo.json`, `biome.json`, `tsconfig*.json`)**: Follow [`.github/instructions/config.instructions.md`](.github/instructions/config.instructions.md)
+- **GitHub Actions (`.github/workflows/**`, `.github/actions/**`)**: Follow [`.github/instructions/github-actions.instructions.md`](.github/instructions/github-actions.instructions.md)
+- **Markdown (`**/*.md`)**: Follow [`.github/instructions/markdown.instructions.md`](.github/instructions/markdown.instructions.md)
+- **Tests (`**/tests/**`, `**/*.test.*`, `**/e2e/**`, `**/maestro/**`, native test dirs)**: Follow [`.github/instructions/testing.instructions.md`](.github/instructions/testing.instructions.md)
+- **Changesets (`.changeset/**`)**: Follow [`.github/instructions/changesets.instructions.md`](.github/instructions/changesets.instructions.md)
+- **Releases (`RELEASING.md`, release workflows, package CHANGELOGs)**: Follow [`.github/instructions/release.instructions.md`](.github/instructions/release.instructions.md)
+- **Commit messages**: Follow [`.github/instructions/commit-message.instructions.md`](.github/instructions/commit-message.instructions.md)
+- **Pull request descriptions**: Follow [`.github/instructions/pull-request.instructions.md`](.github/instructions/pull-request.instructions.md)
+- **Anything posted on GitHub**: Open it with the AI disclosure line from [`.github/instructions/ai-disclosure.instructions.md`](.github/instructions/ai-disclosure.instructions.md)
+- **Agent skills and instruction files (`.agents/**`, `.github/instructions/**`, `.claude/**`)**: Follow [`.github/instructions/agent-skills.instructions.md`](.github/instructions/agent-skills.instructions.md)
 
----
+These scoped instructions take precedence for their file types and apply in addition to the principles below.
 
-## TypeScript/TSX — JS Packages
+`.github/instructions/` holds the only copy of these rules. Copilot reads it directly; Claude Code reaches the same files through `.claude/rules/`, which holds one symlink per rule. Skills live once in `.agents/skills/`; `.claude/skills` is a symlink to that directory. Edit the target, never a link, and never replace a link with a copy.
 
-**Directories:** `packages/core/`, `packages/react/`, `packages/vue/`, `packages/react-native/`, `packages/capacitor/src/`, `examples/*/src/`
+CI runs `pnpm check:agents`, which fails when a link is replaced by a copy, dangles, has `applyTo` and `paths` out of step, a skill's `name:` stops matching its directory, or an agent-doc link breaks. Run it before pushing a change to any of these files. See [docs/agent-tooling.md](docs/agent-tooling.md).
 
-**Skills to load:**
+### Skills
 
-- `./.agents/skills/vercel-react-best-practices/SKILL.md` — when editing `packages/react/`, `examples/react-nextjs/`, or any React `.tsx` files
-- `./.agents/skills/vercel-composition-patterns/SKILL.md` — when refactoring component APIs, compound components, render props
-- `./.agents/skills/vercel-react-native-skills/SKILL.md` — when editing `packages/react-native/` or `examples/react-native-expo/`
-- `./.agents/skills/web-design-guidelines/SKILL.md` — when asked to review UI, check accessibility, or audit design
+Skills are on-demand workflows in `.agents/skills/<name>/SKILL.md`. At the start of a task, scan that directory and read each skill's `name` and `description`. When one matches the task, read its `SKILL.md` and follow it instead of re-deriving the workflow. Do not load unrelated skills — each one costs context. The scoped rules above take precedence when they conflict with a skill.
 
-**Toolchain:**
+Key principles:
 
-| Step | Command |
-| ------ | --------- |
-| Lint/format | `pnpm exec biome check <paths> --fix` |
-| Type-check | `pnpm typecheck` (or `pnpm --filter <package> exec tsc --noEmit`) |
-| Unit tests | `pnpm test:unit` (or `pnpm --filter <package> exec vitest run`) |
-| Bundle | `pnpm --filter <package> build` (uses Bunchee) |
+- **Code on request only**: explain first unless the user explicitly asks for code or a change
+- **Minimalist & surgical changes**: the smallest change that fully solves the task
+- **Preserve existing patterns**: match the codebase before introducing a new approach
+- **Standard first**: use the platform, standard library, and existing dependencies before adding one
+- **Verify, don't assume**: run the smallest relevant check and report the result
 
-**Key rules:**
+## Core Agent Behaviors
 
-- `import type` for type-only imports (`verbatimModuleSyntax: true`)
-- Quotes: single. Semicolons: `asNeeded`. Trailing commas: es5. Line width: 100. Indent: 2 spaces.
-- Export all public types from package index files
-- Use `interface` for object shapes, `type` for unions/intersections
-- Place tests in `packages/<package>/tests/`, mirroring the `src/` layout
+### Planning & Task Management
 
----
+- Plan explicitly for multi-step work; skip ceremony for lookups, routine edits, and obvious single-step fixes.
+- Track subtasks as todos and mark each complete as it finishes, not in a batch.
+- Re-read the task before declaring done; confirm the requested outcome and edge cases.
 
-## Vue SFC (`.vue`)
+### Memory & Context
 
-**Directories:** `examples/vue-nuxt/src/`, `examples/capacitor-vue/src/`
+Use session memory selectively — stale memory is worse than no memory.
 
-**Skills to load:** *(none repo-specific — standard Vue 3 patterns)*
+**Worth remembering:** architectural decisions and their rationale, non-obvious gotchas that took effort to discover, user preferences, and conventions not documented elsewhere.
 
-**Toolchain:**
+**Not worth remembering:** routine task progress (use todos), information already in AGENTS.md or a scoped instruction, and temporary workarounds that are fixed.
 
-| Step | Command |
-| ------ | --------- |
-| Lint/format | `pnpm exec biome check <paths> --fix` |
-| Type-check | `pnpm typecheck` |
-| E2E | Playwright in `examples/vue-nuxt/e2e/` |
+Prune stale entries. When recalling memory, verify it against the current repo.
 
----
+### Quality & Safety
 
-## Swift (`.swift`) — iOS SDK
+- Verify before acting on ambiguous requirements.
+- Constructive before destructive: add or copy before deleting.
+- Quality over speed; there are no time constraints.
+- Review the complete diff before reporting done.
+- Consider downstream packages, examples, and CI when a shared package changes.
+- Never weaken, skip, or delete a test to make a change pass.
 
-**Directories:** `packages/ios/Sources/`, `packages/ios/Tests/`, `packages/capacitor/ios/`
+### Communication
 
-**Skills to load:**
+- Ask clarifying questions when requirements are ambiguous.
+- Present options with trade-offs when several approaches are valid.
+- Report progress, blockers, assumptions, and the exact validation commands you ran.
+- Do not leak conversation, prompt, or iteration history into code comments, commits, pull requests, or other maintainer-facing prose.
 
-- `./.agents/skills/ios-simulator/SKILL.md` — when testing on iOS simulator, sending push notifications, or managing sim devices
+### Posting on GitHub
 
-**Toolchain:**
+Agents post under the account that runs the session, so readers see that person. Every agent-authored pull request description, comment, review, review reply, or issue opens with the AI disclosure line before any other text, under any heading such as `## Summary`.
 
-| Step | Command |
-|------|---------|
-| Build | `cd packages/ios && swift build` |
-| Test | `cd packages/ios && swift test --enable-code-coverage` |
-| Lint | SwiftLint (if configured) |
+Pull request descriptions:
 
-**Key rules:**
+> 🤖 Generated for @<login> by <harness> (<surface>) · <model> · <usage> · <cost> · <session>
 
-- PascalCase for types, camelCase for files: `QuilttConnector.swift`, `tokenStorage.swift`
-- Swift Package Manager (SPM) — `Package.swift` at repo root defines the library + test targets
-- XCTest for unit tests
+Comments, reviews, and issues:
 
----
+> 🤖 Drafted by <harness> (<surface>) · <model>
 
-## Kotlin (`.kt`) — Android SDK
+Fill each chunk per [`.github/instructions/ai-disclosure.instructions.md`](.github/instructions/ai-disclosure.instructions.md), and leave out a chunk you do not have. A footer or signature does not count. When another harness changes a pull request, add a `Follow-up` line instead of rewriting its line. Refer to the account holder in the third person. Delete any disclosure a tool appends at the bottom.
 
-**Directories:** `packages/android/connector/src/`, `packages/android/app/src/`, `packages/android/app_jetpack_compose/src/`, `packages/capacitor/android/src/`
+### Git & Version Control
 
-**Skills to load:** *(none repo-specific — standard Android/Kotlin patterns)*
+**Do not use git operations unless explicitly commanded.** This includes staging files, writing commits, pushing branches, creating branches, rebasing, and resetting. The user owns the review process: make the file changes and stop. Exception: use git only when the user explicitly asks (for example, "commit these changes" or "push the branch").
 
-**Toolchain:**
+## Repository Structure
 
-| Step | Command |
-| ------ | --------- |
-| Build | `cd packages/android && ./gradlew connector:assembleDebug` |
-| Unit test | `cd packages/android && ./gradlew connector:testDebugUnitTest` |
-| Instrumentation test | `cd packages/android && ./gradlew connector:connectedAndroidTest` |
-
-**Key rules:**
-
-- PascalCase for class files: `QuilttConnector.kt`, `AuthApi.java`
-- Gradle Kotlin DSL (`build.gradle.kts`) for `packages/android/`
-- Groovy DSL (`build.gradle`) for `packages/capacitor/android/`
-
----
-
-## Dart (`.dart`) — Flutter SDK
-
-**Directories:** `packages/flutter/lib/`, `packages/flutter/test/`, `packages/flutter/example/`
-
-**Skills to load:**
-
-- `./.agents/skills/flutter-expert/SKILL.md` — widget development, Riverpod/Bloc state management, GoRouter navigation, platform channels, performance
-
-**Activate MCP tools:**
-
-- `activate_group_0` — Flutter project mgmt, pub, devices, launch, hot-restart
-- `activate_group_1` — Widget tree inspection, selected widget
-- `activate_group_2` — App logs, running apps
-- `activate_dart_code_maintenance_and_tooling` — Dart fix, format, tooling daemon
-
-**Toolchain:**
-
-| Step | Command |
-| ------ | --------- |
-| Analyze | `cd packages/flutter && flutter analyze` |
-| Format | `cd packages/flutter && dart format .` |
-| Unit test | `cd packages/flutter && flutter test --coverage` |
-| Integration test | `cd packages/flutter/example && flutter test integration_test/` |
-
-**Key rules:**
-
-- `snake_case` for files and directories: `quiltt_connector.dart`, `auth_api.dart`
-- `analysis_options.yaml` at `packages/flutter/` and `packages/flutter/example/`
-- `pubspec.yaml` package name uses snake_case
-- Running `flutter test` may modify `pubspec.lock` files — restore if changes are incidental
-
----
-
-## Gradle (`.gradle` / `.gradle.kts`) — Android Build Config
-
-**Directories:** `packages/android/`, `packages/capacitor/android/`, `packages/flutter/example/android/`
-
-**Skills to load:** *(none repo-specific)*
-
-**Toolchain:**
-
-| Step | Command |
-|------|---------|
-| Build | `cd <dir> && ./gradlew build` |
-
-**Key rules:**
-
-- `packages/android/` uses Kotlin DSL (`build.gradle.kts`)
-- `packages/capacitor/android/` and `packages/flutter/example/android/` use Groovy DSL (`build.gradle`)
-- JDK 21 required
-
----
-
-## YAML (`.yml` / `.yaml`) — CI/CD & Config
-
-**Directories:** `.github/workflows/`, `.github/actions/`, root-level configs
-
-**Skills to load:** *(none repo-specific)*
-
-**Toolchain:**
-
-| Step | Command |
-|------|---------|
-| Validate | `yamllint` if available — Biome's `files.includes` excludes `**/*.yml` and `**/*.yaml` |
-
-**Key rules:**
-
-- Workflow files in `.github/workflows/` are **not** checked by Biome (`**/*.yml` is excluded in `biome.json`, so Biome's YAML support never applies)
-- Validate YAML syntax manually or with `yamllint`
-- `pnpm-workspace.yaml`, `turbo.json` control monorepo orchestration
-
----
-
-## JSON (`.json`) — Config Files
-
-**Files:** `package.json`, `turbo.json`, `biome.json`, `tsconfig.base.json`, `tsconfig.json` per package, `.changeset/config.json`, `skills-lock.json`, `app.json`
-
-**Skills to load:** *(none repo-specific)*
-
-**Toolchain:**
-
-| Step | Command |
-|------|---------|
-| Validate | JSON syntax errors caught by editor |
-
-**Key rules:**
-
-- `package.json` `exports` map controls subpath exports — keep in sync with source entry points
-- All JS packages have `"type": "module"`; all except `@quiltt/react-native` also declare `"sideEffects": []`
-- Mobile packages have `"private": true`
-
----
-
-## Markdown (`.md`) — Docs, README & Changesets
-
-**Files:** `README.md`, `CONTRIBUTING.md`, `RELEASING.md`, `CHANGELOG.md` per package, `docs/`, `.changeset/*.md`, skill files
-
-**Skills to load:**
-
-- `./.agents/skills/changeset-fragment/SKILL.md` — when creating or editing `.changeset/*.md` files
-
-**Toolchain:**
-
-| Step | Command |
-|------|---------|
-| Format | Prettier or manual — Biome's Markdown support is excluded via `**/*.md` in `biome.json` |
-| Lint | `.markdownlint.json` (MD013/MD024 disabled) via editor integration — no repo script |
-
-**Key rules:**
-
-- Changesets use `pnpm changeset` to create `.changeset/*.md` files
-- Changelogs are generated by Changesets from the fragments — never hand-edit a package `CHANGELOG.md`
-- Package READMEs should include install, usage examples, API reference, link to quiltt.dev
-
----
-
-## JavaScript (`.js` / `.cjs` / `.mjs`) — Scripts & Config
-
-**Files:** `next.config.js`, `postcss.config.cjs`, `scripts/*.ts`, Playwright/Maestro E2E configs
-
-**Skills to load:** *(none repo-specific)*
-
-**Toolchain:**
-
-| Step | Command |
-|------|---------|
-| Lint/format | `pnpm exec biome check <paths> --fix` |
-
----
-
-## CSS (`.css`)
-
-**Files:** `examples/*/src/*.css`
-
-**Skills to load:** *(none repo-specific)*
-
-**Toolchain:**
-
-| Step | Command |
-|------|---------|
-| Lint/format | `pnpm exec biome check <paths> --fix` |
-
----
-
-## Cross-Cutting Concerns
-
-### Linting & Formatting (after EVERY edit)
-
-```bash
-# Lint + format changed JS/TS/Vue files
-pnpm exec biome check <file-or-dir> --fix
+```text
+quiltt-sdks/
+├── packages/
+│   ├── core/             # platform-agnostic auth, API client, types, utilities
+│   ├── react/            # React SDK built on core
+│   ├── vue/              # Vue SDK built on core
+│   ├── react-native/     # React Native SDK built on core + react
+│   ├── capacitor/        # Capacitor plugin + React/Vue adapters
+│   ├── android/          # native Android SDK + example apps
+│   ├── flutter/          # Flutter SDK + example app
+│   └── ios/              # native iOS SDK + ExampleSwiftUI
+├── examples/             # executable integration harnesses (web + mobile)
+├── scripts/              # repo automation (checks, publishing)
+├── docs/                 # architecture, testing, agent tooling
+├── .agents/skills/       # canonical skills
+├── .github/instructions/ # glob-scoped rules (single source)
+├── .claude/rules/        # symlinks to .github/instructions
+└── .claude/skills        # symlink to ../.agents/skills
 ```
 
-Biome is installed **once at the workspace root** (`devDependencies` in the root
-`package.json`) and configured by the single root `biome.json`. Do not add it to
-individual packages: pnpm puts the root `node_modules/.bin` on `PATH`, so
-`biome` and the per-package `lint` scripts resolve the same binary and the same
-config from any directory in the monorepo.
+## Technology Stack
 
-`pnpm lint` from the repo root is a **single `biome check . --fix` process** —
-it does not fan out through Turbo. Each JS package keeps its own `lint` script,
-so `cd packages/<name> && pnpm lint` still works when you want to check one
-package in isolation.
+- Node 24.x ([`.nvmrc`](.nvmrc)), pnpm 12.x, TypeScript 7 for type checks (`typescript-7`), Biome for formatting and linting.
+- JS packages build with Bunchee; unit tests use Vitest; web E2E uses Playwright; React Native and Capacitor E2E use Maestro.
+- Android: Kotlin/Java, Gradle Kotlin DSL, JDK 21.
+- iOS: Swift 5.9, Swift Package Manager, iOS 13+ / macOS 10.15+.
+- Flutter: Flutter 3.41.6 / Dart 3.11, `flutter_lints`.
 
-### Full Quality Check (before committing)
+The conventions themselves live in the scoped rules linked above — read the one for the file type you are editing rather than relying on a summary here.
 
-```bash
-pnpm lint          # Biome across the whole repo, one process from the root
-pnpm typecheck     # tsc --noEmit via Turbo
-pnpm test:unit     # Vitest with coverage — all JS packages
-```
-
-### Branching & Commits
-
-- Create feature branches from `main`
-- Commit messages use imperative verbs: `Add`, `Fix`, `Refactor`, `Update`
-- Never amend published commits or force-push without explicit instruction
-- Run `pnpm changeset` to document changes before committing
-
-### Changesets
-
-Load `changeset-fragment` skill when creating or editing a changeset.
+## Key Commands
 
 ```bash
-pnpm changeset     # Interactive prompt to create a changeset
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test:unit
+pnpm vitest run --project <core|react|react-native|capacitor|vue> [path]
+pnpm --filter @quiltt/<package> build
+pnpm --filter @quiltt/<package> typecheck
+pnpm check:agents
 ```
 
-- All 8 packages are bumped at the same time and share one version (fixed group in `.changeset/config.json`), so they always match across platforms and can never release partially — a fragment therefore uses one bump type on every package it lists
-- A package added under `packages/` must be added to that `fixed` list in the same PR, or it versions on its own
-- List every package whose behaviour changed, not every package released: only listed packages record the fragment in their `CHANGELOG.md`, so listing one that did not change misattributes the work. Wrappers are listed when the fragment says something true about them; the native SDKs usually get a bare version heading
-- Types: `major` (breaking), `minor` (new features), `patch` (bug fixes)
+Native toolchains:
 
-### Key Reference Files
+```bash
+(cd packages/android && ./gradlew connector:assembleDebug)
+(cd packages/android && ./gradlew connector:testDebugUnitTest)
+(cd packages/flutter && flutter analyze && flutter test --coverage)
+(cd packages/ios && swift build && swift test --enable-code-coverage)
+```
 
-| File | What It Covers |
-| ------ | ---------------- |
-| `.github/copilot-instructions.md` | GitHub Copilot entry point — quick facts plus a pointer to this file |
-| `CLAUDE.md` | Short quick-facts summary that points at this file |
-| `docs/architecture.md` | System architecture documentation |
-| `docs/testing.md` | Testing strategy documentation |
-| `CONTRIBUTING.md` | Contribution workflow |
-| `RELEASING.md` | Release process |
+Integration suites and their prerequisites are in [docs/testing.md](docs/testing.md).
+
+## Monorepo Workflow
+
+- pnpm workspace with Turbo task orchestration; packages consume each other through `workspace:*`.
+- `core` is platform-agnostic. `react` and `vue` build on core; `react-native` builds on core and react; `capacitor` wraps react and vue. Keep adapters thin.
+- JS package builds use Bunchee. Keep the `exports` map in `package.json` in sync with source entry points.
+- Native SDKs are independent implementations of the same connector lifecycle. When behavior changes, keep the event and callback contract aligned across platforms.
+- Changes under `packages/*` can rebuild downstream packages and examples. Run the relevant build and test, not only the edited package.
+
+## Testing Strategy
+
+- **JS unit**: Vitest, in `packages/<package>/tests/` mirroring `src/`.
+- **Web E2E**: Playwright in each example's `e2e/` directory.
+- **React Native / Capacitor E2E**: Maestro flows in `examples/react-native-expo/maestro/` and `examples/capacitor-e2e/maestro/`.
+- **Native**: Gradle/JUnit (Android), `flutter test` (Flutter), XCTest (iOS).
+
+See [docs/testing.md](docs/testing.md) for the CI workflow map and per-suite commands. Maintain coverage before submitting a pull request.
+
+## Working with Specific Components
+
+- **Connector lifecycle**: the same events, callbacks, URL trust checks, and telemetry contract is implemented in `core` and each native SDK. Keep behavior aligned and update tests on every surface you touch.
+- **Auth and API**: `packages/core/src/api` and `packages/core/src/auth`; framework packages consume them through public exports, not deep imports.
+- **Examples**: `examples/` are executable integration references used by CI. Keep them working when package APIs change.
+- **Native builds**: the Gradle wrapper and SPM package are authoritative. Do not edit generated output (`.build/`, `DerivedData/`, `Pods/`, `build/`, `dist/`).
+- **New dependencies**: check the standard library and existing dependencies first. Add to the package that uses it and run `pnpm check:packages` so versions stay consistent.
+
+## Git Workflow
+
+This project uses **GitHub Flow**:
+
+1. Create a branch from `main`
+2. Make changes, validate them, and create a changeset when a published package's behavior changes
+3. Commit with an imperative message
+4. Push and open a pull request using the template
+5. Review and merge to `main`; the release workflow publishes
+
+These are the repository's steps; agents perform them only when the user explicitly asks (see [Git & Version Control](#git--version-control)).
+
+### PR Defaults
+
+When the user asks you to commit, push, or open or update a pull request, treat the following as mandatory defaults unless the user explicitly says otherwise:
+
+1. Add or update the changeset fragment for the branch per [`.github/instructions/changesets.instructions.md`](.github/instructions/changesets.instructions.md) and [`.agents/skills/changeset-fragment/SKILL.md`](.agents/skills/changeset-fragment/SKILL.md). A change that affects a published package's behavior or public API needs one; docs-only, test-only, and CI-only changes do not.
+2. Use [`.github/pull_request_template.md`](.github/pull_request_template.md) as the body base and follow [`.github/instructions/pull-request.instructions.md`](.github/instructions/pull-request.instructions.md).
+3. Open the body with the AI disclosure line under `## Summary`.
+4. Assign the pull request to the account that ran the session (`gh api user -q .login`, passed explicitly).
+5. Include the exact validation commands you ran and their results.
+6. Keep the changeset and the pull request body in sync with the final code. Never put the changeset text in the body as a second changelog.
+
+Do not make the user restate these expectations each time.
+
+## Further Reading
+
+- [README.md](README.md) — repository overview and getting started
+- [CONTRIBUTING.md](CONTRIBUTING.md) — contribution workflow
+- [RELEASING.md](RELEASING.md) — release process
+- [docs/architecture.md](docs/architecture.md) — system architecture
+- [docs/testing.md](docs/testing.md) — testing matrix and CI workflow map
+- [docs/agent-tooling.md](docs/agent-tooling.md) — instruction, skill, and symlink layout
 
 ---
 
-## Dispatch Quick Reference
-
-| File Extension | Directory Pattern | Skills to Load | MCP to Activate | Post-Edit Command |
-| --------------- | ------------------- | ---------------- | ----------------- | ------------------- |
-| `.ts` | `packages/core/` | — | — | `biome check --fix` |
-| `.tsx` | `packages/react/` | `vercel-react-best-practices` | — | `biome check --fix` |
-| `.tsx` | `packages/react-native/` | `vercel-react-native-skills` | — | `biome check --fix` |
-| `.tsx` | `examples/react-nextjs/` | `vercel-react-best-practices` | — | `biome check --fix` |
-| `.vue` | `examples/vue-nuxt/` | — | — | `biome check --fix` |
-| `.swift` | `packages/ios/` | `ios-simulator` | — | `swift build` |
-| `.kt` | `packages/android/` | — | — | `./gradlew build` |
-| `.dart` | `packages/flutter/` | `flutter-expert` | `group_0`, `group_1`, `group_2`, `dart_code_maintenance` | `flutter analyze` |
-| `.ts`/`.tsx` | `packages/capacitor/` | `capacitor-best-practices` | — | `biome check --fix` |
-| `.yml` | `.github/workflows/` | — | — | `yamllint` |
-| `.json` | root / packages | — | — | syntax check |
-| `.md` | docs / root | — | — | manual review |
-| `.changeset/*.md` | `.changeset/` | `changeset-fragment` | — | manual review |
+**Remember**: check the scoped instruction file for the file type you are editing before making changes.

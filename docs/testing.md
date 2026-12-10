@@ -48,7 +48,7 @@ Native SDK integration:
 
 Integration workflows live in `.github/workflows/`:
 
-- `tests-unit.yml` (JS unit tests)
+- `tests-unit.yml` (JS, Android, Flutter, and iOS unit tests)
 - `tests-integration-core.yml`
 - `tests-integration-react.yml`
 - `tests-integration-vue.yml`

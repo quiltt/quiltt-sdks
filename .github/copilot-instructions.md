@@ -1,18 +1,17 @@
-# quiltt-sdks
+# Default Copilot Agent
 
-Monorepo for Quiltt's SDKs — a unified fintech API platform that simplifies
-integration with open banking providers.
+## FIRST: Read AGENTS.md
 
-**See [`AGENTS.md`](../AGENTS.md) for the full dispatch table** — it maps every
-file type and directory in this repo to the correct skills, MCP servers, and
-toolchain commands. Load it before editing any code.
+**Before doing anything else, read [`AGENTS.md`](../AGENTS.md) at the repository root.** Copilot loads it natively, so the rules, behaviors, git policy, and PR defaults are not repeated here. This file carries only what is specific to Copilot.
 
-## Quick Facts
+## Instructions
 
-- **Packages (JS)**: `core` → `react` / `vue` → `react-native` / `capacitor`
-- **Mobile SDKs**: `android` (Kotlin), `flutter` (Dart), `ios` (Swift)
-- **Package manager**: pnpm (never switch)
-- **Lint/format**: Biome (not ESLint/Prettier)
-- **Test**: Vitest (JS unit), Playwright (web E2E), Maestro (native E2E)
-- **Bundler**: Bunchee (not tsup/rollup/webpack)
-- **Releases**: Changesets — all packages version together
+Glob-scoped rules live in `.github/instructions/*.instructions.md` and load automatically for matching files. The `applyTo` frontmatter key is the subscription. Do not copy a rule into this file.
+
+## Skills
+
+At the start of a task, scan `.agents/skills/*/SKILL.md` and read each `name` and `description`. When one matches, read that `SKILL.md` and follow it rather than re-deriving the workflow. `.claude/skills` is a symlink to the same directory.
+
+## Validation
+
+Run `pnpm check:agents` after editing `AGENTS.md`, an instruction file, or a skill. CI runs the same check as **Agent Config Invariants**.

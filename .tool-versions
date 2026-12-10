@@ -6,7 +6,7 @@
 
 # .github/actions/setup-flutter/action.yml, .github/workflows/*.yml
 
-# Consistency enforced by scripts/check-tool-versions.mjs (`pnpm check:tool-versions`) 
+# Consistency enforced by scripts/check-tool-versions.ts (`pnpm check:tool-versions`)
 
 -->
 
