@@ -7,6 +7,9 @@ import { getSDKAgent } from '../utils'
 import { version } from '../version'
 import { useQuilttSession } from './useQuilttSession'
 
+// The API rejects terms shorter than three characters.
+const MIN_SEARCH_TERM_LENGTH = 3
+
 /**
  * Search institutions for a connector.
  * Requires QuilttPlugin session context and throws when used without it.
@@ -40,7 +43,7 @@ export const useQuilttInstitutions = (
       clearTimeout(debounceTimer.value)
     }
 
-    if (term.trim().length < 2) {
+    if (term.trim().length < MIN_SEARCH_TERM_LENGTH) {
       abortController.value?.abort()
       abortController.value = undefined
       searchTerm.value = ''
@@ -58,7 +61,7 @@ export const useQuilttInstitutions = (
   watch(
     [() => session.value?.token, searchTerm],
     async ([token, term]) => {
-      if (!token || !connectorId || !term || term.trim().length < 2) {
+      if (!token || !connectorId || !term || term.trim().length < MIN_SEARCH_TERM_LENGTH) {
         return
       }
 

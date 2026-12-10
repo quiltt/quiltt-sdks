@@ -68,7 +68,7 @@ describe('useQuilttInstitutions', () => {
 
     const { result, unmount } = mountComposable(() => useQuilttInstitutions('connector_test'))
 
-    result.setSearchTerm('de')
+    result.setSearchTerm('dem')
 
     await vi.advanceTimersByTimeAsync(350)
     await nextTick()
@@ -78,14 +78,14 @@ describe('useQuilttInstitutions', () => {
 
     expect(mocks.searchInstitutionsMock).toHaveBeenCalledTimes(1)
 
-    expect(result.searchTerm.value).toBe('de')
+    expect(result.searchTerm.value).toBe('dem')
     expect(result.isSearching.value).toBe(false)
     expect(result.searchResults.value).toEqual([{ id: 'inst_1', name: 'Demo Bank' }])
 
     unmount()
   })
 
-  it('resets state for short search terms', () => {
+  it('resets state for search terms shorter than 3 characters', () => {
     const { result, unmount } = mountComposable(() => useQuilttInstitutions('connector_test'))
 
     result.setSearchTerm('a')
@@ -93,6 +93,13 @@ describe('useQuilttInstitutions', () => {
     expect(result.searchTerm.value).toBe('')
     expect(result.searchResults.value).toEqual([])
     expect(result.isSearching.value).toBe(false)
+
+    result.setSearchTerm('ab')
+
+    expect(result.searchTerm.value).toBe('')
+    expect(result.searchResults.value).toEqual([])
+    expect(result.isSearching.value).toBe(false)
+    expect(mocks.searchInstitutionsMock).not.toHaveBeenCalled()
 
     unmount()
   })
@@ -110,7 +117,7 @@ describe('useQuilttInstitutions', () => {
       useQuilttInstitutions('connector_test', onError)
     )
 
-    result.setSearchTerm('de')
+    result.setSearchTerm('dem')
     await vi.advanceTimersByTimeAsync(350)
     await nextTick()
     await Promise.resolve()
@@ -146,7 +153,7 @@ describe('useQuilttInstitutions', () => {
 
     const { result, unmount } = mountComposable(() => useQuilttInstitutions('connector_test'))
 
-    result.setSearchTerm('de')
+    result.setSearchTerm('dem')
     await vi.advanceTimersByTimeAsync(350)
     await nextTick()
 
@@ -166,7 +173,7 @@ describe('useQuilttInstitutions', () => {
       useQuilttInstitutions('connector_test', onError)
     )
 
-    result.setSearchTerm('de')
+    result.setSearchTerm('dem')
     await vi.advanceTimersByTimeAsync(350)
     await nextTick()
     await Promise.resolve()
@@ -203,7 +210,7 @@ describe('useQuilttInstitutions', () => {
       useQuilttInstitutions('connector_test', onError)
     )
 
-    result.setSearchTerm('de')
+    result.setSearchTerm('dem')
     await vi.advanceTimersByTimeAsync(350)
     await nextTick()
 
@@ -244,7 +251,7 @@ describe('useQuilttInstitutions', () => {
       useQuilttInstitutions('connector_test', onError)
     )
 
-    result.setSearchTerm('de')
+    result.setSearchTerm('dem')
     await vi.advanceTimersByTimeAsync(350)
     await nextTick()
 
@@ -283,7 +290,7 @@ describe('useQuilttInstitutions', () => {
       useQuilttInstitutions('connector_test', onError)
     )
 
-    result.setSearchTerm('de')
+    result.setSearchTerm('dem')
     await vi.advanceTimersByTimeAsync(350)
     await nextTick()
     await Promise.resolve()

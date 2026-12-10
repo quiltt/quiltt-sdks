@@ -12,6 +12,9 @@ import { version } from '@/version'
 import { useQuilttSettings } from './useQuilttSettings'
 import { useSession } from './useSession'
 
+// The API rejects terms shorter than three characters.
+const MIN_SEARCH_TERM_LENGTH = 3
+
 export type UseQuilttInstitutions = (
   connectorId: string,
   onErrorCallback?: (msg: string) => void
@@ -46,10 +49,10 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
   /**
    * Start Search
    * This function is used to initiate a search for institutions based on the provided term with
-   * a minimum length of 2 characters. Debouncing is applied to avoid excessive API calls.
+   * a minimum length of 3 characters. Debouncing is applied to avoid excessive API calls.
    */
   const startSearch = useCallback((term: string) => {
-    if (term.trim().length < 2) {
+    if (term.trim().length < MIN_SEARCH_TERM_LENGTH) {
       setSearchResults([])
       setIsSearching(false)
       return
@@ -68,10 +71,15 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
 
   /**
    * Run Search
-   * This effect will run when the searchTerm changes and is at least 2 characters long.
+   * This effect will run when the searchTerm changes and is at least 3 characters long.
    */
   useEffect(() => {
-    if (!session?.token || !connectorId || !searchTerm || searchTerm.trim().length < 2) {
+    if (
+      !session?.token ||
+      !connectorId ||
+      !searchTerm ||
+      searchTerm.trim().length < MIN_SEARCH_TERM_LENGTH
+    ) {
       return
     }
 

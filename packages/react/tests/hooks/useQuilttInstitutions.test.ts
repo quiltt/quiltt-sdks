@@ -79,15 +79,16 @@ describe('useQuilttInstitutions', async () => {
   })
 
   describe('search term validation', () => {
-    it('clears search results and stops searching when term is less than 2 characters', () => {
+    it('clears search results and stops searching when term is fewer than 3 characters', () => {
       const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
 
       act(() => {
-        result.current.setSearchTerm('a')
+        result.current.setSearchTerm('ab')
       })
 
       expect(result.current.searchResults).toEqual([])
       expect(result.current.isSearching).toBe(false)
+      expect(mockSearchInstitutions).not.toHaveBeenCalled()
     })
 
     it('clears search results when term is only whitespace', () => {
@@ -101,26 +102,26 @@ describe('useQuilttInstitutions', async () => {
       expect(result.current.isSearching).toBe(false)
     })
 
-    it('sets isSearching to true and updates search term when term is 2+ characters', () => {
+    it('sets isSearching to true and updates search term when term is 3+ characters', () => {
       const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
 
       act(() => {
-        result.current.setSearchTerm('ab')
+        result.current.setSearchTerm('abc')
       })
 
       expect(result.current.isSearching).toBe(true)
-      expect(result.current.searchTerm).toBe('ab')
+      expect(result.current.searchTerm).toBe('abc')
     })
 
     it('preserves whitespace in valid search terms', () => {
       const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
 
       act(() => {
-        result.current.setSearchTerm('  ab  ')
+        result.current.setSearchTerm('  abc  ')
       })
 
       expect(result.current.isSearching).toBe(true)
-      expect(result.current.searchTerm).toBe('  ab  ')
+      expect(result.current.searchTerm).toBe('  abc  ')
     })
   })
 
