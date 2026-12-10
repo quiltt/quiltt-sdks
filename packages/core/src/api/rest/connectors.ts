@@ -16,6 +16,12 @@ type Resolvable = ResolvableData | ErrorData | UnauthorizedData
 export type SearchResponse = FetchResponse<InstitutionsData>
 export type ResolvableResponse = FetchResponse<ResolvableData>
 
+/**
+ * Minimum search term length the institutions search endpoint accepts.
+ * Shorter terms are rejected by the API, so callers should not request them.
+ */
+export const MIN_INSTITUTION_SEARCH_TERM_LENGTH = 3
+
 export class ConnectorsAPI {
   clientId: string
   sdkAgent: string

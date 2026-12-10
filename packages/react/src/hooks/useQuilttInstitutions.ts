@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ErrorData, InstitutionsData } from '@quiltt/core'
-import { ConnectorsAPI } from '@quiltt/core'
+import { ConnectorsAPI, MIN_INSTITUTION_SEARCH_TERM_LENGTH } from '@quiltt/core'
 import { useDebounce } from 'use-debounce'
 
 import { getSDKAgent } from '@/utils'
@@ -11,9 +11,6 @@ import { version } from '@/version'
 
 import { useQuilttSettings } from './useQuilttSettings'
 import { useSession } from './useSession'
-
-// The API rejects terms shorter than three characters.
-const MIN_SEARCH_TERM_LENGTH = 3
 
 export type UseQuilttInstitutions = (
   connectorId: string,
@@ -52,7 +49,7 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
    * a minimum length of 3 characters. Debouncing is applied to avoid excessive API calls.
    */
   const startSearch = useCallback((term: string) => {
-    if (term.trim().length < MIN_SEARCH_TERM_LENGTH) {
+    if (term.trim().length < MIN_INSTITUTION_SEARCH_TERM_LENGTH) {
       setSearchResults([])
       setIsSearching(false)
       return
@@ -78,7 +75,7 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
       !session?.token ||
       !connectorId ||
       !searchTerm ||
-      searchTerm.trim().length < MIN_SEARCH_TERM_LENGTH
+      searchTerm.trim().length < MIN_INSTITUTION_SEARCH_TERM_LENGTH
     ) {
       return
     }
