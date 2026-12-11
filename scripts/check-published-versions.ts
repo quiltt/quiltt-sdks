@@ -19,17 +19,13 @@
  * live, no package needs publishing. If it is absent, publishing proceeds as
  * before.
  *
- * This script is an advisor, not a fatal gate. It runs as the first link of the
- * `publish` chain in package.json:
- *
- *   check:published && build:packages && publish-packages.ts
- *
- * so its exit code decides whether the release proceeds:
+ * This script is an advisor, not a fatal gate. `publish-packages.ts` calls it
+ * first (from `needsPublish()`) and branches on its exit code:
  *
  *   0 — the version is not on npm; build and publish it
- *   1 — the version is already live; skip the chain. The chain turns this into
- *       a clean success, because a re-run over an already-published version is
- *       a no-op, not an incident.
+ *   1 — the version is already live; skip publishing. That is a clean success,
+ *       because a re-run over an already-published version is a no-op, not an
+ *       incident — the release tags are reconciled either way.
  *   2 — no verdict could be reached (no publishable packages, packages
  *       disagreeing on a version, or the registry unreachable). Always fatal:
  *       a registry outage must never be mistaken for "nothing to publish".
@@ -45,8 +41,8 @@
  * CI and on a laptop.
  *
  * Earlier revisions exited 1 to mean "there is something to publish", which
- * aborted the chain on exactly the run that had a release to ship: nothing was
- * ever published, and the workflow failed in the same second the check
+ * aborted the release on exactly the run that had a version to ship: nothing
+ * was ever published, and the workflow failed in the same second the check
  * announced it was proceeding.
  *
  * Usage:
@@ -75,10 +71,10 @@ const NOT_FOUND_RETRIES = 3
 const NOT_FOUND_DELAY_MS = 15_000
 
 /**
- * Exit codes are a small contract with the `publish` chain in package.json.
- * "Nothing to do" gets its own code rather than sharing one with failures, so
- * the chain can treat it as the success it is without also swallowing a genuine
- * error (a crashed check and an already-published version must not look alike).
+ * Exit codes are a small contract with `publish-packages.ts`. "Nothing to do"
+ * gets its own code rather than sharing one with failures, so the caller can
+ * treat it as the success it is without also swallowing a genuine error (a
+ * crashed check and an already-published version must not look alike).
  */
 const EXIT_PUBLISH = 0
 const EXIT_NOTHING_TO_DO = 1
@@ -248,8 +244,8 @@ async function main(): Promise<number> {
     report(`All packages are already at ${version} on npm — nothing to publish.`)
     setGithubOutput('check_ran', 'true')
     setGithubOutput('should_publish', 'false')
-    // A deliberate skip, on its own exit code so the chain can never confuse it
-    // with a failure — that matters when the chain has no flag file to read.
+    // A deliberate skip, on its own exit code so the caller can never confuse it
+    // with a failure.
     return EXIT_NOTHING_TO_DO
   }
 
