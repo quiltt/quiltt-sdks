@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "@types/node": "24.12.2",
-    "@vue/test-utils": "^2.4.11",
+    "@vue/test-utils": "2.4.11",
     "bunchee": "7.1.0",
     "graphql": "^16.13.0",
     "rimraf": "6.1.4",

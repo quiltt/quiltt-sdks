@@ -732,7 +732,7 @@ importers:
         specifier: 24.12.2
         version: 24.12.2
       '@vue/test-utils':
-        specifier: ^2.4.11
+        specifier: 2.4.11
         version: 2.4.11(@vue/compiler-dom@3.5.40)(@vue/server-renderer@3.5.47)(vue@3.5.47(@typescript/typescript6@6.0.2))
       bunchee:
         specifier: 7.1.0

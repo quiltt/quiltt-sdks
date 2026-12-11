@@ -185,6 +185,8 @@ pnpm run typecheck
 pnpm run check:packages
 ```
 
+`check:packages` ignores `typescript` (packages pin the `@typescript/typescript6` distribution so both TypeScript 6 and 7 are available) and skips the Expo example, whose `react` and `react-dom` versions are pinned by its Expo SDK.
+
 ## Contributing
 
 We welcome contributions from developers at all skill levels. Whether you're reporting bugs, proposing features, or contributing code, your involvement drives the improvement of these projects.
