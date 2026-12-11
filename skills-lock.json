@@ -1,11 +1,18 @@
 {
-  "version": 1,
   "skills": {
     "ios-simulator": {
-      "source": "dpearson2699/swift-ios-skills",
-      "sourceType": "github",
+      "computedHash": "9b2ac0553efdaeac79b6bf3dc094f026b7a9add218990249312782a3a18d403c",
       "skillPath": "skills/ios-simulator/SKILL.md",
-      "computedHash": "4be3ebf3da764dc452b888cf96d78863e618a90550cb5a713aab5c2683407499"
+      "source": "dpearson2699/swift-ios-skills",
+      "sourceType": "github"
+    },
+    "no-use-effect": {
+      "commit": "78e057b3c6d04ceaf49e3062f30035945a181a6d",
+      "computedHash": "75d06f792cb51747d0f9923eb3732ed3b6a476b1c4a607103c8834275825f78a",
+      "skillPath": "SKILL.md",
+      "source": "alejandrobailo/no-use-effect",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

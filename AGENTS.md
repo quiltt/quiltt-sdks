@@ -9,6 +9,7 @@ This repository has separate instruction files that must be followed when writin
 - **Comments & internal docs (all files)**: Follow [`.github/instructions/comments.instructions.md`](.github/instructions/comments.instructions.md)
 - **TypeScript/JavaScript (`**/*.{ts,tsx,js,jsx,cjs,mjs}`)**: Follow [`.github/instructions/typescript.instructions.md`](.github/instructions/typescript.instructions.md)
 - **Vue SFCs (`**/*.vue`)**: Follow [`.github/instructions/vue.instructions.md`](.github/instructions/vue.instructions.md)
+- **React (`packages/react/**`, `packages/react-native/**`, `packages/capacitor/src/components/react/**`, `examples/react-nextjs/**`, `examples/react-native-expo/**`, `examples/capacitor-react/**`)**: Follow [`.github/instructions/react.instructions.md`](.github/instructions/react.instructions.md)
 - **React Native (`packages/react-native/**`, `examples/react-native-expo/**`)**: Follow [`.github/instructions/react-native.instructions.md`](.github/instructions/react-native.instructions.md)
 - **Capacitor (`packages/capacitor/**`, `examples/capacitor-{react,vue,e2e}/**`)**: Follow [`.github/instructions/capacitor.instructions.md`](.github/instructions/capacitor.instructions.md)
 - **Examples (`examples/**`)**: Follow [`.github/instructions/examples.instructions.md`](.github/instructions/examples.instructions.md)
