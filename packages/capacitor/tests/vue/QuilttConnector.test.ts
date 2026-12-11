@@ -508,6 +508,18 @@ describe('QuilttConnector (capacitor vue)', () => {
 
       // The token must never be sent to the unvalidated host.
       expect(fetch).not.toHaveBeenCalled()
+
+      // A Load from a trusted origin must not make it post options either: with
+      // no validated origin to target, there is nowhere to send them.
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type: 'Load' },
+        })
+      )
+      await nextTick()
+
+      expect(wrapper.find('iframe').exists()).toBe(false)
     }
   )
 
