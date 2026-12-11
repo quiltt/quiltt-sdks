@@ -1,6 +1,6 @@
 'use client'
 
-import { useContext } from 'react'
+import { useContext, useRef } from 'react'
 
 import { QuilttProviderRender } from '@/contexts/QuilttProviderRender'
 
@@ -23,6 +23,10 @@ import { useMountEffect } from './helpers/useMountEffect'
  */
 export const useQuilttRenderGuard = (componentName: string) => {
   const { isRenderingProvider } = useContext(QuilttProviderRender)
+  // StrictMode mounts effects, unmounts them, then mounts them again. The guard
+  // keeps this long message to one line per component instance instead of one
+  // per mount attempt.
+  const hasWarnedRef = useRef(false)
 
   // A mount-time check: the flag describes the render that created this
   // component, so there is nothing to re-check on later renders.
@@ -32,7 +36,8 @@ export const useQuilttRenderGuard = (componentName: string) => {
 
     if (isProduction) return
 
-    if (isRenderingProvider) {
+    if (isRenderingProvider && !hasWarnedRef.current) {
+      hasWarnedRef.current = true
       console.error(
         `[Quiltt] ⚠️  POTENTIAL ANTI-PATTERN: ${componentName} may be rendered in the same component as QuilttProvider.\n\n` +
           `NOTE: This check uses a simple flag and may produce false positives for valid nested patterns.\n` +
