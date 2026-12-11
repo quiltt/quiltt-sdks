@@ -26,9 +26,12 @@
  * package.json, where the same logic was four nested braces deep:
  *
  *   1. `needsPublish()` asks check-published-versions.ts whether this version is
- *      still missing from npm.
- *   2. If it is, `buildPackages()` builds the packages and each one is
- *      published in dependency order.
+ *      still missing from npm. When that answers "nothing to do", each package
+ *      is still confirmed individually: the check reads one package and answers
+ *      for the whole set, which is wrong for a release whose publish failed
+ *      partway through.
+ *   2. If anything is missing, `buildPackages()` builds the packages and each
+ *      missing one is published in dependency order.
  *   3. `tagRelease()` runs `changeset tag` — whatever step 1 and 2 concluded.
  *
  * Step 3 is not decoration: changesets/action pushes the tags this script
@@ -228,6 +231,31 @@ async function isPublished(
   throw new Error(`Registry did not answer after ${attempts} attempts for ${name}@${version}`)
 }
 
+/**
+ * The packages whose version is not on npm yet.
+ *
+ * `needsPublish()` answers for the release as a whole by probing one package,
+ * which is only sound when the release is all-or-nothing. A publish that fails
+ * midway breaks that assumption: `react-native` is published last, so if it
+ * fails the other four are already live, the single-package probe reports
+ * "nothing to publish", and tagging would create a GitHub Release for a version
+ * that cannot be installed. Confirming each candidate first keeps the tag step
+ * attached to packages that actually reached the registry.
+ */
+async function unpublishedOnly(packages: PackageInfo[]): Promise<PackageInfo[]> {
+  const missing: PackageInfo[] = []
+
+  for (const pkg of packages) {
+    if (await isPublished(pkg.name, pkg.version)) {
+      console.log(`${pkg.name}@${pkg.version} is already on npm — skipping.`)
+    } else {
+      missing.push(pkg)
+    }
+  }
+
+  return missing
+}
+
 /** npm provenance needs the OIDC token endpoint, i.e. `id-token: write`. */
 function provenanceEnabled(): boolean {
   return Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
@@ -313,12 +341,27 @@ async function main(): Promise<number> {
   }
 
   const version = [...versions][0]
+  const ordered = sortByDependency(candidates)
   let published = 0
 
-  if (needsPublish()) {
+  // "Nothing to publish" is only trusted for the whole release once every
+  // package has been confirmed, so a failed run is completed rather than tagged.
+  const publishNeeded = needsPublish()
+  const pending = publishNeeded ? ordered : await unpublishedOnly(ordered)
+
+  if (!publishNeeded && pending.length > 0) {
+    console.log(
+      `${pending.length} package(s) are still missing from npm — publishing them instead of only tagging.`
+    )
+  }
+
+  if (pending.length === 0) {
+    // check-published-versions.ts has already explained the verdict.
+    console.log('Skipping build and publish; reconciling release tags only.')
+  } else {
     buildPackages()
 
-    for (const pkg of sortByDependency(candidates)) {
+    for (const pkg of pending) {
       if (await isPublished(pkg.name, pkg.version)) {
         console.log(`${pkg.name}@${pkg.version} is already on npm — skipping.`)
         continue
@@ -343,9 +386,6 @@ async function main(): Promise<number> {
         return 1
       }
     }
-  } else {
-    // check-published-versions.ts has already explained the verdict.
-    console.log('Skipping build and publish; reconciling release tags only.')
   }
 
   await tagRelease()
