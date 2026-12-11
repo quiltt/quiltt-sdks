@@ -123,6 +123,36 @@ describe('useQuilttInstitutions', async () => {
       expect(result.current.isSearching).toBe(true)
       expect(result.current.searchTerm).toBe('  abc  ')
     })
+
+    it('searches again when a short term is followed by the previous term', async () => {
+      const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
+
+      act(() => {
+        result.current.setSearchTerm('abc')
+      })
+
+      await waitFor(() => {
+        expect(result.current.isSearching).toBe(false)
+      })
+      expect(mockSearchInstitutions).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        result.current.setSearchTerm('ab')
+      })
+
+      expect(result.current.searchResults).toEqual([])
+      expect(result.current.isSearching).toBe(false)
+
+      act(() => {
+        result.current.setSearchTerm('abc')
+      })
+
+      await waitFor(() => {
+        expect(result.current.isSearching).toBe(false)
+      })
+
+      expect(mockSearchInstitutions).toHaveBeenCalledTimes(2)
+    })
   })
 
   describe('error handling', () => {

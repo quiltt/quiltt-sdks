@@ -43,19 +43,28 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
     onErrorCallbackRef.current = onErrorCallback
   })
 
+  // The request in flight, so rejecting a term can cancel it immediately
+  // instead of waiting for the debounced effect to clean up.
+  const inFlightController = useRef<AbortController | null>(null)
+
   /**
    * Start Search
    * This function is used to initiate a search for institutions based on the provided term with
    * a minimum length of 3 characters. Debouncing is applied to avoid excessive API calls.
    */
   const startSearch = useCallback((term: string) => {
-    if (term.trim().length < MIN_INSTITUTION_SEARCH_TERM_LENGTH) {
+    const isTooShort = term.trim().length < MIN_INSTITUTION_SEARCH_TERM_LENGTH
+
+    if (isTooShort) {
+      inFlightController.current?.abort()
+      inFlightController.current = null
       setSearchResults([])
-      setIsSearching(false)
-      return
     }
 
-    setIsSearching(true)
+    setIsSearching(!isTooShort)
+    // Store the term even when it is rejected: leaving a longer term in place
+    // keeps the debounced value unchanged, so retyping it would not re-run the
+    // effect and the search would never restart.
     setSearchTermInput(term)
   }, [])
 
@@ -81,6 +90,7 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
     }
 
     const abortController = new AbortController()
+    inFlightController.current = abortController
 
     connectorsAPI
       .searchInstitutions(session?.token, connectorId, searchTerm, abortController.signal)
@@ -105,8 +115,14 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
           setIsSearching(false)
         }
       })
+      .finally(() => {
+        if (inFlightController.current === abortController) inFlightController.current = null
+      })
 
-    return () => abortController.abort()
+    return () => {
+      abortController.abort()
+      if (inFlightController.current === abortController) inFlightController.current = null
+    }
   }, [session?.token, connectorId, searchTerm, connectorsAPI, handleError])
 
   return {
