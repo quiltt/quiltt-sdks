@@ -234,20 +234,28 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
       [connectorOrigin]
     )
 
-    // The Connector reads the reconnect ID from an Options message, not from the
-    // iframe URL. Without it, the Connector cannot add the ID to the exits it sends.
+    // The Connector takes its options from this message, not from the iframe URL,
+    // where it reads none of them. It replaces token, connectionId and institution
+    // on every message, so send all three together: a partial payload clears the
+    // fields it omits.
     const postOptionsToIframe = useCallback(() => {
       const targetOrigin = connectorOrigin
 
-      if (!connectionId || !targetOrigin || !iframeRef.current?.contentWindow) {
+      if (!targetOrigin || !iframeRef.current?.contentWindow) {
         return
       }
 
       iframeRef.current.contentWindow.postMessage(
-        { source: 'quiltt', type: 'Options', connectionId },
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: session?.token,
+          connectionId,
+          institution,
+        },
         targetOrigin
       )
-    }, [connectorOrigin, connectionId])
+    }, [connectorOrigin, connectionId, institution, session?.token])
 
     // Handle messages from the iframe
     // The platform MessageBus sends: { source: 'quiltt', type: 'Load'|'ExitSuccess'|..., ...metadata }

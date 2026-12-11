@@ -209,17 +209,25 @@ export const QuilttConnector = defineComponent({
       }
     }
 
-    // The Connector reads the reconnect ID from an Options message, not from the
-    // iframe URL. Without it, the Connector cannot add the ID to the exits it sends.
+    // The Connector takes its options from this message, not from the iframe URL,
+    // where it reads none of them. It replaces token, connectionId and institution
+    // on every message, so send all three together: a partial payload clears the
+    // fields it omits.
     const postOptionsToIframe = () => {
       const targetOrigin = connectorOrigin.value
 
-      if (!props.connectionId || !targetOrigin || !iframeRef.value?.contentWindow) {
+      if (!targetOrigin || !iframeRef.value?.contentWindow) {
         return
       }
 
       iframeRef.value.contentWindow.postMessage(
-        { source: 'quiltt', type: 'Options', connectionId: props.connectionId },
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: session.value?.token,
+          connectionId: props.connectionId,
+          institution: props.institution,
+        },
         targetOrigin
       )
     }
