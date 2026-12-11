@@ -1,8 +1,10 @@
 'use client'
 
-import { useContext, useEffect, useRef } from 'react'
+import { useContext } from 'react'
 
 import { QuilttProviderRender } from '@/contexts/QuilttProviderRender'
+
+import { useMountEffect } from './helpers/useMountEffect'
 
 /**
  * Internal hook that detects when a Quiltt SDK component may be rendered
@@ -21,16 +23,16 @@ import { QuilttProviderRender } from '@/contexts/QuilttProviderRender'
  */
 export const useQuilttRenderGuard = (componentName: string) => {
   const { isRenderingProvider } = useContext(QuilttProviderRender)
-  const hasWarnedRef = useRef(false)
 
-  useEffect(() => {
+  // A mount-time check: the flag describes the render that created this
+  // component, so there is nothing to re-check on later renders.
+  useMountEffect(() => {
     // Only run in development mode and warn once per component instance
     const isProduction = process.env.NODE_ENV === 'production'
 
     if (isProduction) return
 
-    if (isRenderingProvider && !hasWarnedRef.current) {
-      hasWarnedRef.current = true
+    if (isRenderingProvider) {
       console.error(
         `[Quiltt] ⚠️  POTENTIAL ANTI-PATTERN: ${componentName} may be rendered in the same component as QuilttProvider.\n\n` +
           `NOTE: This check uses a simple flag and may produce false positives for valid nested patterns.\n` +
@@ -67,5 +69,5 @@ export const useQuilttRenderGuard = (componentName: string) => {
           `  • https://react.dev/reference/react/useContext#my-component-doesnt-see-the-value-from-my-provider`
       )
     }
-  }, [isRenderingProvider, componentName])
+  })
 }
