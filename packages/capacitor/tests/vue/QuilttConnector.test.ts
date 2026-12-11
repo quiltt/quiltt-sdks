@@ -579,12 +579,12 @@ describe('QuilttConnector (capacitor vue)', () => {
     wrapper.unmount()
   })
 
-  describe('when reconnecting', () => {
-    const loadConnector = async (connectionId?: string) => {
+  describe('Connector options and exits', () => {
+    const loadConnector = async (connectionId?: string, institution?: string) => {
       primePluginMocks()
 
       const wrapper = mount(QuilttConnector, {
-        props: { connectorId: 'connector_test', connectionId },
+        props: { connectorId: 'connector_test', connectionId, institution },
       })
 
       const postMessageSpy = vi.fn()
@@ -604,19 +604,34 @@ describe('QuilttConnector (capacitor vue)', () => {
       return { wrapper, postMessageSpy }
     }
 
-    it('sends the reconnect ID to the Connector once it loads', async () => {
-      const { postMessageSpy } = await loadConnector('connection_reconnect')
+    it('sends the reconnect ID, session token and institution once it loads', async () => {
+      const { postMessageSpy } = await loadConnector('connection_reconnect', 'institution_test')
 
       expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
-        { source: 'quiltt', type: 'Options', connectionId: 'connection_reconnect' },
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: 'session_token',
+          connectionId: 'connection_reconnect',
+          institution: 'institution_test',
+        },
         'https://connector_test.quiltt.app'
       )
     })
 
-    it('sends no Options when connecting', async () => {
-      const { postMessageSpy } = await loadConnector()
+    it('sends the session token and institution when connecting', async () => {
+      const { postMessageSpy } = await loadConnector(undefined, 'institution_test')
 
-      expect(postMessageSpy).not.toHaveBeenCalled()
+      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: 'session_token',
+          connectionId: undefined,
+          institution: 'institution_test',
+        },
+        'https://connector_test.quiltt.app'
+      )
     })
 
     it.each([

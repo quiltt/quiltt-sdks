@@ -562,8 +562,8 @@ describe('QuilttConnector (capacitor)', () => {
     }
   })
 
-  describe('when reconnecting', () => {
-    const loadConnector = (connectionId?: string) => {
+  describe('Connector options and exits', () => {
+    const loadConnector = (connectionId?: string, institution?: string) => {
       primePluginMocks()
 
       const onExitSuccess = vi.fn()
@@ -574,6 +574,7 @@ describe('QuilttConnector (capacitor)', () => {
         <QuilttConnector
           connectorId="connector_test"
           connectionId={connectionId}
+          institution={institution}
           onExitSuccess={onExitSuccess}
           onExitAbort={onExitAbort}
           onExitError={onExitError}
@@ -599,19 +600,34 @@ describe('QuilttConnector (capacitor)', () => {
       return { postMessageSpy, onExitSuccess, onExitAbort, onExitError }
     }
 
-    it('sends the reconnect ID to the Connector once it loads', () => {
-      const { postMessageSpy } = loadConnector('connection_reconnect')
+    it('sends the reconnect ID, session token and institution once it loads', () => {
+      const { postMessageSpy } = loadConnector('connection_reconnect', 'institution_test')
 
       expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
-        { source: 'quiltt', type: 'Options', connectionId: 'connection_reconnect' },
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: 'session_token',
+          connectionId: 'connection_reconnect',
+          institution: 'institution_test',
+        },
         'https://connector_test.quiltt.app'
       )
     })
 
-    it('sends no Options when connecting', () => {
-      const { postMessageSpy } = loadConnector()
+    it('sends the session token and institution when connecting', () => {
+      const { postMessageSpy } = loadConnector(undefined, 'institution_test')
 
-      expect(postMessageSpy).not.toHaveBeenCalled()
+      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: 'session_token',
+          connectionId: undefined,
+          institution: 'institution_test',
+        },
+        'https://connector_test.quiltt.app'
+      )
     })
 
     it.each([
