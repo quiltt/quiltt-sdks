@@ -89,4 +89,19 @@ describe('@quiltt/core exports', () => {
       expect(typeof utils.getSDKAgent).toBe('function')
     })
   })
+
+  describe('React isolation', () => {
+    it('does NOT re-export Apollo React hooks', () => {
+      // These live in @quiltt/react. Re-exporting them here would make core require `react`.
+      expect(CoreExports).not.toHaveProperty('useQuery')
+      expect(CoreExports).not.toHaveProperty('useMutation')
+      expect(CoreExports).not.toHaveProperty('useSubscription')
+    })
+
+    it('still exports the framework-agnostic Apollo assets', () => {
+      expect(CoreExports).toHaveProperty('gql')
+      expect(CoreExports).toHaveProperty('InMemoryCache')
+      expect(CoreExports).toHaveProperty('QuilttClient')
+    })
+  })
 })

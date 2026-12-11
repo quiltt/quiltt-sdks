@@ -1,8 +1,10 @@
-import type { Dispatch, SetStateAction } from 'react'
-
 import type { Maybe } from '../types'
 
-export type Observer<T> = Dispatch<SetStateAction<Maybe<T> | undefined>>
+/**
+ * Observers are notified with the value the store settled on, so this stays a plain callback
+ * rather than React's `Dispatch<SetStateAction<...>>` — core must not depend on React types.
+ */
+export type Observer<T> = (value: Maybe<T> | undefined) => void
 
 /**
  * This is designed to support singletons to share the memory states across all

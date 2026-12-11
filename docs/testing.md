@@ -16,6 +16,7 @@ The goal is to validate connector lifecycle behavior across all supported SDK su
 JavaScript/TypeScript:
 
 - Unit tests: Vitest (`packages/*/tests`)
+- Repo-wide tests: Vitest (`tests/`) — cross-package invariants such as dependency boundaries
 - Lint: Biome
 - Type checking: TypeScript
 
