@@ -131,3 +131,27 @@ describe.each(JS_PACKAGES)('$name dependency boundaries', ({ dir, forbidden }) =
     expect(undeclared).toEqual([])
   })
 })
+
+/**
+ * `devDependencies` do not reach consumers, but a React types package is how core's React coupling
+ * accumulated in the first place: `@types/react` remained after the last type import was removed.
+ * Core's toolchain should stay framework-free so nothing invites the coupling back.
+ */
+describe('@quiltt/core toolchain', () => {
+  it('does not declare a UI framework or its types as a devDependency', () => {
+    const manifest = JSON.parse(readFileSync(join(packagesDir, 'core', 'package.json'), 'utf8'))
+
+    const forbidden = [
+      ...REACT_MODULES,
+      ...VUE_MODULES,
+      '@types/react',
+      '@types/react-dom',
+      '@types/react-native',
+      '@types/vue',
+    ]
+
+    const declared = Object.keys(manifest.devDependencies ?? {})
+
+    expect(declared.filter((name) => isForbidden(name, forbidden))).toEqual([])
+  })
+})

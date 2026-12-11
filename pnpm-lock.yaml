@@ -595,9 +595,6 @@ importers:
       '@types/rails__actioncable':
         specifier: 8.0.3
         version: 8.0.3
-      '@types/react':
-        specifier: 19.2.18
-        version: 19.2.18
       bunchee:
         specifier: 7.1.0
         version: 7.1.0(@typescript/typescript6@6.0.2)(@typescript/typescript6@6.0.2)
