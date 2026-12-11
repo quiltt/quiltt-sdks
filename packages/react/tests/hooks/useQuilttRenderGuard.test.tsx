@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from 'react'
+import { StrictMode } from 'react'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, renderHook } from '@testing-library/react'
@@ -108,6 +109,24 @@ describe('useQuilttRenderGuard', () => {
 
     // Rerender should not trigger another warning
     rerender()
+    expect(consoleErrorSpy).toHaveBeenCalledOnce()
+  })
+
+  it('logs error once under StrictMode', () => {
+    const Wrapper = ({ children }: PropsWithChildren) => (
+      <StrictMode>
+        <QuilttProviderRender.Provider value={{ isRenderingProvider: true }}>
+          {children}
+        </QuilttProviderRender.Provider>
+      </StrictMode>
+    )
+
+    renderHook(() => useQuilttRenderGuard('QuilttButton'), {
+      wrapper: Wrapper,
+    })
+
+    // StrictMode mounts, unmounts, and mounts the effect again; the guard keeps
+    // this long message to one line per component instance.
     expect(consoleErrorSpy).toHaveBeenCalledOnce()
   })
 

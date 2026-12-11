@@ -1,12 +1,11 @@
 import type { ElementType, PropsWithChildren } from 'react'
-import { useEffect, useRef } from 'react'
 
 import type { ConnectorSDKCallbacks } from '@quiltt/core'
 
+import { useUnstableCallbackWarning } from '@/hooks/helpers/useUnstableCallbackWarning'
 import { useQuilttConnector } from '@/hooks/useQuilttConnector'
 import { useQuilttRenderGuard } from '@/hooks/useQuilttRenderGuard'
 import type { PropsOf } from '@/types'
-import { isDeepEqual } from '@/utils/isDeepEqual'
 
 type QuilttContainerProps<T extends ElementType> = PropsWithChildren<
   {
@@ -66,43 +65,15 @@ export const QuilttContainer = <T extends ElementType = 'div'>({
   // Check flag to warn about potential anti-pattern (may produce false positives for valid nested patterns)
   useQuilttRenderGuard('QuilttContainer')
 
-  // Keep track of previous connectionId for change detection
-  const prevConnectionIdRef = useRef<string | undefined>(connectionId)
-  const prevCallbacksRef = useRef({
-    onEvent,
-    onLoad,
-    onExit,
-    onExitSuccess,
-    onExitAbort,
-    onExitError,
-  })
-
-  // Track if callbacks have changed to help with debugging
-  const currentCallbacks = {
-    onEvent,
-    onLoad,
-    onExit,
-    onExitSuccess,
-    onExitAbort,
-    onExitError,
-  }
-
-  const callbacksChanged = !isDeepEqual(prevCallbacksRef.current, currentCallbacks)
-
-  useEffect(() => {
-    prevCallbacksRef.current = currentCallbacks
-  })
-
   // Warning for potential callback reference issues
-  useEffect(() => {
-    if (callbacksChanged && prevConnectionIdRef.current !== undefined) {
-      console.warn(
-        '[Quiltt] Callback functions changed after initial render. ' +
-          'This may cause unexpected behavior. Consider memoizing callback functions ' +
-          'with useCallback to maintain stable references.'
-      )
-    }
-  }, [callbacksChanged])
+  useUnstableCallbackWarning('QuilttContainer', {
+    onEvent,
+    onLoad,
+    onExit,
+    onExitSuccess,
+    onExitAbort,
+    onExitError,
+  })
 
   useQuilttConnector(connectorId, {
     connectionId,
@@ -117,11 +88,6 @@ export const QuilttContainer = <T extends ElementType = 'div'>({
     onExitAbort,
     onExitError,
   })
-
-  // Update previous connectionId reference
-  useEffect(() => {
-    prevConnectionIdRef.current = connectionId
-  }, [connectionId])
 
   const Container = as || 'div'
 
