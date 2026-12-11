@@ -14,10 +14,12 @@ Extended examples for each rule when the SKILL.md summary isn't enough.
 - [Effect Chains](#effect-chains)
 - [Parent Notification](#parent-notification)
 - [External Store Subscription](#external-store-subscription)
+- [Encapsulating Imperative Sync](#encapsulating-imperative-sync)
 - [App Initialization](#app-initialization)
 - [Effect-Ref Debt Spiral](#effect-ref-debt-spiral)
 - [useEffectEvent](#useeffectevent)
 - [Callback Refs](#callback-refs)
+- [Pre-Paint Measurement](#pre-paint-measurement)
 
 ---
 
@@ -375,6 +377,38 @@ function useOnlineStatus() {
 }
 ```
 
+`getSnapshot` must return a value that stays identical until the store changes; a fresh object or array literal re-renders forever. `getServerSnapshot` is required when the component can render on the server. Keep `subscribe` outside the component so its identity never changes.
+
+---
+
+## Encapsulating Imperative Sync
+
+When an effect is genuinely correct, keep it small and give it a name. The name is what tells the next reader which external system it owns.
+
+```tsx
+// BAD: open-coded in the component, no cleanup
+function ChatRoom({ roomId }) {
+  useEffect(() => {
+    createConnection(roomId).connect();
+  }, [roomId]);
+}
+
+// GOOD: a custom hook owns the effect and its cleanup
+function useChatConnection(roomId) {
+  useEffect(() => {
+    const connection = createConnection(roomId);
+    connection.connect();
+    return () => connection.disconnect();
+  }, [roomId]);
+}
+
+function ChatRoom({ roomId }) {
+  useChatConnection(roomId);
+}
+```
+
+One hook per external system, one effect per hook whenever possible. Inside the hook, prefer `useMountEffect` when the effect genuinely has no dependencies.
+
 ---
 
 ## App Initialization
@@ -425,15 +459,27 @@ function UserGreeting({ userId }) {
   }, [userId]);
 }
 
-// GOOD: if it's truly one-time mount setup
+// STILL WRONG: no cleanup, so StrictMode fires the toast twice in development
 function UserGreeting({ userId }) {
   useMountEffect(() => {
     showWelcomeToast(userId);
   });
 }
 
-// BETTER: if the toast is a response to navigation, it belongs in the
-// navigation handler, not in the component lifecycle at all
+// GOOD: the toast announces a user action, so it belongs in the handler
+function handleSignIn(userId) {
+  signIn(userId);
+  showWelcomeToast(userId);
+}
+
+// GOOD: genuine mount-time external sync returns cleanup, which makes
+// the StrictMode remount a no-op
+function UserGreeting({ userId }) {
+  useMountEffect(() => {
+    const subscription = greetingFeed.subscribe(userId);
+    return () => subscription.unsubscribe();
+  });
+}
 ```
 
 ### `isMounted` ref to avoid set-state-after-unmount
@@ -453,7 +499,10 @@ function Profile({ userId }) {
 
 // GOOD: data-fetching library handles cancellation
 function Profile({ userId }) {
-  const { data: user } = useQuery(['user', userId], () => fetchUser(userId));
+  const { data: user } = useQuery({
+    queryKey: ['user', userId],
+    queryFn: () => fetchUser(userId)
+  });
 }
 
 // GOOD: if no library, use a cleanup boolean in a custom hook (not a ref)
@@ -535,7 +584,7 @@ function Page({ url }) {
   themeRef.current = theme;
   useEffect(() => {
     logVisit(url, themeRef.current);
-  }, [url]); // eslint-disable-next-line — lying to the linter
+  }, [url]); // reads themeRef.current, so [url] is not the real dependency
 
   // ...
 }
@@ -634,3 +683,26 @@ const chartRef = (node: HTMLDivElement | null) => {
 };
 return <div ref={chartRef} />;
 ```
+
+---
+
+## Pre-Paint Measurement
+
+`useLayoutEffect` runs after React mutates the DOM but before the browser paints, so use it only when a measurement must land before the frame is visible. It never runs on the server, so the package exports `useIsomorphicLayoutEffect`, which falls back to `useEffect` when there is no window.
+
+```tsx
+// BAD: an effect that runs after paint can show one frame of wrong layout
+useEffect(() => {
+  setTooltipHeight(tooltipRef.current.getBoundingClientRect().height);
+}, []);
+
+// GOOD: measure before paint, through the guarded hook
+useIsomorphicLayoutEffect(() => {
+  setTooltipHeight(tooltipRef.current.getBoundingClientRect().height);
+}, []);
+
+// BETTER when a node appearing is the trigger: a callback ref needs neither
+return <div ref={(node) => node && setTooltipHeight(node.getBoundingClientRect().height)} />;
+```
+
+Never reach for `useLayoutEffect` by default: it blocks paint, so anything that does not read layout belongs in a callback ref or nowhere at all.

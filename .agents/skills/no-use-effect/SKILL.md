@@ -1,18 +1,31 @@
 ---
 name: no-use-effect
-description: "Use when writing, editing, reviewing, or refactoring React or React Native components and hooks, or when a change touches useEffect, side effects, data fetching, state sync, or component lifecycle. Enforces a strict no-direct-useEffect rule: derive state during render, move work to event handlers, subscribe with useSyncExternalStore, fetch through a data-fetching library or use(), reset with key, and confine mount-time external sync to useMountEffect. Detects React Compiler and then avoids useMemo and useCallback."
+description: "Use when writing, editing, reviewing, or refactoring React or React Native components and hooks, or when a change touches useEffect, side effects, data fetching, state sync, or component lifecycle. Enforces a strict no-direct-useEffect rule: derive state during render, move work to event handlers, subscribe with useSyncExternalStore, fetch through a data-fetching library or use(), reset with key, and confine mount-time external sync to useMountEffect. Detects React Compiler and then avoids useMemo and useCallback. Background: https://react.dev/learn/you-might-not-need-an-effect"
 ---
 
 # No Direct useEffect
 
-Never call `useEffect` directly. For the rare case of syncing with an external system on mount, use `useMountEffect()`.
+Never call `useEffect` directly. Before writing one, name the external system it synchronizes with and say why render, an event handler, or a narrower primitive cannot do the work. If you cannot name the system, there is no effect to write.
+
+| External system — an effect may be correct | Not an external system — no effect |
+| --- | --- |
+| DOM and browser APIs, media controls, focus, scroll | A value derived from props or state |
+| WebSockets, `EventSource`, timers, observers | A user action: submit, save, delete, notify |
+| Third-party widgets and imperative libraries | Resetting local state when a prop changed |
+| A subscription with a current value, e.g. `navigator.onLine` | Chaining one state update into another |
+
+For the rare case of mount-time external sync, use `useMountEffect` from `@quiltt/react` ([source](../../../packages/react/src/hooks/helpers/useMountEffect.ts)). It wraps `useEffect(effect, [])` with a `biome-ignore` for `useExhaustiveDependencies`, so the mount-only lifetime is explicit and the suppression is justified in one place:
 
 ```tsx
-export function useMountEffect(effect: () => void | (() => void)) {
-  /* eslint-disable react-hooks/exhaustive-deps, no-restricted-syntax */
-  useEffect(effect, []);
-}
+import { useMountEffect } from '@quiltt/react'
+
+useMountEffect(() => {
+  const subscription = chat.subscribe(userId)
+  return () => subscription.unsubscribe()
+})
 ```
+
+An app outside the SDK defines the same four lines once in its own hook file; do not open-code the raw `useEffect` at each call site.
 
 The only place `useEffect` may appear directly is inside reusable custom hooks (like `useMountEffect` itself, or a `useData` hook when no fetching library is available). Components must never import or call `useEffect`.
 
@@ -73,10 +86,10 @@ useEffect(() => {
 }, [productId]);
 
 // GOOD: library handles cancellation/caching/staleness
-const { data: product } = useQuery(
-  ['product', productId],
-  () => fetchProduct(productId)
-);
+const { data: product } = useQuery({
+  queryKey: ['product', productId],
+  queryFn: () => fetchProduct(productId)
+});
 ```
 
 In React 19+, use the `use()` hook with `<Suspense>` to unwrap promises without `useEffect` or `useState`:
@@ -119,7 +132,7 @@ function buyProduct() {
 
 ### Rule 4: useMountEffect for one-time external sync
 
-Only for true mount-time external system setup: DOM integration, third-party widgets, browser API subscriptions.
+Only for true mount-time external system setup: DOM integration, third-party widgets, browser API subscriptions. Development builds with `StrictMode` run setup → cleanup → setup, so return cleanup that undoes the setup; without it, setup runs twice and any visible side effect is duplicated.
 
 ```tsx
 // BAD: guard inside effect
@@ -136,6 +149,24 @@ function VideoPlayer() {
   useMountEffect(() => playVideo());
 }
 ```
+
+A dependency that never changes — a singleton or a provider value that lives for the app's lifetime — makes an effect a mount effect in disguise:
+
+```tsx
+// BAD: the dependency can never change
+useEffect(() => {
+  connectionManager.on('connected', handleConnect);
+  return () => connectionManager.off('connected', handleConnect);
+}, [connectionManager]);
+
+// GOOD
+useMountEffect(() => {
+  connectionManager.on('connected', handleConnect);
+  return () => connectionManager.off('connected', handleConnect);
+});
+```
+
+Keep the effect in a narrowly named hook rather than open-coded in a component. The name is what tells the next reader which external system it owns; see [references/patterns.md](references/patterns.md#encapsulating-imperative-sync).
 
 **Smell test:** Behavior is naturally "setup on mount, cleanup on unmount" with an external system.
 
@@ -172,9 +203,17 @@ useEffect(() => {
   showWelcomeToast(userId);
 }, [userId]);
 
-// GOOD: useMountEffect for true one-time setup
-useMountEffect(() => {
+// GOOD: a toast announces a user action — show it where the action happens
+function handleInvite(userId) {
+  inviteUser(userId);
   showWelcomeToast(userId);
+}
+
+// GOOD: true mount-time setup returns cleanup, so StrictMode's remount
+// is harmless instead of a duplicate toast
+useMountEffect(() => {
+  const subscription = chat.subscribe(userId);
+  return () => subscription.unsubscribe();
 });
 ```
 
@@ -205,113 +244,31 @@ The React docs explicitly warn: *"The right question isn't 'how to run an Effect
 
 ## Additional Patterns
 
-### Notifying parents about state changes
+Each has a worked example in [references/patterns.md](references/patterns.md):
 
-Do not use an effect to call `onChange` — update both in the event handler, or lift state up:
+| Situation | Pattern |
+| --- | --- |
+| A parent must learn about a local change | Update both in the handler, or lift the state up |
+| An effect needs the latest prop without re-running | `useEffectEvent` (React 19.2+); before that, a ref inside a custom hook |
+| A DOM node needs setup, focus, or measurement | Callback ref |
+| A measurement must land before paint | `useIsomorphicLayoutEffect` |
+| The value lives outside React | `useSyncExternalStore` with a cached `getSnapshot` and a `getServerSnapshot` |
+| One-time app setup | Module scope, not an effect |
+| Effects trigger each other | Derive inline, batch the updates in the handler |
 
-```tsx
-// BAD
-useEffect(() => { onChange(isOn); }, [isOn, onChange]);
+## Component Structure
 
-// GOOD: update both during the event
-function updateToggle(nextIsOn) {
-  setIsOn(nextIsOn);
-  onChange(nextIsOn);
-}
-```
-
-### useEffectEvent for latest values (React 19.2+)
-
-When an effect needs to read the latest value of a prop/state without re-running when it changes, use `useEffectEvent` instead of a ref workaround:
+Order the body so effect-shaped state has nowhere to hide:
 
 ```tsx
-// BAD: ref to read latest theme without adding it as dependency
-const themeRef = useRef(theme);
-themeRef.current = theme;
-useEffect(() => {
-  logVisit(url, themeRef.current);
-}, [url]);
+export function Feature({ featureId }: { featureId: string }) {
+  const { data, isLoading } = useQueryFeature(featureId) // hooks
+  const [isOpen, setIsOpen] = useState(false) // local state
+  const displayName = user?.name ?? 'Unknown' // computed during render
+  const handleToggle = () => setIsOpen((open) => !open) // handlers
 
-// GOOD: useEffectEvent reads latest values automatically
-const onVisit = useEffectEvent(() => {
-  logVisit(url, theme);
-});
-useEffect(() => {
-  onVisit();
-}, [url]);
-```
-
-Call the function `useEffectEvent` returns only from inside effects. Never call it during render or pass it to other components.
-
-Before React 19.2, `useEffectEvent` isn't available: prefer moving logic to event handlers or `useMountEffect`. If neither fits, isolate the ref workaround in a custom hook — never in a component.
-
-### Callback refs for DOM side effects
-
-For DOM measurement or setup, a callback ref is more reliable than `useRef` + `useMountEffect` — it fires exactly when the node attaches or detaches:
-
-```tsx
-// BAD: ref.current may be null on first render
-const ref = useRef(null);
-useMountEffect(() => {
-  setHeight(ref.current.getBoundingClientRect().height);
-});
-return <div ref={ref}>Content</div>;
-
-// GOOD: callback ref fires when node is attached
-const measuredRef = useCallback((node: HTMLDivElement | null) => {
-  if (node !== null) {
-    setHeight(node.getBoundingClientRect().height);
-  }
-}, []);
-return <div ref={measuredRef}>Content</div>;
-```
-
-With React Compiler, write the callback ref as a plain function (`const measuredRef = (node: HTMLDivElement | null) => { ... }`); the compiler keeps its identity stable. Without the compiler, keep `useCallback`: a new function on every render makes React detach and re-attach the ref, running its cleanup each time.
-
-In React 19+, callback refs support cleanup return values. For earlier versions, store cleanup logic in a ref inside a custom hook.
-
-### Subscribing to external stores
-
-Use `useSyncExternalStore` instead of manual subscription effects:
-
-```tsx
-const isOnline = useSyncExternalStore(
-  subscribe,
-  () => navigator.onLine,
-  () => true
-);
-```
-
-### App initialization
-
-Run once at module level, not in an effect:
-
-```tsx
-if (typeof window !== 'undefined') {
-  checkAuthToken();
-  loadDataFromLocalStorage();
-}
-```
-
-### Chains of computations
-
-Never chain effects that trigger each other. Derive values inline and batch state updates in the event handler:
-
-```tsx
-// BAD: 3 effects chaining state -> 3 extra renders
-useEffect(() => { if (card?.gold) setGoldCardCount(c => c + 1); }, [card]);
-useEffect(() => { if (goldCardCount > 3) { setRound(r => r + 1); setGoldCardCount(0); } }, [goldCardCount]);
-useEffect(() => { if (round > 5) setIsGameOver(true); }, [round]);
-
-// GOOD: derive + handle in event
-const isGameOver = round > 5;
-
-function handlePlaceCard(nextCard) {
-  setCard(nextCard);
-  if (nextCard.gold) {
-    if (goldCardCount < 3) setGoldCardCount(goldCardCount + 1);
-    else { setGoldCardCount(0); setRound(round + 1); }
-  }
+  if (isLoading) return <Loading /> // early return
+  return <Panel title={displayName} onToggle={handleToggle} />
 }
 ```
 
@@ -325,14 +282,24 @@ Before writing any effect, answer these questions:
 4. **Am I subscribing to an external store?** -> `useSyncExternalStore`
 5. **Do I need to reset state when a prop changes?** -> `key` prop
 6. **Is it true mount-time external system sync?** -> `useMountEffect`
-7. **Am I using refs to control when/if an effect runs?** -> Remove the refs; move logic to an event handler, derive it, or use `useEffectEvent`
+7. **Am I using refs to control when/if an effect runs?** -> Remove the refs; move the logic to an event handler or derive it during render
 8. **Do I need a DOM side effect when a node mounts?** -> Callback ref (a plain function with React Compiler)
 
 If none of the above apply and you still think you need `useEffect`, see [references/patterns.md](references/patterns.md) for detailed examples.
 
+## Reviewing an Effect
+
+Accept a new or surviving effect only when all of these hold:
+
+- It names a real external system.
+- Setup and cleanup are symmetric, so the `StrictMode` remount is harmless.
+- The dependency list is honest, and any `biome-ignore` states a reason.
+- Data loading does not bypass an existing query abstraction.
+- The enclosing hook or component name says what it synchronizes with.
+
 ## Failure Modes
 
-- **useMountEffect failures** are binary and loud: it ran once, or not at all
+- **useMountEffect failures** are immediate and local: `StrictMode` runs setup → cleanup → setup, so missing cleanup shows up on the first dev render as a duplicate subscription, request, or toast
 - **Direct useEffect failures** degrade gradually as flaky behavior, perf issues, or loops before a hard crash
 
 Choose the bug that's easy to find.

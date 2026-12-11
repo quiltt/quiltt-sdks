@@ -19,16 +19,18 @@ paths:
 - Public API needs doc comments; internal helpers do not.
 - Keep the connector lifecycle contract (events, callbacks, URL trust checks, telemetry) aligned with the other SDKs.
 - Do not edit generated output (`.build/`, `DerivedData/`, `Pods/`).
-- SwiftLint is pinned in [`.tool-versions`](../../.tool-versions) but there is no repo config; do not add rules or config without a maintainer decision.
+- SwiftLint is pinned in [`.tool-versions`](../../.tool-versions) and configured by [`packages/ios/.swiftlint.yml`](../../packages/ios/.swiftlint.yml), which lints `Sources` and `Tests` and excludes `ExampleSwiftUI`. Do not add rules or config without a maintainer decision.
 
 ## Validation
 
 ```bash
 cd packages/ios
+swiftlint lint --strict
 swift build
 swift test --enable-code-coverage
 ```
 
 - SwiftPM finds the root package from `packages/ios`, so run the commands from there.
+- [`.github/workflows/ci-ios.yml`](../../.github/workflows/ci-ios.yml) runs the same three commands from that directory and fails on lint violations.
 - Use the `ios-simulator` skill for simulator lifecycle, permissions, deep links, screenshots, and logs.
 - UI tests live in `packages/ios/ExampleSwiftUI/ExampleSwiftUIUITests/`.
