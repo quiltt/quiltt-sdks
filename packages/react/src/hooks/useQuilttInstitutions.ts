@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ErrorData, InstitutionsData } from '@quiltt/core'
-import { ConnectorsAPI } from '@quiltt/core'
+import { ConnectorsAPI, MIN_INSTITUTION_SEARCH_TERM_LENGTH } from '@quiltt/core'
 import { useDebounce } from 'use-debounce'
 
 import { getSDKAgent } from '@/utils'
@@ -31,8 +31,10 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
   )
   const [session] = useSession()
 
-  const [searchTermInput, setSearchTermInput] = useState('')
-  const [searchTerm] = useDebounce(searchTermInput, 350)
+  const [searchRequest, setSearchRequest] = useState({ term: '', id: 0 })
+  const [debouncedRequest] = useDebounce(searchRequest, 350)
+  const searchTerm = debouncedRequest.term
+  const searchRequestId = debouncedRequest.id
   const [searchResults, setSearchResults] = useState<InstitutionsData>([])
 
   const [isSearching, setIsSearching] = useState(false)
@@ -43,20 +45,30 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
     onErrorCallbackRef.current = onErrorCallback
   })
 
+  // The request in flight, so rejecting a term can cancel it immediately
+  // instead of waiting for the debounced effect to clean up.
+  const inFlightController = useRef<AbortController | null>(null)
+
   /**
    * Start Search
    * This function is used to initiate a search for institutions based on the provided term with
-   * a minimum length of 2 characters. Debouncing is applied to avoid excessive API calls.
+   * a minimum length of 3 characters. Debouncing is applied to avoid excessive API calls.
    */
   const startSearch = useCallback((term: string) => {
-    if (term.trim().length < 2) {
+    const isTooShort = term.trim().length < MIN_INSTITUTION_SEARCH_TERM_LENGTH
+
+    if (isTooShort) {
+      inFlightController.current?.abort()
+      inFlightController.current = null
       setSearchResults([])
-      setIsSearching(false)
-      return
     }
 
-    setIsSearching(true)
-    setSearchTermInput(term)
+    setIsSearching(!isTooShort)
+    // Debounce a request id alongside the term. Clearing a short term and
+    // retyping the previous one can leave the text unchanged — within the
+    // debounce window the settled value never even sees the short term — so a
+    // request that depended only on the text would never run again.
+    setSearchRequest((current) => ({ term, id: current.id + 1 }))
   }, [])
 
   const handleError = useCallback((message: string) => {
@@ -68,14 +80,23 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
 
   /**
    * Run Search
-   * This effect will run when the searchTerm changes and is at least 2 characters long.
+   * This effect runs when a debounced request arrives with a term of at least
+   * 3 characters. The request id makes it re-run even when the term is
+   * unchanged, so retyping a rejected term restarts the search.
    */
   useEffect(() => {
-    if (!session?.token || !connectorId || !searchTerm || searchTerm.trim().length < 2) {
+    if (
+      searchRequestId === 0 ||
+      !session?.token ||
+      !connectorId ||
+      !searchTerm ||
+      searchTerm.trim().length < MIN_INSTITUTION_SEARCH_TERM_LENGTH
+    ) {
       return
     }
 
     const abortController = new AbortController()
+    inFlightController.current = abortController
 
     connectorsAPI
       .searchInstitutions(session?.token, connectorId, searchTerm, abortController.signal)
@@ -100,9 +121,15 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
           setIsSearching(false)
         }
       })
+      .finally(() => {
+        if (inFlightController.current === abortController) inFlightController.current = null
+      })
 
-    return () => abortController.abort()
-  }, [session?.token, connectorId, searchTerm, connectorsAPI, handleError])
+    return () => {
+      abortController.abort()
+      if (inFlightController.current === abortController) inFlightController.current = null
+    }
+  }, [session?.token, connectorId, searchTerm, searchRequestId, connectorsAPI, handleError])
 
   return {
     searchTerm,

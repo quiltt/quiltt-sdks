@@ -79,15 +79,16 @@ describe('useQuilttInstitutions', async () => {
   })
 
   describe('search term validation', () => {
-    it('clears search results and stops searching when term is less than 2 characters', () => {
+    it('clears search results and stops searching when term is fewer than 3 characters', () => {
       const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
 
       act(() => {
-        result.current.setSearchTerm('a')
+        result.current.setSearchTerm('ab')
       })
 
       expect(result.current.searchResults).toEqual([])
       expect(result.current.isSearching).toBe(false)
+      expect(mockSearchInstitutions).not.toHaveBeenCalled()
     })
 
     it('clears search results when term is only whitespace', () => {
@@ -101,26 +102,99 @@ describe('useQuilttInstitutions', async () => {
       expect(result.current.isSearching).toBe(false)
     })
 
-    it('sets isSearching to true and updates search term when term is 2+ characters', () => {
+    it('sets isSearching to true and updates search term when term is 3+ characters', () => {
       const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
 
       act(() => {
-        result.current.setSearchTerm('ab')
+        result.current.setSearchTerm('abc')
       })
 
       expect(result.current.isSearching).toBe(true)
-      expect(result.current.searchTerm).toBe('ab')
+      expect(result.current.searchTerm).toBe('abc')
     })
 
     it('preserves whitespace in valid search terms', () => {
       const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
 
       act(() => {
-        result.current.setSearchTerm('  ab  ')
+        result.current.setSearchTerm('  abc  ')
       })
 
       expect(result.current.isSearching).toBe(true)
-      expect(result.current.searchTerm).toBe('  ab  ')
+      expect(result.current.searchTerm).toBe('  abc  ')
+    })
+
+    it('searches again when a short term is followed by the previous term', async () => {
+      const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
+
+      act(() => {
+        result.current.setSearchTerm('abc')
+      })
+
+      await waitFor(() => {
+        expect(result.current.isSearching).toBe(false)
+      })
+      expect(mockSearchInstitutions).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        result.current.setSearchTerm('ab')
+      })
+
+      expect(result.current.searchResults).toEqual([])
+      expect(result.current.isSearching).toBe(false)
+
+      act(() => {
+        result.current.setSearchTerm('abc')
+      })
+
+      await waitFor(() => {
+        expect(result.current.isSearching).toBe(false)
+      })
+
+      expect(mockSearchInstitutions).toHaveBeenCalledTimes(2)
+    })
+
+    it('searches again when a rejected term is retyped before the debounce settles', async () => {
+      // Model a debounce that has not caught up: short input leaves the last
+      // settled request in place, so the retyped term arrives with a new id but
+      // the same text, exactly as when typing outpaces the 350ms delay.
+      const { useDebounce } = await import('use-debounce')
+      const debounce = vi.mocked(useDebounce)
+      const identity = debounce.getMockImplementation()
+      let settled: { term: string; id: number } | undefined
+      debounce.mockImplementation(((request: { term: string; id: number }) => {
+        if (request.term.trim().length >= 3) settled = request
+        return [settled ?? request]
+      }) as never)
+
+      try {
+        const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
+
+        act(() => {
+          result.current.setSearchTerm('abc')
+        })
+
+        await waitFor(() => {
+          expect(result.current.isSearching).toBe(false)
+        })
+        expect(mockSearchInstitutions).toHaveBeenCalledTimes(1)
+
+        act(() => {
+          result.current.setSearchTerm('ab')
+        })
+
+        act(() => {
+          result.current.setSearchTerm('abc')
+        })
+
+        await waitFor(() => {
+          expect(result.current.isSearching).toBe(false)
+        })
+
+        expect(mockSearchInstitutions).toHaveBeenCalledTimes(2)
+      } finally {
+        debounce.mockImplementation(identity as never)
+      }
     })
   })
 

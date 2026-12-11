@@ -14,9 +14,8 @@ name: Connector OAuth round trip
 #      instance that started OAuth, then the SDK fires onExitSuccess.
 - runFlow: common/reset-browser.yaml
 
-- launchApp:
-    clearState: true
-    stopApp: true
+# Force-stop, don't clearState; see common/launch-app.yaml.
+- runFlow: common/launch-app.yaml
 
 - runFlow:
     file: common/wait-for.yaml

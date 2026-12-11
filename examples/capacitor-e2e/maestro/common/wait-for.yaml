@@ -3,10 +3,13 @@ appId: ${APP_ID}
 # Waits for ${TARGET}, scrolling to it if needed. The CI emulator can raise a
 # "Pixel Launcher isn't responding" dialog at any point under load, which hides
 # everything behind it, so each attempt dismisses it first.
+#
+# The attempt count allows for a cold WebView whose renderer takes a while to
+# come up on the emulator; one run took ~1m45s before the first frame painted.
 - repeat:
     while:
       notVisible: ${TARGET}
-    times: 15
+    times: 25
     commands:
       - runFlow: dismiss-anr.yaml
       - scrollUntilVisible:
