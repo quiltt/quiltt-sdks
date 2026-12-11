@@ -3,4 +3,17 @@
 "@quiltt/vue": patch
 ---
 
-Stop re-exporting Apollo's React hooks (`useMutation`, `useQuery`, `useSubscription`) from `@quiltt/core`, and replace the React types in the public `Observer` type with a plain callback. `@quiltt/core` no longer touches React at runtime or in its type declarations, so it can be installed and imported in non-React apps — previously `@quiltt/vue` failed with `Cannot find package 'react'`. Import the hooks from `@quiltt/react` (or `@apollo/client/react`) instead.
+Breaking change carried in a patch release, with migration: `@quiltt/core` no longer re-exports Apollo's React hooks.
+
+`useQuery`, `useMutation`, and `useSubscription` are gone from `@quiltt/core`, `@quiltt/core/api`, and `@quiltt/core/api/graphql`. Import them from `@quiltt/react`, which re-exports the same functions from `@apollo/client/react`:
+
+```ts
+// before
+import { useQuery } from '@quiltt/core'
+// after
+import { useQuery } from '@quiltt/react'
+```
+
+Exporting those hooks forced core to load `@apollo/client/react`, and therefore `react`, at module load. That made `import '@quiltt/core'` fail with `Cannot find package 'react'` in any app without React installed, which left `@quiltt/vue` unusable. The exports were never documented, could not be used outside React, and duplicated what `@quiltt/react` already provides.
+
+The public `Observer` type now uses a plain callback instead of React's `Dispatch`/`SetStateAction`, which keeps React types out of core's type declarations.
