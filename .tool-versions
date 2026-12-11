@@ -6,12 +6,12 @@
 
 # .github/actions/setup-flutter/action.yml, .github/workflows/*.yml
 
-# Consistency enforced by scripts/check-tool-versions.mjs (`pnpm check:tool-versions`) 
+# Consistency enforced by scripts/check-tool-versions.ts (`pnpm check:tool-versions`)
 
 -->
 
 node     24.14.0
-pnpm     12.11.2
+pnpm     12.28.0
 ruby     3.4.12
 java     temurin-21
 flutter  3.41.6

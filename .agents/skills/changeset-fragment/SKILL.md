@@ -7,8 +7,8 @@ description: Write proper Changeset fragments for the quiltt-sdks monorepo. Use 
 
 Skill for writing Changeset fragments in the quiltt-sdks monorepo. Changesets
 use the standard [Changesets CLI](https://github.com/changesets/changesets)
-with a fixed versioning group — all 8 packages (`core`, `react`, `vue`,
-`react-native`, `capacitor`, `android`, `flutter`, `ios`) version together.
+with a fixed versioning group — all 8 packages (`core`, `react`,
+`react-native`, `vue`, `capacitor`, `android`, `flutter`, `ios`) version together.
 
 All 8 always land on the same version, so a release can never ship them
 partially. Which packages you list in the front matter does not change that —

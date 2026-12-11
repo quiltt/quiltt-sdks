@@ -1,0 +1,1 @@
+../../.github/instructions/capacitor.instructions.md
