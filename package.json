@@ -12,7 +12,7 @@
     "bundlesize": "size-limit",
     "changeset": "npx changeset",
     "check:deprecations": "node scripts/check-deprecations.ts",
-    "check:packages": "pnpm check-dependency-version-consistency . --ignore-package @quiltt/examples-react-native-expo --ignore-dep typescript",
+    "check:packages": "pnpm check-dependency-version-consistency . --ignore-path examples",
     "check:published": "node scripts/check-published-versions.ts",
     "check:tool-versions": "node scripts/check-tool-versions.ts",
     "check:version-drift": "node scripts/check-version-drift.ts",
