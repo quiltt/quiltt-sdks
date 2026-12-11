@@ -108,6 +108,8 @@ Android job retries the flows once before failing.
     project. On Android it also adds debug-only trust in the fixture CA.
   - `android-emulator-setup.sh` settles the emulator, skips Chrome's first run,
     and maps `fixture.quiltt.app` to the host in the app's WebView.
+  - `run-android-flows.sh` runs the flows on the booted emulator, retrying once
+    after an emulator flake before collecting diagnostics and failing.
   - `android-diagnostics.sh` prints visible text, WebView logs, intents and
     fixture requests when an Android run fails.
 

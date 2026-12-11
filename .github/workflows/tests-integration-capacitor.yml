@@ -205,17 +205,7 @@ jobs:
           script: |
             ../capacitor-e2e/scripts/android-emulator-setup.sh
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            run_flows() {
-              maestro test ../capacitor-e2e/maestro -e APP_ID=${{ matrix.app-id }} -e EXPECTED_POPUP_VERDICT="RESULT: handoff"
-            }
-            # The hosted emulator intermittently kills the app under test while
-            # Play Services settles, or stalls the cold WebView's renderer.
-            # Neither is the SDK's behavior, so retry once before failing.
-            run_flows && exit 0
-            echo "Native E2E flows failed; retrying once after an emulator flake." >&2
-            run_flows && exit 0
-            ../capacitor-e2e/scripts/android-diagnostics.sh
-            exit 1
+            ../capacitor-e2e/scripts/run-android-flows.sh "${{ matrix.app-id }}" "RESULT: handoff"
 
       - if: failure()
         name: Upload native E2E artifacts
