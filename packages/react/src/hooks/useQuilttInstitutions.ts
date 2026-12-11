@@ -31,8 +31,10 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
   )
   const [session] = useSession()
 
-  const [searchTermInput, setSearchTermInput] = useState('')
-  const [searchTerm] = useDebounce(searchTermInput, 350)
+  const [searchRequest, setSearchRequest] = useState({ term: '', id: 0 })
+  const [debouncedRequest] = useDebounce(searchRequest, 350)
+  const searchTerm = debouncedRequest.term
+  const searchRequestId = debouncedRequest.id
   const [searchResults, setSearchResults] = useState<InstitutionsData>([])
 
   const [isSearching, setIsSearching] = useState(false)
@@ -62,10 +64,11 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
     }
 
     setIsSearching(!isTooShort)
-    // Store the term even when it is rejected: leaving a longer term in place
-    // keeps the debounced value unchanged, so retyping it would not re-run the
-    // effect and the search would never restart.
-    setSearchTermInput(term)
+    // Debounce a request id alongside the term. Clearing a short term and
+    // retyping the previous one can leave the text unchanged — within the
+    // debounce window the settled value never even sees the short term — so a
+    // request that depended only on the text would never run again.
+    setSearchRequest((current) => ({ term, id: current.id + 1 }))
   }, [])
 
   const handleError = useCallback((message: string) => {
@@ -77,10 +80,13 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
 
   /**
    * Run Search
-   * This effect will run when the searchTerm changes and is at least 3 characters long.
+   * This effect runs when a debounced request arrives with a term of at least
+   * 3 characters. The request id makes it re-run even when the term is
+   * unchanged, so retyping a rejected term restarts the search.
    */
   useEffect(() => {
     if (
+      searchRequestId === 0 ||
       !session?.token ||
       !connectorId ||
       !searchTerm ||
@@ -123,7 +129,7 @@ export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErro
       abortController.abort()
       if (inFlightController.current === abortController) inFlightController.current = null
     }
-  }, [session?.token, connectorId, searchTerm, connectorsAPI, handleError])
+  }, [session?.token, connectorId, searchTerm, searchRequestId, connectorsAPI, handleError])
 
   return {
     searchTerm,

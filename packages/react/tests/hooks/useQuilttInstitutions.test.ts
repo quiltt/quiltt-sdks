@@ -153,6 +153,49 @@ describe('useQuilttInstitutions', async () => {
 
       expect(mockSearchInstitutions).toHaveBeenCalledTimes(2)
     })
+
+    it('searches again when a rejected term is retyped before the debounce settles', async () => {
+      // Model a debounce that has not caught up: short input leaves the last
+      // settled request in place, so the retyped term arrives with a new id but
+      // the same text, exactly as when typing outpaces the 350ms delay.
+      const { useDebounce } = await import('use-debounce')
+      const debounce = vi.mocked(useDebounce)
+      const identity = debounce.getMockImplementation()
+      let settled: { term: string; id: number } | undefined
+      debounce.mockImplementation(((request: { term: string; id: number }) => {
+        if (request.term.trim().length >= 3) settled = request
+        return [settled ?? request]
+      }) as never)
+
+      try {
+        const { result } = renderHook(() => useQuilttInstitutions('mockConnectorId', vi.fn()))
+
+        act(() => {
+          result.current.setSearchTerm('abc')
+        })
+
+        await waitFor(() => {
+          expect(result.current.isSearching).toBe(false)
+        })
+        expect(mockSearchInstitutions).toHaveBeenCalledTimes(1)
+
+        act(() => {
+          result.current.setSearchTerm('ab')
+        })
+
+        act(() => {
+          result.current.setSearchTerm('abc')
+        })
+
+        await waitFor(() => {
+          expect(result.current.isSearching).toBe(false)
+        })
+
+        expect(mockSearchInstitutions).toHaveBeenCalledTimes(2)
+      } finally {
+        debounce.mockImplementation(identity as never)
+      }
+    })
   })
 
   describe('error handling', () => {
