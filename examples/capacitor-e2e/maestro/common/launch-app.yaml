@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+---
+# Every flow starts the app from a cold process. Force-stop rather than
+# clearState: clearing the app's data makes Android tear down and rebind the
+# app's WebView process while Play Services is settling, and the emulator then
+# kills the app under test:
+#
+#   ActivityManager: Killing …/u0a192 (adj 0): depends on provider
+#   com.google.android.gms/.fonts.provider.FontsProvider in dying proc
+#   com.google.android.gms.persistent (adj -10000)
+#
+# A wipe buys nothing here: CI installs the APK on a fresh emulator, the
+# force-stopped process reloads the WebView from the bundle, and neither the
+# apps nor the fixtures persist state on disk.
+- launchApp:
+    stopApp: true

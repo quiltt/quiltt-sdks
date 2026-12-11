@@ -69,6 +69,25 @@ delivers the URL to the mounted component, which completes OAuth.
 A full OAuth round trip against a real institution on physical devices is tracked
 separately.
 
+## Emulator flake handling
+
+Flows force-stop the app between cases (`common/launch-app.yaml`) rather than
+starting it with `clearState: true`. Clearing app data on the Android emulator
+rebinds the WebView's process to Play Services providers while Play Services is
+settling, and the system then kills the app under test:
+
+```
+ActivityManager: Killing …/u0a192 (adj 0): depends on provider
+com.google.android.gms/.fonts.provider.FontsProvider in dying proc
+com.google.android.gms.persistent (adj -10000)
+```
+
+A force-stop is enough: CI installs the APK on a fresh emulator, the new process
+reloads the WebView from the bundle, and neither the apps nor the fixtures persist
+state on disk. The shared waits (`common/wait-for.yaml`) also allow for a cold
+WebView whose renderer can take over a minute to paint on the emulator, and the
+Android job retries the flows once before failing.
+
 ## Layout
 
 - `fixtures/`: pages served to the device. The popup probe frame and landed page
@@ -77,7 +96,9 @@ separately.
 - `harness/popupProbe.ts`: the probe UI. Both apps mount it when built with
   `VITE_QUILTT_E2E=true`. It uses no framework, so the two apps share one
   definition.
-- `maestro/`: one flow per case. Shared steps live in `maestro/common/`.
+- `maestro/`: one flow per case. Shared steps live in `maestro/common/`;
+  `common/launch-app.yaml` force-stops the app between cases instead of clearing
+  its data (see [Emulator flake handling](#emulator-flake-handling)).
 - `scripts/`:
   - `make-fixture-certs.sh` creates a throwaway CA and a certificate for
     `fixture.quiltt.app`, per run.

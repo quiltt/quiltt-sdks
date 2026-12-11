@@ -5,9 +5,8 @@ name: Popup handoff
 # window.open — the call the Inline Connector makes to start bank OAuth.
 - runFlow: common/reset-browser.yaml
 
-- launchApp:
-    clearState: true
-    stopApp: true
+# Force-stop, don't clearState; see common/launch-app.yaml.
+- runFlow: common/launch-app.yaml
 
 # The frame loads from the host fixture server (10.0.2.2 on Android, localhost
 # on iOS).
@@ -15,6 +14,10 @@ name: Popup handoff
     file: common/wait-for.yaml
     env:
       TARGET: "Open popup"
+
+# The tap only means something from a fresh probe: a verdict left over from an
+# earlier flow would satisfy the wait below without the popup ever opening.
+- assertVisible: "RESULT: pending"
 
 # The tap has to happen inside the frame: a user gesture is what allows the
 # popup, exactly as in the Connector.
