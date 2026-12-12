@@ -71,6 +71,23 @@ const normalizeUrlValue = (value: string): string => decodeIfEncoded(value.trim(
 const INVALID_CONNECTOR_ID_MESSAGE = 'Invalid connector ID. Unable to load the Quiltt Connector.'
 
 /**
+ * The Connector echoes this ID on every message it sends and rejects an `Options`
+ * message that carries a different one, so each component talks only to its own frame.
+ */
+const createChannelId = (): string =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+
+type ConnectorOptions = {
+  token: string | null | undefined
+  connectionId: string | undefined
+  institution: string | undefined
+}
+
+const sameOptions = (a: ConnectorOptions, b: ConnectorOptions) =>
+  a.token === b.token && a.connectionId === b.connectionId && a.institution === b.institution
+
+/**
  * QuilttConnector component for Capacitor apps
  * Embeds the Quiltt Connector in an iframe and handles OAuth flows via native plugins
  */
@@ -97,13 +114,16 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
     const { session } = useQuilttSession()
     const [isLoaded, setIsLoaded] = useState(false)
     const [loadError, setLoadError] = useState<string | null>(null)
+    const [channelId] = useState(createChannelId)
+    // What the Connector currently holds; null until it loads, and again after each reload.
+    const sentOptionsRef = useRef<ConnectorOptions | null>(null)
 
     // Connector origin for secure postMessage targeting.
     //
     // `connectorId` is interpolated into the host, so a `/` or `?` in it would
     // retarget everything built from this — the iframe, the preflight fetch, and
-    // the postMessage target — and the URL carries the session token. An ID that
-    // does not resolve to a Quiltt host is refused rather than loaded.
+    // the postMessage target that receives the session token. An ID that does not
+    // resolve to a Quiltt host is refused rather than loaded.
     const connectorOrigin = useMemo(() => {
       const origin = `https://${connectorId}.quiltt.app`
 
@@ -116,15 +136,8 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
 
       const url = new URL(connectorOrigin)
 
-      if (session?.token) {
-        url.searchParams.set('token', session.token)
-      }
-      if (connectionId) {
-        url.searchParams.set('connectionId', connectionId)
-      }
-      if (institution) {
-        url.searchParams.set('institution', institution)
-      }
+      url.searchParams.set('channel_id', channelId)
+
       if (appLauncherUrl) {
         url.searchParams.set('app_launcher_url', normalizeUrlValue(appLauncherUrl))
       }
@@ -140,7 +153,7 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
       url.searchParams.set('mode', 'INLINE')
 
       return url.toString()
-    }, [connectorOrigin, session?.token, connectionId, institution, themeMode, appLauncherUrl])
+    }, [connectorOrigin, channelId, themeMode, appLauncherUrl])
 
     useEffect(() => {
       setIsLoaded(false)
@@ -234,10 +247,10 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
       [connectorOrigin]
     )
 
-    // The Connector takes its options from this message, not from the iframe URL,
-    // where it reads none of them. It replaces token, connectionId and institution
-    // on every message, so send all three together: a partial payload clears the
-    // fields it omits.
+    // The Connector takes token, connectionId and institution only from this
+    // message, never from the iframe URL, and replaces all three on every message:
+    // a partial payload clears what it omits. A token that goes away is sent as
+    // null, which signs the Connector out; undefined leaves its own session alone.
     const postOptionsToIframe = useCallback(() => {
       const targetOrigin = connectorOrigin
 
@@ -245,17 +258,23 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
         return
       }
 
+      const sent = sentOptionsRef.current
+      const options: ConnectorOptions = {
+        token: session?.token ?? (sent && sent.token !== undefined ? null : undefined),
+        connectionId,
+        institution,
+      }
+
+      if (sent && sameOptions(sent, options)) {
+        return
+      }
+
+      sentOptionsRef.current = options
       iframeRef.current.contentWindow.postMessage(
-        {
-          source: 'quiltt',
-          type: 'Options',
-          token: session?.token,
-          connectionId,
-          institution,
-        },
+        { source: 'quiltt', type: 'Options', channelId, ...options },
         targetOrigin
       )
-    }, [connectorOrigin, connectionId, institution, session?.token])
+    }, [channelId, connectorOrigin, connectionId, institution, session?.token])
 
     // Handle messages from the iframe
     // The platform MessageBus sends: { source: 'quiltt', type: 'Load'|'ExitSuccess'|..., ...metadata }
@@ -269,6 +288,8 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
         const data = event.data || {}
         // Validate message is from Quiltt MessageBus
         if (data.source !== 'quiltt' || !data.type) return
+        // Another Connector frame on the page shares the window's message channel.
+        if (data.channelId && data.channelId !== channelId) return
 
         const { type, connectionId: msgConnectionId, profileId, connectorSession, url } = data
 
@@ -284,6 +305,8 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
           case 'Load':
             setIsLoaded(true)
             setLoadError(null)
+            // A Connector that has just loaded holds no options, whatever it held before.
+            sentOptionsRef.current = null
             postOptionsToIframe()
             onEvent?.(ConnectorSDKEventType.Load, metadata)
             onLoad?.(metadata)
@@ -320,6 +343,7 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
         }
       },
       [
+        channelId,
         connectorId,
         postOptionsToIframe,
         onEvent,
@@ -330,6 +354,13 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
         onExitError,
       ]
     )
+
+    // Keep a loaded Connector in step with the session and props.
+    useEffect(() => {
+      if (isLoaded) {
+        postOptionsToIframe()
+      }
+    }, [isLoaded, postOptionsToIframe])
 
     // Set up message listener
     useEffect(() => {
