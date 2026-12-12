@@ -138,7 +138,7 @@
 
 ### Major Changes
 
-- [#475](https://github.com/quiltt/quiltt-sdks/pull/475) [`bfc1035`](https://github.com/quiltt/quiltt-sdks/commit/bfc10352aae42264e9b40e2af856cf3e6979cd45) Thanks [@mateusz-pietras](https://github.com/mateusz-pietras)! - **Breaking:** The React and Vue components re-exported from `@quiltt/capacitor/react` and `@quiltt/capacitor/vue` no longer accept the deprecated `oauthRedirectUrl` prop. Pass `appLauncherUrl` instead.
+- [#475](https://github.com/quiltt/quiltt-sdks/pull/475) [`bfc1035`](https://github.com/quiltt/quiltt-sdks/commit/bfc10352aae42264e9b40e2af856cf3e6979cd45) Thanks [@mateusz-pietras](https://github.com/mateusz-pietras)! - **Breaking:** `@quiltt/react` and `@quiltt/vue` dropped the deprecated `oauthRedirectUrl` prop, so the components re-exported from `@quiltt/capacitor/react` and `@quiltt/capacitor/vue` no longer accept it — pass `appLauncherUrl` instead. `@quiltt/capacitor/vue` also stops re-exporting `QuilttConnector` and `QuilttConnectorHandle` from `@quiltt/vue`; render the Connector inline with `QuilttContainer`.
 
 ### Patch Changes
 

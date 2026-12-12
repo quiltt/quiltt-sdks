@@ -79,8 +79,6 @@
 
 ### Patch Changes
 
-- [#547](https://github.com/quiltt/quiltt-sdks/pull/547) [`295fa70`](https://github.com/quiltt/quiltt-sdks/commit/295fa702a7c01685c81f7cf5b9e0d59584d6ccec) Thanks [@rubendinho](https://github.com/rubendinho)! - Reset the Apollo store whenever the session changes, so data cached under a previous session is never served to a different one, and ignore the rejection `resetStore` emits when it cancels in-flight queries.
-
 - Updated dependencies []:
   - @quiltt/core@6.1.2
 
