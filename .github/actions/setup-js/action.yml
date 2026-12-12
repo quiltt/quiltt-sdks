@@ -14,6 +14,10 @@ inputs:
     description: "Working directory for dependency installation"
     required: false
     default: "."
+  cache-provider:
+    description: "Cache backend for the pnpm pipeline cache: auto, warp, or github"
+    required: false
+    default: "auto"
 
 runs:
   using: "composite"
@@ -33,6 +37,34 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: pnpm install
+
+    # The sha makes every run save a fresh snapshot; restore-keys fall back to
+    # the newest earlier one, so cached tasks accumulate instead of freezing at
+    # the first run for a given lockfile. WarpCache only works on WarpBuild
+    # runners, so the backend follows the runner unless an input overrides it.
+    - name: Restore pnpm pipeline cache (WarpBuild)
+      if: inputs.working-directory == '.' && (inputs.cache-provider == 'warp' || (inputs.cache-provider == 'auto' && runner.environment == 'self-hosted'))
+      uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+      with:
+        path: |
+          ~/.cache/pnpm/pipeline
+          ~/Library/Caches/pnpm/pipeline
+        key: pnpm-pipeline-${{ runner.os }}-${{ inputs.node-version || 'nvmrc' }}-${{ github.sha }}
+        restore-keys: |
+          pnpm-pipeline-${{ runner.os }}-${{ inputs.node-version || 'nvmrc' }}-
+          pnpm-pipeline-${{ runner.os }}-
+
+    - name: Restore pnpm pipeline cache (GitHub)
+      if: inputs.working-directory == '.' && (inputs.cache-provider == 'github' || (inputs.cache-provider == 'auto' && runner.environment != 'self-hosted'))
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/pnpm/pipeline
+          ~/Library/Caches/pnpm/pipeline
+        key: pnpm-pipeline-${{ runner.os }}-${{ inputs.node-version || 'nvmrc' }}-${{ github.sha }}
+        restore-keys: |
+          pnpm-pipeline-${{ runner.os }}-${{ inputs.node-version || 'nvmrc' }}-
+          pnpm-pipeline-${{ runner.os }}-
 
     - name: Build packages
       if: inputs.build-packages == 'true' && inputs.working-directory == '.'

@@ -17,7 +17,7 @@ This repository has separate instruction files that must be followed when writin
 - **Kotlin/Java (`packages/android/**`, `packages/capacitor/android/**`, Flutter example Android)**: Follow [`.github/instructions/kotlin.instructions.md`](.github/instructions/kotlin.instructions.md)
 - **Dart (`packages/flutter/**/*.dart`)**: Follow [`.github/instructions/dart.instructions.md`](.github/instructions/dart.instructions.md)
 - **Gradle (`**/*.gradle`, `**/*.gradle.kts`)**: Follow [`.github/instructions/gradle.instructions.md`](.github/instructions/gradle.instructions.md)
-- **Workspace config (`**/package.json`, `pnpm-workspace.yaml`, `turbo.json`, `biome.json`, `tsconfig*.json`)**: Follow [`.github/instructions/config.instructions.md`](.github/instructions/config.instructions.md)
+- **Workspace config (`**/package.json`, `pnpm-workspace.yaml`, `biome.json`, `tsconfig*.json`)**: Follow [`.github/instructions/config.instructions.md`](.github/instructions/config.instructions.md)
 - **GitHub Actions (`.github/workflows/**`, `.github/actions/**`)**: Follow [`.github/instructions/github-actions.instructions.md`](.github/instructions/github-actions.instructions.md)
 - **Markdown (`**/*.md`)**: Follow [`.github/instructions/markdown.instructions.md`](.github/instructions/markdown.instructions.md)
 - **Tests (`**/tests/**`, `**/*.test.*`, `**/e2e/**`, `**/maestro/**`, native test dirs)**: Follow [`.github/instructions/testing.instructions.md`](.github/instructions/testing.instructions.md)
@@ -156,7 +156,7 @@ Integration suites and their prerequisites are in [docs/testing.md](docs/testing
 
 ## Monorepo Workflow
 
-- pnpm workspace with Turbo task orchestration; packages consume each other through `workspace:*`.
+- pnpm workspace with pnpm task orchestration (`tasks` and `pipelines` in `pnpm-workspace.yaml`); packages consume each other through `workspace:*`.
 - `core` is platform-agnostic. `react` and `vue` build on core; `react-native` builds on core and react; `capacitor` wraps react and vue. Keep adapters thin.
 - JS package builds use Bunchee. Keep the `exports` map in `package.json` in sync with source entry points.
 - Native SDKs are independent implementations of the same connector lifecycle. When behavior changes, keep the event and callback contract aligned across platforms.

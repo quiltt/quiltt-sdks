@@ -92,7 +92,7 @@ jobs:
 
       - name: Cache Gradle
         if: matrix.platform == 'android'
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: |
             ~/.gradle/caches
@@ -103,7 +103,7 @@ jobs:
 
       - name: Cache Android SDK components
         if: matrix.platform == 'android'
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: |
             /usr/local/lib/android/sdk/cmake/3.22.1
@@ -131,14 +131,14 @@ jobs:
       # via restore-keys even on a cache-key miss.
       - name: Cache CocoaPods (Pods project state)
         if: matrix.platform == 'ios'
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ./examples/react-native-expo/ios/Pods
           key: ${{ runner.os }}-pods-${{ hashFiles('**/Podfile.lock') }}
 
       - name: Cache CocoaPods (download caches)
         if: matrix.platform == 'ios'
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: |
             ~/Library/Caches/CocoaPods
@@ -149,7 +149,7 @@ jobs:
 
       - name: Cache iOS DerivedData
         if: matrix.platform == 'ios'
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ./examples/react-native-expo/ios/build
           key: ${{ runner.os }}-ios-build-${{ hashFiles('**/Podfile.lock', '**/package.json') }}

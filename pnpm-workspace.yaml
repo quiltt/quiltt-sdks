@@ -3,6 +3,73 @@ resolutionMode: "highest"
 packages:
   - "packages/*"
   - "examples/*"
+tasks:
+  build:
+    dependsOn:
+      - "^build"
+    # One brace pattern, not three entries: a literal output path that a
+    # project does not produce aborts that project's cache save.
+    outputs:
+      - "{dist,.next,.output}/**"
+    # Exact names only: pnpm does not expand wildcards here, so every
+    # NEXT_PUBLIC_*/NUXT_PUBLIC_*/VITE_* variable a build reads must be listed.
+    env:
+      - "NEXT_PUBLIC_CONNECTOR_ID"
+      - "NEXT_PUBLIC_INSTITUTION_SEARCH_TERM"
+      - "NEXT_PUBLIC_QUILTT_AUTH_TOKEN"
+      - "NEXT_PUBLIC_QUILTT_CLIENT_ID"
+      - "NUXT_PUBLIC_CONNECTOR_ID"
+      - "NUXT_PUBLIC_INSTITUTION_SEARCH_TERM"
+      - "NUXT_PUBLIC_QUILTT_AUTH_TOKEN"
+      - "NUXT_PUBLIC_QUILTT_CLIENT_ID"
+      - "VITE_APP_LAUNCHER_URL"
+      - "VITE_QUILTT_AUTH_TOKEN"
+      - "VITE_QUILTT_CONNECTOR_ID"
+      - "VITE_QUILTT_E2E"
+  typecheck:
+    outputs: []
+  test:e2e:
+    dependsOn:
+      - "build"
+      - "^build"
+pipelines:
+  default:
+    - build
+    - typecheck
+  build:
+    - build
+  typecheck:
+    - typecheck
+catalog:
+  entries:
+    '@apollo/client': '^4.2.2'
+    '@capacitor/android': '8.4.3'
+    '@capacitor/core': '8.4.3'
+    '@capacitor/ios': '8.4.3'
+    '@playwright/test': '1.65.1'
+    '@types/node': '24.12.2'
+    '@types/react': '19.2.18'
+    '@types/react-dom': '19.2.4'
+    '@vue/test-utils': '2.4.11'
+    bunchee: '7.1.0'
+    react: '19.2.8'
+    react-dom: '19.2.8'
+    rimraf: '6.1.4'
+    typescript: '^6.0.3'
+    typescript-7: 'npm:typescript@7.0.2'
+    vite: '8.3.7'
+    vue: '3.5.47'
+  mode: prefer
+  unused: prune
+catalogs:
+  # Expo pins its own React pair; the rest of the workspace uses the default.
+  expo:
+    react: '19.2.3'
+    react-dom: '19.2.3'
+  # The packages install TS 6 under an alias so the `typescript` bin does not
+  # collide with `typescript-7`.
+  typescript6:
+    typescript: 'npm:@typescript/typescript6@^6.0.2'
 allowBuilds:
   '@parcel/watcher': true
   '@swc/core': true
@@ -12,9 +79,6 @@ allowBuilds:
 patchedDependencies:
   'yargs@17.7.3': patches/yargs-17.7.3-proto-guard.patch
 overrides:
-  '@turbo/darwin-64@<=2.9.18': 2.9.18
-  '@turbo/linux-64@<=2.9.18': 2.9.18
-  '@turbo/windows-64@<=2.9.18': 2.9.18
   '@vue/compiler-dom@<=3.5.40': 3.5.40
   '@vue/compiler-sfc@<=3.5.40': 3.5.40
   '@xmldom/xmldom@<=0.8.14': 0.8.15

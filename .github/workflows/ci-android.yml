@@ -53,7 +53,7 @@ jobs:
       # runner (the tests pin `@Config(sdk = [33])`), and a stalled fetch fails the job before any
       # test runs. `setup-gradle` only caches ~/.gradle, so cache Robolectric's own store.
       - name: Cache Robolectric Android jars
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ runner.os }}-${{ hashFiles('packages/android/connector/build.gradle.kts') }}

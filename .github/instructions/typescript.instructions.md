@@ -50,7 +50,7 @@ This is a satellite manifest for repo-specific conventions. For general TypeScri
 - Builds use Bunchee. Do not switch to another bundler.
 - `pnpm --filter @quiltt/<package> build`
 - `pnpm --filter @quiltt/<package> typecheck` runs the package script, which uses `node_modules/typescript-7`. There is no root `tsc` binary.
-- Examples have their own `typecheck` scripts; root `pnpm typecheck` runs them through Turbo.
+- Examples have their own `typecheck` scripts; root `pnpm typecheck` runs them through the pnpm task graph.
 
 ## Naming and Exports
 

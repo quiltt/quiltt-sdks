@@ -50,7 +50,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "bunchee --tsconfig tsconfig.build.json",
-    "clean": "rimraf .turbo dist",
+    "clean": "rimraf dist",
     "dev": "bunchee --watch --tsconfig tsconfig.build.json",
     "lint": "TIMING=1 biome check . --fix",
     "typecheck": "node node_modules/typescript-7/bin/tsc --project tsconfig.json --noEmit"
@@ -65,17 +65,17 @@
   "devDependencies": {
     "@types/base-64": "1.0.2",
     "@types/lodash.debounce": "4.0.9",
-    "@types/node": "24.12.2",
-    "@types/react": "19.2.18",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
     "base-64": "1.0.0",
-    "bunchee": "7.1.0",
-    "react": "19.2.8",
+    "bunchee": "catalog:",
+    "react": "catalog:",
     "react-native": "0.86.3",
     "react-native-url-polyfill": "3.0.0",
     "react-native-webview": "13.16.1",
-    "rimraf": "6.1.4",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-7": "npm:typescript@7.0.2"
+    "rimraf": "catalog:",
+    "typescript": "catalog:typescript6",
+    "typescript-7": "catalog:"
   },
   "peerDependencies": {
     "base-64": "^1.0.0",
