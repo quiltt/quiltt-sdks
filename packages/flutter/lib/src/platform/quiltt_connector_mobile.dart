@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'oauth_utils.dart';
@@ -9,6 +7,7 @@ import 'package:quiltt_connector/quiltt_sdk_version.dart';
 import 'package:quiltt_connector/telemetry_utils.dart';
 import 'package:quiltt_connector/url_utils.dart';
 
+import 'connector_options.dart';
 import 'quiltt_platform_interface.dart';
 
 /// Creates the mobile platform connector implementation.
@@ -18,16 +17,16 @@ QuilttPlatformInterface createPlatformConnector() => QuilttConnectorMobile();
 class QuilttConnectorMobile extends QuilttPlatformInterface {
   final _WebViewPage _webViewPage = _WebViewPage();
   final WebViewController controller = WebViewController();
+  late final ConnectorOptionsSender _options = ConnectorOptionsSender(
+    controller.runJavaScript,
+  );
 
   @override
-  void authenticate(String token) {
+  void authenticate(String? token) {
     sessionToken = token;
-    final optionsJson = jsonEncode({
-      'source': 'quiltt',
-      'type': 'Options',
-      'token': token,
+    _options.authenticate(token).catchError((Object error) {
+      debugPrint('Failed to send the session to the Connector: $error');
     });
-    controller.runJavaScript('window.postMessage($optionsJson);');
   }
 
   @override
@@ -40,11 +39,16 @@ class QuilttConnectorMobile extends QuilttPlatformInterface {
     Function(ConnectorSDKOnExitAbortCallback event)? onExitAbort,
     Function(ConnectorSDKOnExitErrorCallback event)? onExitError,
   }) {
+    _options.start(
+      connectorId: config.connectorId,
+      token: sessionToken,
+      institution: config.institution,
+    );
     _webViewPage._init(
       controller,
+      _options,
       context,
       config,
-      token: sessionToken,
       onEvent: onEvent,
       onExit: onExit,
       onExitSuccess: onExitSuccess,
@@ -56,7 +60,7 @@ class QuilttConnectorMobile extends QuilttPlatformInterface {
       context,
       MaterialPageRoute(
         builder: (BuildContext context) {
-          return _webViewPage.build(context, token: sessionToken);
+          return _webViewPage.build(context);
         },
       ),
     );
@@ -85,11 +89,17 @@ class QuilttConnectorMobile extends QuilttPlatformInterface {
       return;
     }
 
+    _options.start(
+      connectorId: config.connectorId,
+      token: sessionToken,
+      connectionId: config.connectionId,
+      institution: config.institution,
+    );
     _webViewPage._init(
       controller,
+      _options,
       context,
       config,
-      token: sessionToken,
       onEvent: onEvent,
       onExit: onExit,
       onExitSuccess: onExitSuccess,
@@ -101,11 +111,7 @@ class QuilttConnectorMobile extends QuilttPlatformInterface {
       context,
       MaterialPageRoute(
         builder: (BuildContext context) {
-          return _webViewPage.build(
-            context,
-            token: sessionToken,
-            connectionId: config.connectionId,
-          );
+          return _webViewPage.build(context);
         },
       ),
     );
@@ -114,9 +120,9 @@ class QuilttConnectorMobile extends QuilttPlatformInterface {
 
 class _WebViewPage {
   late WebViewController controller;
+  late ConnectorOptionsSender options;
   late BuildContext context;
   late QuilttConnectorConfiguration config;
-  String? token;
   bool _isInitialized = false;
 
   Function(ConnectorSDKOnEventCallback event)? onEvent;
@@ -127,9 +133,9 @@ class _WebViewPage {
 
   void _init(
     WebViewController controller,
+    ConnectorOptionsSender options,
     BuildContext context,
     QuilttConnectorConfiguration config, {
-    String? token,
     Function(ConnectorSDKOnEventCallback event)? onEvent,
     Function(ConnectorSDKOnEventExitCallback event)? onExit,
     Function(ConnectorSDKOnExitSuccessCallback event)? onExitSuccess,
@@ -137,8 +143,8 @@ class _WebViewPage {
     Function(ConnectorSDKOnExitErrorCallback event)? onExitError,
   }) {
     this.controller = controller;
+    this.options = options;
     this.context = context;
-    this.token = token;
     this.config = config;
     this.onEvent = onEvent;
     this.onExit = onExit;
@@ -149,6 +155,7 @@ class _WebViewPage {
 
   void _closeWebView() {
     if (Navigator.canPop(context)) {
+      options.close();
       controller.clearLocalStorage();
       Navigator.pop(context);
       _isInitialized = false; // Reset initialization state
@@ -174,10 +181,7 @@ class _WebViewPage {
     );
   }
 
-  Future<void> _handleQuilttConnectorEvent(
-    Uri uri,
-    String initInjectedJavaScript,
-  ) async {
+  Future<void> _handleQuilttConnectorEvent(Uri uri) async {
     ConnectorSDKCallbackMetadata eventMetadata = ConnectorSDKCallbackMetadata(
       connectorId: config.connectorId,
       connectionId: uri.queryParameters['connectionId'],
@@ -192,7 +196,7 @@ class _WebViewPage {
       switch (host) {
         case 'load':
           try {
-            await controller.runJavaScript(initInjectedJavaScript);
+            await options.load();
           } catch (error) {
             debugPrint('Failed to inject initialization JavaScript: $error');
           }
@@ -305,10 +309,7 @@ class _WebViewPage {
     }
   }
 
-  void _initializeController(
-    String connectorUrl,
-    String initInjectedJavaScript,
-  ) {
+  void _initializeController(String connectorUrl) {
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
@@ -321,7 +322,7 @@ class _WebViewPage {
             Uri uri = Uri.parse(request.url);
 
             if (uri.scheme == 'quilttconnector') {
-              await _handleQuilttConnectorEvent(uri, initInjectedJavaScript);
+              await _handleQuilttConnectorEvent(uri);
               return NavigationDecision.prevent;
             }
 
@@ -345,7 +346,7 @@ class _WebViewPage {
       );
   }
 
-  Widget build(BuildContext context, {String? token, String? connectionId}) {
+  Widget build(BuildContext context) {
     // Apply smart URL encoding to the app launcher URL
     var safeAppLauncherUrl = URLUtils.smartEncodeURIComponent(
       config.appLauncherUrl,
@@ -381,20 +382,9 @@ class _WebViewPage {
 
     debugPrint(connectorUrl);
 
-    final optionsJson = jsonEncode({
-      'source': 'quiltt',
-      'type': 'Options',
-      'token': ?token,
-      'connectorId': config.connectorId,
-      'connectionId': ?connectionId,
-      'institution': ?config.institution,
-    });
-
-    final initInjectedJavaScript = 'window.postMessage($optionsJson);';
-
     // Only initialize the controller once
     if (!_isInitialized) {
-      _initializeController(connectorUrl, initInjectedJavaScript);
+      _initializeController(connectorUrl);
       _isInitialized = true;
     }
 

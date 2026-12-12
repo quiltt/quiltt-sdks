@@ -95,10 +95,10 @@ class QuilttConnectorWeb extends QuilttPlatformInterface {
   }
 
   @override
-  void authenticate(String token) {
+  void authenticate(String? token) {
     sessionToken = token;
     if (_sdkLoaded) {
-      QuilttJS.authenticate(token.toJS);
+      QuilttJS.authenticate(token?.toJS);
     }
   }
 
