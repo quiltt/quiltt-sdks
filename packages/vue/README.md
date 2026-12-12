@@ -187,7 +187,7 @@ import { QuilttPlugin, QuilttSessionKey, QuilttSetSessionKey } from '@quiltt/vue
 | Event | Payload | Description |
 | ------- | --------- | ------------- |
 | `@load` | `metadata` | Connector loaded |
-| `@open` | `metadata` | Connector opened (modal/inline) |
+| `@open` | `metadata` | Connector modal opened. `QuilttButton` only: deprecated on `QuilttContainer`, which never emits it |
 | `@exit` | `type, metadata` | Connector exited (any reason) |
 | `@exit-success` | `metadata` | Connection successful |
 | `@exit-abort` | `metadata` | User cancelled |

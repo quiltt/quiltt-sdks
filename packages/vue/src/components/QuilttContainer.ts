@@ -79,7 +79,11 @@ export const QuilttContainer = defineComponent({
   emits: {
     /** Connector loaded */
     load: (_metadata: ConnectorSDKCallbackMetadata) => true,
-    /** Connector opened */
+    /**
+     * @deprecated Never emitted: the inline Connector has no open event, because it
+     * is already open once it renders. Use `load` instead. Accepted only for
+     * compatibility and will be removed in the next major release.
+     */
     open: (_metadata: ConnectorSDKCallbackMetadata) => true,
     /** Connection successful */
     'exit-success': (_metadata: ConnectorSDKCallbackMetadata) => true,
