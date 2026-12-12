@@ -26,6 +26,22 @@ class QuilttConnectorTest {
     )
 
     @Test
+    fun authenticate_afterConnect_updatesTheOpenConnector() {
+        val connector = QuilttConnector(RuntimeEnvironment.getApplication())
+        val webView = connector.connect(connectConfig)
+        shadowOf(webView).webViewClient.shouldOverrideUrlLoading(
+            webView,
+            testWebResourceRequest("quilttconnector://Load"),
+        )
+
+        connector.authenticate("test-token")
+        assertTrue(shadowOf(webView).lastEvaluatedJavascript.contains("\"token\":\"test-token\""))
+
+        connector.authenticate(null)
+        assertTrue(shadowOf(webView).lastEvaluatedJavascript.contains("\"token\":null"))
+    }
+
+    @Test
     fun connect_loadsTheConnectorUrl() {
         val connector = QuilttConnector(RuntimeEnvironment.getApplication())
         connector.authenticate("test-token")
