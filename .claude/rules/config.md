@@ -1,0 +1,1 @@
+../../.github/instructions/config.instructions.md

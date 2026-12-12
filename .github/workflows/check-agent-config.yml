@@ -1,0 +1,32 @@
+name: Agent Config Invariants
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  workflow_dispatch:
+
+concurrency:
+  # Supersede an in-flight PR run when a new commit lands. Never cancel a run
+  # on main, where each run validates a different merged commit.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check-agent-config:
+    name: Agent Config Invariants
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 10
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-js
+        with:
+          build-packages: "false"
+
+      - name: Check agent config
+        run: pnpm check:agents

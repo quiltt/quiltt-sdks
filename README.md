@@ -33,6 +33,7 @@ Each package includes detailed setup instructions and examples. See the individu
 
 - [Architecture](docs/architecture.md)
 - [Testing](docs/testing.md)
+- [Agent Tooling](docs/agent-tooling.md)
 
 ## Examples
 
@@ -183,6 +184,9 @@ pnpm run typecheck
 
 # Check dependency versions consistency
 pnpm run check:packages
+
+# Check agent instruction, skill, and symlink invariants
+pnpm run check:agents
 ```
 
 ## Contributing

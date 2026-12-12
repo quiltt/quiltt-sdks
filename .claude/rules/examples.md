@@ -1,0 +1,1 @@
+../../.github/instructions/examples.instructions.md

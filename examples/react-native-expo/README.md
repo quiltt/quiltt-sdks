@@ -52,7 +52,7 @@ pnpm run native:prebuild:clean # CI=1 expo prebuild --clean
 ```
 
 The package intentionally has no `build`/`prebuild` npm scripts, so root
-`pnpm build` (Turbo) skips it and never touches the native projects.
+`pnpm build` skips it and never touches the native projects.
 
 ## Run Targets
 

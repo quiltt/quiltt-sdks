@@ -53,28 +53,28 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "bunchee --tsconfig tsconfig.build.json",
-    "clean": "rimraf .turbo dist",
+    "clean": "rimraf dist",
     "dev": "bunchee --watch --tsconfig tsconfig.build.json",
     "lint": "TIMING=1 biome check . --fix",
     "typecheck": "node node_modules/typescript-7/bin/tsc --project tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@apollo/client": "^4.2.2",
+    "@apollo/client": "catalog:",
     "@quiltt/core": "workspace:*",
     "@vue/apollo-composable": "5.0.0-alpha.2",
     "@vueuse/core": "^14.0.0"
   },
   "devDependencies": {
-    "@types/node": "24.12.2",
-    "@vue/test-utils": "^2.4.11",
+    "@types/node": "catalog:",
+    "@vue/test-utils": "catalog:",
     "@wry/equality": "^0.5.7",
-    "bunchee": "7.1.0",
+    "bunchee": "catalog:",
     "graphql": "^16.13.0",
-    "rimraf": "6.1.4",
+    "rimraf": "catalog:",
     "rxjs": "^7.8.2",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-7": "npm:typescript@7.0.2",
-    "vue": "3.5.47"
+    "typescript": "catalog:typescript6",
+    "typescript-7": "catalog:",
+    "vue": "catalog:"
   },
   "peerDependencies": {
     "@wry/equality": "^0.5.6",

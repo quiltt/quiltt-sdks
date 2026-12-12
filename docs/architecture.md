@@ -2,7 +2,7 @@
 
 ## Monorepo Overview
 
-This repository is a pnpm workspace monorepo with Turbo task orchestration.
+This repository is a pnpm workspace monorepo with pnpm task orchestration.
 
 Top-level groups:
 
@@ -52,8 +52,8 @@ Core dependency direction:
 ## Build and Orchestration
 
 - Workspace package manager: `pnpm`
-- Task orchestrator: `turbo`
-- JS/TS package builds are handled via workspace scripts and Turbo pipelines
+- Task orchestrator: pnpm `tasks` and `pipelines` in `pnpm-workspace.yaml`
+- JS/TS package builds are handled via workspace scripts and pnpm pipelines
 - Native packages build with platform-native toolchains (Gradle, Flutter, Xcode/Swift)
 
 ## Release Model
