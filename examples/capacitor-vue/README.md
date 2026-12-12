@@ -54,6 +54,10 @@ pnpm run test:e2e
 
 This runs the Playwright project configured in `playwright.config.ts` against the Vite dev server.
 
+With a real session token in `VITE_QUILTT_AUTH_TOKEN`, `e2e/session-token.spec.ts` checks that the
+Connector skips sign-in, and the email-based Mock bank flow is skipped. Without one, it is the other way
+around.
+
 Native iOS and Android flows for this app live in [`../capacitor-e2e`](../capacitor-e2e), shared with
 the other Capacitor example.
 

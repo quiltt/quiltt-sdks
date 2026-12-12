@@ -10,7 +10,7 @@ const pluginMocks = vi.hoisted(() => ({
 }))
 
 const sessionMocks = vi.hoisted(() => ({
-  session: { token: 'session_token' },
+  session: { token: 'session_token' } as { token: string } | null,
 }))
 
 vi.mock('../../src/plugin', () => ({
@@ -65,7 +65,7 @@ const primePluginMocks = () => {
 }
 
 describe('QuilttConnector (capacitor)', () => {
-  it('builds iframe src with connector props and session token', () => {
+  it('builds the iframe src from connector props, without the session token or options', () => {
     primePluginMocks()
 
     const { container } = render(
@@ -82,9 +82,11 @@ describe('QuilttConnector (capacitor)', () => {
 
     const src = iframe?.getAttribute('src') || ''
     expect(src).toContain('connector_test.quiltt.app')
-    expect(src).toContain('token=session_token')
-    expect(src).toContain('connectionId=connection_test')
-    expect(src).toContain('institution=institution_test')
+    // The Connector reads these only from the Options message; the URL would just expose them.
+    expect(src).not.toContain('session_token')
+    expect(src).not.toContain('connection_test')
+    expect(src).not.toContain('institution_test')
+    expect(src).toContain('channel_id=')
     expect(src).toContain('app_launcher_url=https%3A%2F%2Fapp.example.com%2Fquiltt%2Fcallback')
     expect(src).toContain('embed_location=')
     expect(src).toContain('mode=INLINE')
@@ -575,72 +577,264 @@ describe('QuilttConnector (capacitor)', () => {
     }
   })
 
-  describe('Connector options and exits', () => {
-    const loadConnector = (connectionId?: string, institution?: string) => {
+  describe('Connector options', () => {
+    // Mirrors the Connector's own system specs: token, authenticate, reconnect and
+    // the SDK specs that send a token before and after the Connector opens.
+    const CONNECTOR_ORIGIN = 'https://connector_test.quiltt.app'
+
+    type Props = { connectionId?: string; institution?: string; themeMode?: 'light' | 'dark' }
+    type Values = { token?: string | null; connectionId?: string; institution?: string }
+
+    afterEach(() => {
+      sessionMocks.session = { token: 'session_token' }
+    })
+
+    const renderConnector = (props: Props = {}) => {
       primePluginMocks()
 
-      const onExitSuccess = vi.fn()
-      const onExitAbort = vi.fn()
-      const onExitError = vi.fn()
-
-      const { container } = render(
-        <QuilttConnector
-          connectorId="connector_test"
-          connectionId={connectionId}
-          institution={institution}
-          onExitSuccess={onExitSuccess}
-          onExitAbort={onExitAbort}
-          onExitError={onExitError}
-        />
+      const callbacks = {
+        onLoad: vi.fn(),
+        onExitSuccess: vi.fn(),
+        onExitAbort: vi.fn(),
+        onExitError: vi.fn(),
+      }
+      const view = render(
+        <QuilttConnector connectorId="connector_test" {...props} {...callbacks} />
       )
 
-      const iframe = container.querySelector('iframe') as HTMLIFrameElement
-      const postMessageSpy = vi.fn()
+      const iframe = view.container.querySelector('iframe') as HTMLIFrameElement
+      const postMessage = vi.fn()
       Object.defineProperty(iframe, 'contentWindow', {
-        value: { postMessage: postMessageSpy },
+        value: { postMessage },
         configurable: true,
       })
 
+      const rerender = (next: Props = props) =>
+        view.rerender(<QuilttConnector connectorId="connector_test" {...next} {...callbacks} />)
+
+      return {
+        ...callbacks,
+        iframe,
+        postMessage,
+        rerender,
+        channelId: new URL(iframe.src).searchParams.get('channel_id'),
+      }
+    }
+
+    const sendFromConnector = (data: Record<string, unknown>) => {
       act(() => {
         window.dispatchEvent(
           new MessageEvent('message', {
-            origin: 'https://connector_test.quiltt.app',
-            data: { source: 'quiltt', type: 'Load' },
+            origin: CONNECTOR_ORIGIN,
+            data: { source: 'quiltt', ...data },
           })
         )
       })
-
-      return { postMessageSpy, onExitSuccess, onExitAbort, onExitError }
     }
 
-    it('sends the reconnect ID, session token and institution once it loads', () => {
-      const { postMessageSpy } = loadConnector('connection_reconnect', 'institution_test')
+    const options = (channelId: string | null, values: Values) => [
+      {
+        source: 'quiltt',
+        type: 'Options',
+        channelId,
+        token: undefined,
+        connectionId: undefined,
+        institution: undefined,
+        ...values,
+      },
+      CONNECTOR_ORIGIN,
+    ]
 
-      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
-        {
-          source: 'quiltt',
-          type: 'Options',
+    it('gives the iframe a channel ID', () => {
+      const { channelId } = renderConnector()
+
+      expect(channelId).toMatch(/\S/)
+    })
+
+    it('gives each Connector its own channel ID', () => {
+      const first = renderConnector()
+      const second = renderConnector()
+
+      expect(first.channelId).not.toBe(second.channelId)
+    })
+
+    it('sends nothing before the Connector loads', () => {
+      const { postMessage } = renderConnector({ connectionId: 'connection_test' })
+
+      expect(postMessage).not.toHaveBeenCalled()
+    })
+
+    it('sends the session token, reconnect ID and institution together once it loads', () => {
+      const { postMessage, channelId } = renderConnector({
+        connectionId: 'connection_reconnect',
+        institution: 'institution_test',
+      })
+
+      sendFromConnector({ type: 'Load' })
+
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+        ...options(channelId, {
           token: 'session_token',
           connectionId: 'connection_reconnect',
           institution: 'institution_test',
-        },
-        'https://connector_test.quiltt.app'
+        })
       )
     })
 
     it('sends the session token and institution when connecting', () => {
-      const { postMessageSpy } = loadConnector(undefined, 'institution_test')
+      const { postMessage, channelId } = renderConnector({ institution: 'institution_test' })
 
-      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
-        {
-          source: 'quiltt',
-          type: 'Options',
-          token: 'session_token',
-          connectionId: undefined,
-          institution: 'institution_test',
-        },
-        'https://connector_test.quiltt.app'
+      sendFromConnector({ type: 'Load' })
+
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+        ...options(channelId, { token: 'session_token', institution: 'institution_test' })
       )
+    })
+
+    it('leaves the Connector to sign the user in when there is no session', () => {
+      sessionMocks.session = null
+      const { postMessage, channelId } = renderConnector()
+
+      sendFromConnector({ type: 'Load' })
+
+      // undefined, not null: null would sign out a session the Connector resumed itself.
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith(...options(channelId, {}))
+      expect(postMessage.mock.calls[0][0].token).toBeUndefined()
+    })
+
+    it('sends a token that arrives after the Connector loads', () => {
+      sessionMocks.session = null
+      const { postMessage, channelId, rerender } = renderConnector()
+      sendFromConnector({ type: 'Load' })
+
+      sessionMocks.session = { token: 'late_token' }
+      rerender()
+
+      expect(postMessage).toHaveBeenCalledTimes(2)
+      expect(postMessage).toHaveBeenLastCalledWith(...options(channelId, { token: 'late_token' }))
+    })
+
+    it('sends a rotated token', () => {
+      const { postMessage, channelId, rerender } = renderConnector()
+      sendFromConnector({ type: 'Load' })
+
+      sessionMocks.session = { token: 'rotated_token' }
+      rerender()
+
+      expect(postMessage).toHaveBeenLastCalledWith(
+        ...options(channelId, { token: 'rotated_token' })
+      )
+    })
+
+    it('signs the Connector out when the session ends', () => {
+      const { postMessage, channelId, rerender } = renderConnector({
+        connectionId: 'connection_reconnect',
+      })
+      sendFromConnector({ type: 'Load' })
+
+      sessionMocks.session = null
+      rerender()
+
+      expect(postMessage).toHaveBeenLastCalledWith(
+        ...options(channelId, { token: null, connectionId: 'connection_reconnect' })
+      )
+
+      // Staying signed out sends nothing more.
+      rerender()
+      expect(postMessage).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps a sign-out across a Connector reload', () => {
+      const { postMessage, channelId, rerender } = renderConnector()
+      sendFromConnector({ type: 'Load' })
+
+      // A new theme reloads the frame; the session ends before it loads again.
+      rerender({ themeMode: 'dark' })
+      sessionMocks.session = null
+      rerender({ themeMode: 'dark' })
+      sendFromConnector({ type: 'Load', channelId })
+
+      // The reloaded Connector may resume the old session itself, so it is signed out.
+      expect(postMessage).toHaveBeenLastCalledWith(...options(channelId, { token: null }))
+    })
+
+    it('does not resend options that have not changed', () => {
+      const { postMessage, rerender } = renderConnector({ institution: 'institution_test' })
+      sendFromConnector({ type: 'Load' })
+
+      rerender()
+      sessionMocks.session = { token: 'session_token' }
+      rerender()
+
+      expect(postMessage).toHaveBeenCalledOnce()
+    })
+
+    it('sends a new reconnect ID or institution with the current token', () => {
+      const { postMessage, channelId, rerender } = renderConnector()
+      sendFromConnector({ type: 'Load' })
+
+      rerender({ connectionId: 'connection_next' })
+      expect(postMessage).toHaveBeenLastCalledWith(
+        ...options(channelId, { token: 'session_token', connectionId: 'connection_next' })
+      )
+
+      rerender({ connectionId: 'connection_next', institution: 'institution_next' })
+      expect(postMessage).toHaveBeenLastCalledWith(
+        ...options(channelId, {
+          token: 'session_token',
+          connectionId: 'connection_next',
+          institution: 'institution_next',
+        })
+      )
+    })
+
+    it('changes options without reloading the Connector', () => {
+      const { iframe, rerender } = renderConnector()
+      const src = iframe.getAttribute('src')
+      sendFromConnector({ type: 'Load' })
+
+      sessionMocks.session = { token: 'rotated_token' }
+      rerender({ connectionId: 'connection_next', institution: 'institution_next' })
+
+      expect(iframe.getAttribute('src')).toBe(src)
+      expect(fetch).toHaveBeenCalledOnce()
+    })
+
+    it('sends the options again when the Connector reloads', () => {
+      const { postMessage, channelId } = renderConnector({ connectionId: 'connection_reconnect' })
+
+      sendFromConnector({ type: 'Load' })
+      sendFromConnector({ type: 'Load', channelId })
+
+      expect(postMessage).toHaveBeenCalledTimes(2)
+      expect(postMessage).toHaveBeenLastCalledWith(
+        ...options(channelId, { token: 'session_token', connectionId: 'connection_reconnect' })
+      )
+    })
+
+    it('ignores messages from another Connector frame', () => {
+      const { postMessage, onLoad, onExitSuccess } = renderConnector()
+
+      sendFromConnector({ type: 'Load', channelId: 'another_channel' })
+      sendFromConnector({ type: 'ExitSuccess', channelId: 'another_channel' })
+
+      expect(postMessage).not.toHaveBeenCalled()
+      expect(onLoad).not.toHaveBeenCalled()
+      expect(onExitSuccess).not.toHaveBeenCalled()
+    })
+
+    it('accepts messages that carry its own channel ID', () => {
+      const { postMessage, onLoad, onExitSuccess, channelId } = renderConnector()
+
+      sendFromConnector({ type: 'Load', channelId })
+      sendFromConnector({ type: 'ExitSuccess', channelId, connectionId: 'connection_new' })
+
+      expect(postMessage).toHaveBeenCalledOnce()
+      expect(onLoad).toHaveBeenCalledOnce()
+      expect(onExitSuccess).toHaveBeenCalledExactlyOnceWith({
+        connectorId: 'connector_test',
+        connectionId: 'connection_new',
+      })
     })
 
     it.each([
@@ -648,16 +842,10 @@ describe('QuilttConnector (capacitor)', () => {
       ['ExitAbort', 'onExitAbort'],
       ['ExitError', 'onExitError'],
     ] as const)('forwards the reconnect ID on %s', (type, callback) => {
-      const callbacks = loadConnector('connection_reconnect')
+      const callbacks = renderConnector({ connectionId: 'connection_reconnect' })
+      sendFromConnector({ type: 'Load' })
 
-      act(() => {
-        window.dispatchEvent(
-          new MessageEvent('message', {
-            origin: 'https://connector_test.quiltt.app',
-            data: { source: 'quiltt', type, connectionId: 'connection_reconnect' },
-          })
-        )
-      })
+      sendFromConnector({ type, connectionId: 'connection_reconnect' })
 
       expect(callbacks[callback]).toHaveBeenCalledExactlyOnceWith({
         connectorId: 'connector_test',

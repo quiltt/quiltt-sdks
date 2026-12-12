@@ -20,7 +20,16 @@
  * ```
  */
 
-import { computed, defineComponent, h, onMounted, onUnmounted, type PropType, ref } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  type PropType,
+  ref,
+  watch,
+} from 'vue'
 
 import type { ConnectorSDKCallbackMetadata } from '@quiltt/vue'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/vue'
@@ -45,6 +54,23 @@ const normalizeUrlValue = (value: string): string => decodeIfEncoded(value.trim(
  * error rather than something a retry can fix.
  */
 const INVALID_CONNECTOR_ID_MESSAGE = 'Invalid connector ID. Unable to load the Quiltt Connector.'
+
+/**
+ * The Connector echoes this ID on every message it sends and rejects an `Options`
+ * message that carries a different one, so each component talks only to its own frame.
+ */
+const createChannelId = (): string =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+
+type ConnectorOptions = {
+  token: string | null | undefined
+  connectionId: string | undefined
+  institution: string | undefined
+}
+
+const sameOptions = (a: ConnectorOptions, b: ConnectorOptions) =>
+  a.token === b.token && a.connectionId === b.connectionId && a.institution === b.institution
 
 export const QuilttConnector = defineComponent({
   name: 'QuilttConnector',
@@ -119,6 +145,12 @@ export const QuilttConnector = defineComponent({
     const { session } = useQuilttSession()
     const isLoaded = ref(false)
     const loadError = ref<string | null>(null)
+    const channelId = createChannelId()
+    // What the Connector currently holds; null until it loads, and again after each reload.
+    let sentOptions: ConnectorOptions | null = null
+    // Outlives reloads: once handed a token, the Connector may resume that session on its
+    // own, so a later reload without a session still has to sign it out.
+    let handedToken = false
     let abortController: AbortController | null = null
     let loadTimeoutId: ReturnType<typeof setTimeout> | null = null
     let deepLinkListenerPromise: Promise<{ remove: () => void }> | null = null
@@ -127,8 +159,8 @@ export const QuilttConnector = defineComponent({
     //
     // `connectorId` is interpolated into the host, so a `/` or `?` in it would
     // retarget everything built from this — the iframe, the preflight fetch, and
-    // the postMessage target — and the URL carries the session token. An ID that
-    // does not resolve to a Quiltt host is refused rather than loaded.
+    // the postMessage target that receives the session token. An ID that does not
+    // resolve to a Quiltt host is refused rather than loaded.
     const connectorOrigin = computed(() => {
       const origin = `https://${props.connectorId}.quiltt.app`
 
@@ -141,15 +173,8 @@ export const QuilttConnector = defineComponent({
 
       const url = new URL(connectorOrigin.value)
 
-      if (session.value?.token) {
-        url.searchParams.set('token', session.value.token)
-      }
-      if (props.connectionId) {
-        url.searchParams.set('connectionId', props.connectionId)
-      }
-      if (props.institution) {
-        url.searchParams.set('institution', props.institution)
-      }
+      url.searchParams.set('channel_id', channelId)
+
       if (props.appLauncherUrl) {
         url.searchParams.set('app_launcher_url', normalizeUrlValue(props.appLauncherUrl))
       }
@@ -209,10 +234,10 @@ export const QuilttConnector = defineComponent({
       }
     }
 
-    // The Connector takes its options from this message, not from the iframe URL,
-    // where it reads none of them. It replaces token, connectionId and institution
-    // on every message, so send all three together: a partial payload clears the
-    // fields it omits.
+    // The Connector takes token, connectionId and institution only from this
+    // message, never from the iframe URL, and replaces all three on every message:
+    // a partial payload clears what it omits. A token that goes away is sent as
+    // null, which signs the Connector out; undefined leaves its own session alone.
     const postOptionsToIframe = () => {
       const targetOrigin = connectorOrigin.value
 
@@ -220,17 +245,33 @@ export const QuilttConnector = defineComponent({
         return
       }
 
+      const options: ConnectorOptions = {
+        token: session.value?.token ?? (handedToken ? null : undefined),
+        connectionId: props.connectionId,
+        institution: props.institution,
+      }
+
+      if (sentOptions && sameOptions(sentOptions, options)) {
+        return
+      }
+
+      sentOptions = options
+      if (options.token) handedToken = true
       iframeRef.value.contentWindow.postMessage(
-        {
-          source: 'quiltt',
-          type: 'Options',
-          token: session.value?.token,
-          connectionId: props.connectionId,
-          institution: props.institution,
-        },
+        { source: 'quiltt', type: 'Options', channelId, ...options },
         targetOrigin
       )
     }
+
+    // Keep a loaded Connector in step with the session and props.
+    watch(
+      () => [session.value?.token, props.connectionId, props.institution],
+      () => {
+        if (isLoaded.value) {
+          postOptionsToIframe()
+        }
+      }
+    )
 
     // Handle messages from the iframe
     const handleMessage = (event: MessageEvent) => {
@@ -242,6 +283,8 @@ export const QuilttConnector = defineComponent({
       const data = event.data || {}
       // Validate message is from Quiltt MessageBus
       if (data.source !== 'quiltt' || !data.type) return
+      // Another Connector frame on the page shares the window's message channel.
+      if (data.channelId && data.channelId !== channelId) return
 
       const { type, connectionId: msgConnectionId, profileId, connectorSession, url } = data
 
@@ -257,6 +300,8 @@ export const QuilttConnector = defineComponent({
         case 'Load':
           isLoaded.value = true
           loadError.value = null
+          // A Connector that has just loaded holds no options, whatever it held before.
+          sentOptions = null
           postOptionsToIframe()
           emit('event', ConnectorSDKEventType.Load, metadata)
           emit('load', metadata)

@@ -74,6 +74,35 @@ jobs:
           NEXT_PUBLIC_QUILTT_CLIENT_ID: ${{ secrets.QUILTT_CLIENT_ID }}
           NEXT_PUBLIC_CONNECTOR_ID: ${{ secrets.QUILTT_CONNECTOR_ID }}
 
+      - name: Issue session token
+        id: auth
+        env:
+          QUILTT_API_KEY_SECRET: ${{ secrets.QUILTT_API_KEY_SECRET }}
+        run: |
+          TOKEN=""
+          if [ -n "$QUILTT_API_KEY_SECRET" ]; then
+            RESPONSE=$(curl -s -X POST https://auth.quiltt.io/v1/users/sessions \
+              -H "Authorization: Bearer $QUILTT_API_KEY_SECRET" \
+              -H "Content-Type: application/json" \
+              -d '{"userId":"p_132giKejS3KH0xDyySC0d5"}')
+            TOKEN=$(echo "$RESPONSE" | jq -r '.token // empty')
+          fi
+          if [ -z "$TOKEN" ]; then
+            echo "Warning: no session token issued; the session token test will be skipped"
+          else
+            echo "::add-mask::$TOKEN"
+          fi
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Run session token test
+        if: steps.auth.outputs.token != ''
+        run: pnpm exec playwright test --project=e2e-chromium e2e/session-token.spec.ts
+        working-directory: ./examples/react-nextjs
+        env:
+          NEXT_PUBLIC_QUILTT_CLIENT_ID: ${{ secrets.QUILTT_CLIENT_ID }}
+          NEXT_PUBLIC_CONNECTOR_ID: ${{ secrets.QUILTT_CONNECTOR_ID }}
+          NEXT_PUBLIC_QUILTT_AUTH_TOKEN: ${{ steps.auth.outputs.token }}
+
       - if: failure()
         name: Upload test artifacts
         uses: actions/upload-artifact@v7
