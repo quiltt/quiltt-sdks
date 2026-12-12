@@ -17,6 +17,16 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
     public var onExitAbort: ConnectorSDKOnExitAbortCallback?
     public var onExitError: ConnectorSDKOnExitErrorCallback?
 
+    private var loaded = false
+
+    // Outlives pages: once handed a token, the Connector may resume that session on its
+    // own, so a later page without a session still has to sign it out.
+    private var handedToken = false
+
+    lazy var evaluateScript: (String) -> Void = { [weak self] script in
+        self?.evaluateJavaScript(script)
+    }
+
     public init() {
         let webConfiguration = WKWebViewConfiguration()
         super.init(frame: .zero, configuration: webConfiguration)
@@ -57,6 +67,7 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
     ) -> WKNavigation? {
         self.token = token
         self.config = config
+        self.loaded = false
         self.onEvent = onEvent
         self.onExit = onExit
         self.onExitSuccess = onExitSuccess
@@ -137,10 +148,12 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         }
     }
 
-    // TODO: FIXME, not sure how this func can fit into here
-    public func authenticate(_ token: String) {
+    /// Hands a new session token, or nil to sign out, to the loaded Connector.
+    public func authenticate(_ token: String?) {
         self.token = token
-        self.initInjectJavaScript()
+        if loaded {
+            initInjectJavaScript()
+        }
     }
 
     private func handleQuilttEvent(_ url: URL) {
@@ -154,6 +167,7 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         print("handleQuilttEvent \(url)")
         switch url.host {
         case "Load":
+            loaded = true
             initInjectJavaScript()
             self.onEvent?(ConnectorSDKEventType.Load, metaData)
             break
@@ -205,29 +219,22 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
     }
 
     private func initInjectJavaScript() {
-        let tokenString = token ?? "null"
-
-        let connectorId = config!.connectorId
-        let connectionId = config?.connectionId ?? "null"
-        let institution = config?.institution ?? "null"
-        let script = """
-                const options = {
-                  source: 'quiltt',
-                  type: 'Options',
-                  token: '\(tokenString)',
-                  connectorId: '\(connectorId)',
-                  connectionId: '\(connectionId)',
-                  institution: '\(institution)',
-                };
-                const compactedOptions = Object.keys(options).reduce((acc, key) => {
-                  if (options[key] !== 'null') {
-                    acc[key] = options[key];
-                  }
-                  return acc;
-                }, {});
-                window.postMessage(compactedOptions);
-            """
-        self.evaluateJavaScript(script)
+        guard let config = config else { return }
+        let options = QuilttConnectorOptions.message(
+            connectorId: config.connectorId,
+            token: token,
+            handedToken: handedToken,
+            connectionId: config.connectionId,
+            institution: config.institution
+        )
+        if token != nil {
+            handedToken = true
+        }
+        if let script = QuilttConnectorOptions.script(
+            connectorId: config.connectorId, options: options)
+        {
+            evaluateScript(script)
+        }
     }
 
     private func clearLocalStorage() {
@@ -286,5 +293,72 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
 
     private func isQuilttEvent(_ url: URL) -> Bool {
         return url.absoluteString.hasPrefix("quilttconnector://")
+    }
+}
+
+/// Builds the `Options` message and script that hand the session to the Connector.
+///
+/// The Connector reads `token`, `connectionId` and `institution` only from an `Options`
+/// message, never from the URL, and replaces all three on every message.
+enum QuilttConnectorOptions {
+    /// A token that went away is sent as null, which signs the Connector out. With no
+    /// token to hand or take back, `token` is left out so the Connector's own sign-in
+    /// is untouched.
+    static func message(
+        connectorId: String,
+        token: String?,
+        handedToken: Bool,
+        connectionId: String?,
+        institution: String?
+    ) -> [String: Any] {
+        var options: [String: Any] = [
+            "source": "quiltt",
+            "type": "Options",
+            "connectorId": connectorId,
+        ]
+        if let token = token {
+            options["token"] = token
+        } else if handedToken {
+            options["token"] = NSNull()
+        }
+        if let connectionId = connectionId {
+            options["connectionId"] = connectionId
+        }
+        if let institution = institution {
+            options["institution"] = institution
+        }
+        return options
+    }
+
+    /// The script runs in whichever page is on screen, so it refuses to hand the session
+    /// to anything but the Connector origin. Each message remounts the Connector, so a
+    /// page only hears about options it does not have yet. JSON keeps any quote in a
+    /// value from breaking out of the script.
+    static func script(connectorId: String, options: [String: Any]) -> String? {
+        guard let origin = json("https://\(connectorId).quiltt.app"),
+            let encoded = json(options)
+        else { return nil }
+        return """
+            (function () {
+              if (window.location.origin !== \(origin)) {
+                return;
+              }
+              var options = \(encoded);
+              var serialized = JSON.stringify(options);
+              if (window.__quilttOptions === serialized) {
+                return;
+              }
+              window.__quilttOptions = serialized;
+              window.postMessage(options);
+            })();
+            """
+    }
+
+    private static func json(_ value: Any) -> String? {
+        guard
+            let data = try? JSONSerialization.data(
+                withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
+        else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
