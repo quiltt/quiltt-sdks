@@ -1,5 +1,13 @@
 # @quiltt/core
 
+## 6.3.3
+
+### Patch Changes
+
+- [#627](https://github.com/quiltt/quiltt-sdks/pull/627) [`bb3e086`](https://github.com/quiltt/quiltt-sdks/commit/bb3e086f5bcd0fa09bc90ef340285e5b43b96208) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Export `MIN_INSTITUTION_SEARCH_TERM_LENGTH` from `@quiltt/core` as the single source of truth for the institutions search minimum, so the API clients, the React and Vue `useQuilttInstitutions` hooks, and the Connector share one value.
+
+  Fix `useQuilttInstitutions` to start searching at that three-character minimum. Two-character terms previously issued a search request, so the API's rejection surfaced through `onError` while the user was still typing. Rejecting a shorter term also resets the stored search term, so retyping the previous term starts a new search instead of leaving `isSearching` stuck.
+
 ## 6.3.2
 
 ### Patch Changes
