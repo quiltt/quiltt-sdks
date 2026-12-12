@@ -13,7 +13,7 @@ class TestPlatformConnector extends QuilttPlatformInterface {
   QuilttConnectorConfiguration? lastConfig;
 
   @override
-  void authenticate(String token) {
+  void authenticate(String? token) {
     authenticateCalled = true;
     lastToken = token;
     sessionToken = token;

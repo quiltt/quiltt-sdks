@@ -11,7 +11,9 @@ abstract class QuilttPlatformInterface {
   String? sessionToken;
 
   /// Pass token to authenticate, authenticate through UI if token is absent.
-  void authenticate(String token);
+  ///
+  /// Passing null after a token signs an open Connector out.
+  void authenticate(String? token);
 
   /// Connect to a connector.
   ///
