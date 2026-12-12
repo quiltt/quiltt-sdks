@@ -30,9 +30,11 @@ runs:
           exit 0
         fi
 
+        # --no-renames keeps the source path of a move visible, so a file moved
+        # out of a watched directory still matches. -z stops Git from quoting
+        # paths with non-ASCII bytes, which would never match a pattern.
         matched=false
-        while IFS= read -r file; do
-          [ -n "$file" ] || continue
+        while IFS= read -r -d '' file; do
           while IFS= read -r pattern; do
             [ -n "$pattern" ] || continue
             # Unquoted on purpose: the pattern is the point. case matching does
@@ -44,6 +46,6 @@ runs:
               ;;
             esac
           done <<< "$PATTERNS"
-        done <<< "$(git diff --name-only "${BASE_SHA}...HEAD")"
+        done < <(git diff --no-renames --name-only -z "${BASE_SHA}...HEAD")
 
         echo "matched=$matched" >> "$GITHUB_OUTPUT"

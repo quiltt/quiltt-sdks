@@ -71,64 +71,59 @@ jobs:
           USER_JSON=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
             https://api.github.com/user || true)
           LOGIN=$(echo "$USER_JSON" | jq -r '.login // empty')
-          ACTOR_ID=$(echo "$USER_JSON" | jq -r '.id // empty')
-          if [ -z "$LOGIN" ] || [ -z "$ACTOR_ID" ]; then
+          if [ -z "$LOGIN" ]; then
             echo "ERROR: could not resolve the release token's identity."
             exit 1
           fi
 
-          # Rulesets are readable without the admin role, so this check always
-          # runs. The push below is direct, so only bypass mode "always" clears
-          # it; "pull_request" covers merges alone.
-          BYPASS_MODE=""
-          BYPASS_RULESET=""
+          # Rulesets are readable without the admin role, but bypass_actors is
+          # withheld from callers who cannot edit the ruleset. Ask GitHub whether
+          # this token can bypass each one instead of reading that list.
+          ALLOWED=""
+          BLOCKED=""
           if ! RULESET_IDS=$(gh api "repos/${GITHUB_REPOSITORY}/rulesets" --jq '.[].id'); then
             echo "ERROR: cannot list rulesets for ${GITHUB_REPOSITORY}."
             exit 1
           fi
 
+          # Every active ruleset that covers main and requires a pull request can
+          # reject the direct push below, so a bypass on one is not enough if
+          # another still blocks it.
           for RULESET_ID in $RULESET_IDS; do
             RULESET=$(gh api "repos/${GITHUB_REPOSITORY}/rulesets/${RULESET_ID}")
-
-            # Rulesets carry no priority, so any active one covering main counts.
             GOVERNS_MAIN=$(echo "$RULESET" | jq -r '
               .target == "branch"
               and .enforcement == "active"
               and ((.conditions.ref_name.include // [])
                 | map(. == "refs/heads/main" or . == "~DEFAULT_BRANCH")
-                | any)')
+                | any)
+              and ([.rules[]?.type] | index("pull_request") != null)')
             [ "$GOVERNS_MAIN" = "true" ] || continue
 
-            MODE=$(echo "$RULESET" | jq -r --argjson actor "$ACTOR_ID" '
-              (.bypass_actors // [])
-              | map(select(.actor_type == "User" and .actor_id == $actor))
-              | .[0].bypass_mode // empty')
-            if [ -n "$MODE" ]; then
-              BYPASS_MODE="$MODE"
-              BYPASS_RULESET=$(echo "$RULESET" | jq -r '.name')
-              break
+            NAME=$(echo "$RULESET" | jq -r '.name')
+            CAN_BYPASS=$(echo "$RULESET" | jq -r '.current_user_can_bypass // "never"')
+            if [ "$CAN_BYPASS" = "always" ]; then
+              ALLOWED="$ALLOWED $NAME"
+            else
+              BLOCKED="$BLOCKED $NAME($CAN_BYPASS)"
             fi
           done
 
-          case "$BYPASS_MODE" in
-            always)
-              echo "Token owner '$LOGIN' may bypass main's ruleset ('$BYPASS_RULESET', mode: always)."
-              ;;
-            "")
-              echo "ERROR: no active ruleset on main grants '$LOGIN' (id $ACTOR_ID) a bypass,"
-              echo "ERROR: so update-versions cannot push the release commit to main."
-              echo "ERROR: add '$LOGIN' under Settings -> Rules -> the main ruleset -> Bypass"
-              echo "ERROR: list, with bypass mode 'Always'."
-              exit 1
-              ;;
-            *)
-              echo "ERROR: '$LOGIN' bypasses main's ruleset '$BYPASS_RULESET' only in mode '$BYPASS_MODE'."
-              echo "ERROR: a direct push needs bypass mode 'Always'; 'Pull request' covers merges"
-              echo "ERROR: only, so update-versions cannot push the release commit to main."
-              echo "ERROR: change the mode under Settings -> Rules -> the main ruleset -> Bypass list."
-              exit 1
-              ;;
-          esac
+          if [ -z "$ALLOWED$BLOCKED" ]; then
+            echo "No active ruleset on main requires a pull request; nothing to bypass."
+            exit 0
+          fi
+
+          if [ -n "$BLOCKED" ]; then
+            echo "ERROR: '$LOGIN' cannot bypass every ruleset that requires a pull request on main."
+            echo "ERROR: blocked by:$BLOCKED"
+            echo "ERROR: so update-versions cannot push the release commit to main."
+            echo "ERROR: add '$LOGIN' under Settings -> Rules -> each listed ruleset -> Bypass"
+            echo "ERROR: list, with bypass mode 'Always'."
+            exit 1
+          fi
+
+          echo "Token owner '$LOGIN' may bypass main's pull-request rulesets:$ALLOWED."
 
       - name: Extract version from tag
         id: version
