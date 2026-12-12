@@ -7,8 +7,6 @@ on:
     paths:
       - "packages/flutter/**"
   pull_request:
-    paths:
-      - "packages/flutter/**"
   workflow_dispatch:
 
 concurrency:
@@ -23,8 +21,28 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Flutter integration changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            packages/flutter/**
+
   test-flutter:
     name: Flutter Integration Tests (${{ matrix.platform }})
+    needs: changes
+    if: needs.changes.outputs.matched == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:

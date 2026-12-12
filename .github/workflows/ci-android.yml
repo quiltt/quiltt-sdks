@@ -7,9 +7,6 @@ on:
     paths:
       - "packages/android/**"
   pull_request:
-    paths:
-      - "packages/android/**"
-      - ".github/workflows/ci-android.yml"
   workflow_dispatch:
 
 concurrency:
@@ -26,8 +23,29 @@ defaults:
     working-directory: packages/android
 
 jobs:
+  changes:
+    name: Android CI changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            packages/android/**
+            .github/workflows/ci-android.yml
+
   build:
     name: "Android CI (JDK ${{ matrix.jdk-version }})"
+    needs: changes
+    if: needs.changes.outputs.matched == 'true'
     runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 40
     strategy:

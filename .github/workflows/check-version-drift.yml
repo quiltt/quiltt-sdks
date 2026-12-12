@@ -3,12 +3,6 @@ name: Check Version Drift
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-    paths:
-      - ".changeset/config.json"
-      - "packages/*/package.json"
-      - "scripts/check-version-drift.ts"
-      - ".github/actions/check-version-drift/**"
-      - ".github/workflows/check-version-drift.yml"
 
 concurrency:
   # Supersede an in-flight PR run when a new commit lands. Never cancel a run
@@ -20,8 +14,32 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Version drift changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            .changeset/config.json
+            packages/*/package.json
+            scripts/check-version-drift.ts
+            .github/actions/check-version-drift/**
+            .github/workflows/check-version-drift.yml
+
   check-version-drift:
     name: Package Version Lock Step
+    needs: changes
+    if: needs.changes.outputs.matched == 'true'
     runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 10
     steps:

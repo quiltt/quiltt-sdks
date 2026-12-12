@@ -1,0 +1,49 @@
+name: Changed paths
+description: Report whether the pull request touches any of the given paths.
+
+inputs:
+  patterns:
+    description: Newline-separated glob patterns, matched against changed file paths.
+    required: true
+
+outputs:
+  matched:
+    description: '"true" when at least one changed file matches a pattern.'
+    value: ${{ steps.match.outputs.matched }}
+
+runs:
+  using: composite
+  steps:
+    - name: Match changed paths
+      id: match
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PATTERNS: ${{ inputs.patterns }}
+      run: |
+        set -euo pipefail
+
+        # Only pull requests need the diff. Other triggers already applied the
+        # workflow's own path filter before starting.
+        if [ -z "${BASE_SHA:-}" ]; then
+          echo "matched=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        matched=false
+        while IFS= read -r file; do
+          [ -n "$file" ] || continue
+          while IFS= read -r pattern; do
+            [ -n "$pattern" ] || continue
+            # Unquoted on purpose: the pattern is the point. case matching does
+            # not use FNM_PATHNAME, so * spans directory separators.
+            # shellcheck disable=SC2254
+            case "$file" in $pattern)
+              matched=true
+              break 2
+              ;;
+            esac
+          done <<< "$PATTERNS"
+        done <<< "$(git diff --name-only "${BASE_SHA}...HEAD")"
+
+        echo "matched=$matched" >> "$GITHUB_OUTPUT"

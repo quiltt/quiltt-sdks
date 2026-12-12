@@ -14,12 +14,6 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
   pull_request:
-    paths:
-      - 'examples/react-nextjs/**'
-      - 'packages/react/**'
-      - 'packages/core/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
   workflow_dispatch:
 
 concurrency:
@@ -34,7 +28,31 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: React integration changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            examples/react-nextjs/**
+            packages/react/**
+            packages/core/**
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+
   test-react-nextjs:
+    needs: changes
+    if: needs.changes.outputs.matched == 'true'
     runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 30
     steps:
