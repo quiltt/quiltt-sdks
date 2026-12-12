@@ -148,6 +148,9 @@ export const QuilttConnector = defineComponent({
     const channelId = createChannelId()
     // What the Connector currently holds; null until it loads, and again after each reload.
     let sentOptions: ConnectorOptions | null = null
+    // Outlives reloads: once handed a token, the Connector may resume that session on its
+    // own, so a later reload without a session still has to sign it out.
+    let handedToken = false
     let abortController: AbortController | null = null
     let loadTimeoutId: ReturnType<typeof setTimeout> | null = null
     let deepLinkListenerPromise: Promise<{ remove: () => void }> | null = null
@@ -243,9 +246,7 @@ export const QuilttConnector = defineComponent({
       }
 
       const options: ConnectorOptions = {
-        token:
-          session.value?.token ??
-          (sentOptions && sentOptions.token !== undefined ? null : undefined),
+        token: session.value?.token ?? (handedToken ? null : undefined),
         connectionId: props.connectionId,
         institution: props.institution,
       }
@@ -255,6 +256,7 @@ export const QuilttConnector = defineComponent({
       }
 
       sentOptions = options
+      if (options.token) handedToken = true
       iframeRef.value.contentWindow.postMessage(
         { source: 'quiltt', type: 'Options', channelId, ...options },
         targetOrigin

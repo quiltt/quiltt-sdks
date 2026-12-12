@@ -117,6 +117,9 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
     const [channelId] = useState(createChannelId)
     // What the Connector currently holds; null until it loads, and again after each reload.
     const sentOptionsRef = useRef<ConnectorOptions | null>(null)
+    // Outlives reloads: once handed a token, the Connector may resume that session on its
+    // own, so a later reload without a session still has to sign it out.
+    const handedTokenRef = useRef(false)
 
     // Connector origin for secure postMessage targeting.
     //
@@ -260,7 +263,7 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
 
       const sent = sentOptionsRef.current
       const options: ConnectorOptions = {
-        token: session?.token ?? (sent && sent.token !== undefined ? null : undefined),
+        token: session?.token ?? (handedTokenRef.current ? null : undefined),
         connectionId,
         institution,
       }
@@ -270,6 +273,7 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
       }
 
       sentOptionsRef.current = options
+      if (options.token) handedTokenRef.current = true
       iframeRef.current.contentWindow.postMessage(
         { source: 'quiltt', type: 'Options', channelId, ...options },
         targetOrigin
