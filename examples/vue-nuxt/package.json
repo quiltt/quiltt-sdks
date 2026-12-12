@@ -21,9 +21,9 @@
     "nuxt": "4.7.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@types/node": "24.12.2",
-    "typescript": "^6.0.3",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
     "vue-tsc": "3.3.12"
   },
   "publishConfig": {

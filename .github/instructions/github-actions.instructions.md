@@ -37,6 +37,13 @@ concurrency:
 - Third-party and vendor actions are pinned to a full commit SHA with a version comment, as the existing workflows do.
 - Never use `@master`, `@main`, or a floating tag for a third-party action.
 
+## Caching
+
+- On WarpBuild runners, cache with `WarpBuilds/cache`, pinned to a full commit SHA. It works only on WarpBuild runners.
+- `actions/cache` is for GitHub-hosted jobs, which means the release and snapshot workflows. Do not use it in a job that runs on a WarpBuild label.
+- `setup-js` selects the backend from `runner.environment`, assuming every self-hosted runner here is WarpBuild; pass `cache-provider` to override it.
+- Caches owned by an action we do not control keep their own backend: `actions/setup-node`'s pnpm store, `gradle/actions/setup-gradle`, `ruby/setup-ruby`'s `bundler-cache`, and `flutter-actions/setup-flutter`'s SDK cache.
+
 ## Secrets and Coverage
 
 - Never echo secrets or write them to artifacts. Reference `${{ secrets.* }}` only in steps that need them.

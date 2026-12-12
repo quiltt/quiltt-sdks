@@ -22,19 +22,19 @@
     "cap:open:android": "cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "8.4.3",
-    "@capacitor/core": "8.4.3",
-    "@capacitor/ios": "8.4.3",
+    "@capacitor/android": "catalog:",
+    "@capacitor/core": "catalog:",
+    "@capacitor/ios": "catalog:",
     "@quiltt/capacitor": "workspace:*",
-    "vue": "3.5.47"
+    "vue": "catalog:"
   },
   "devDependencies": {
     "@capacitor/cli": "8.4.3",
-    "@playwright/test": "1.65.1",
-    "@types/node": "24.12.2",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
     "@vitejs/plugin-vue": "6.1.1",
-    "typescript": "^6.0.3",
-    "vite": "8.3.7",
+    "typescript": "catalog:",
+    "vite": "catalog:",
     "vue-tsc": "3.3.12"
   },
   "publishConfig": {

@@ -40,8 +40,8 @@
     "expo-symbols": "~57.0.2",
     "expo-system-ui": "~57.0.3",
     "expo-web-browser": "~57.0.2",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
+    "react": "catalog:expo",
+    "react-dom": "catalog:expo",
     "react-native": "0.86.3",
     "react-native-gesture-handler": "~2.32.0",
     "react-native-reanimated": "4.6.0",
@@ -52,10 +52,10 @@
     "react-native-worklets": "0.12.2"
   },
   "devDependencies": {
-    "@types/node": "24.12.2",
-    "@types/react": "19.2.18",
-    "typescript": "^6.0.3",
-    "typescript-7": "npm:typescript@7.0.2"
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "typescript": "catalog:",
+    "typescript-7": "catalog:"
   },
   "private": true
 }

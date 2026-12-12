@@ -22,22 +22,22 @@
     "cap:open:android": "cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "8.4.3",
-    "@capacitor/core": "8.4.3",
-    "@capacitor/ios": "8.4.3",
+    "@capacitor/android": "catalog:",
+    "@capacitor/core": "catalog:",
+    "@capacitor/ios": "catalog:",
     "@quiltt/capacitor": "workspace:*",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@capacitor/cli": "8.4.3",
-    "@playwright/test": "1.65.1",
-    "@types/node": "24.12.2",
-    "@types/react": "19.2.18",
-    "@types/react-dom": "19.2.4",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "6.0.1",
-    "typescript": "^6.0.3",
-    "vite": "8.3.7"
+    "typescript": "catalog:",
+    "vite": "catalog:"
   },
   "publishConfig": {
     "access": "restricted"

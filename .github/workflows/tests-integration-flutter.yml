@@ -58,7 +58,7 @@ jobs:
 
       - name: Cache Android SDK components
         if: matrix.platform == 'android'
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: |
             /usr/local/lib/android/sdk/cmake/3.22.1
