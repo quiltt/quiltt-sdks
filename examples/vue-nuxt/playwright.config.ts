@@ -1,8 +1,17 @@
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 
 const rootDir = dirname(fileURLToPath(import.meta.url))
+
+// `nuxt dev` reads .env as well as the shell, and the specs pick a flow from the same
+// values, so load it here too. loadEnvFile keeps values already set, so the shell, and
+// CI, still win.
+try {
+  process.loadEnvFile(join(rootDir, '.env'))
+} catch {
+  // No .env file; CI injects the vars directly.
+}
 const appPort = 3301
 
 export default defineConfig({
