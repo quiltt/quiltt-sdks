@@ -10,8 +10,11 @@ import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
 
 class QuilttConnectorWebView(context: Context) : WebView(context) {
+    private var client: QuilttConnectorWebViewClient? = null
+
     init {
         visibility = View.VISIBLE
         layoutParams = LayoutParams(MATCH_PARENT, MATCH_PARENT)
@@ -37,9 +40,12 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
             onExit = onExit,
             onExitSuccess = onExitSuccess,
             onExitAbort = onExitAbort,
-            onExitError = onExitError
+            onExitError = onExitError,
+            handedToken = client?.hasHandedToken ?: false,
         )
-        this.webViewClient = QuilttConnectorWebViewClient(clientParams)
+        val client = QuilttConnectorWebViewClient(clientParams)
+        this.client = client
+        this.webViewClient = client
         
         // Apply smart URL encoding to the app launcher URL
         val safeAppLauncherUrl = UrlUtils.smartEncodeURIComponent(config.appLauncherUrl)
@@ -73,6 +79,11 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
         val headers = mapOf("Quiltt-SDK-Agent" to sdkAgent)
         this.loadUrl(url, headers)
     }
+
+    /** Hands a new session token, or null to sign out, to the loaded Connector. */
+    fun authenticate(token: String?) {
+        client?.authenticate(token)
+    }
 }
 
 data class QuilttConnectorWebViewClientParams(
@@ -84,13 +95,28 @@ data class QuilttConnectorWebViewClientParams(
     val onExit: ConnectorSDKOnEventExitCallback? = null,
     val onExitSuccess: ConnectorSDKOnExitSuccessCallback? = null,
     val onExitAbort: ConnectorSDKOnExitAbortCallback? = null,
-    val onExitError: ConnectorSDKOnExitErrorCallback? = null
+    val onExitError: ConnectorSDKOnExitErrorCallback? = null,
+    /** Whether an earlier document was handed a token the Connector may still hold. */
+    val handedToken: Boolean = false,
 )
 
 class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewClientParams) : WebViewClient() {
     
     companion object {
         private const val TAG = "QuilttConnectorWebView"
+    }
+
+    private var token: String? = params.token
+    private var loaded = false
+
+    // Outlives documents: once handed a token, the Connector may resume that session on
+    // its own, so a later document without a session still has to sign it out.
+    private var handedToken = params.handedToken
+    internal val hasHandedToken: Boolean get() = handedToken
+
+    fun authenticate(token: String?) {
+        this.token = token
+        if (loaded) initInjectJavaScript()
     }
     
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -120,6 +146,7 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
         Log.d(TAG, "handleQuilttEvent: $url")
         when (url.host) {
             "Load" -> {
+                loaded = true
                 initInjectJavaScript()
                 params.onEvent?.invoke(ConnectorSDKEventType.Load, metadata)
             }
@@ -168,28 +195,43 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
     }
     
     private fun initInjectJavaScript() {
-        val tokenString = params.token ?: "null"
         val connectorId = params.config.connectorId
-        val connectionId = params.config.connectionId ?: "null"
-        val institution = params.config.institution ?: "null"
+        val currentToken = token
+        if (currentToken != null) handedToken = true
 
+        // The Connector replaces token, connectionId and institution on every Options
+        // message. A token that goes away is sent as null, which signs the Connector out;
+        // an absent one leaves the Connector's own sign-in alone. JSON keeps any quote in
+        // a value from breaking out of the script.
+        val options = JSONObject()
+            .put("source", "quiltt")
+            .put("type", "Options")
+            .put("connectorId", connectorId)
+        when {
+            currentToken != null -> options.put("token", currentToken)
+            handedToken -> options.put("token", JSONObject.NULL)
+        }
+        params.config.connectionId?.let { options.put("connectionId", it) }
+        params.config.institution?.let { options.put("institution", it) }
+
+        // The script runs in whichever document is on screen, so it refuses to hand the
+        // session to anything but the Connector origin. Each message remounts the
+        // Connector, so a document only hears about options it does not have yet.
+        val origin = JSONObject.quote("https://$connectorId.quiltt.app")
         val script = """
-            const options = {
-            source: 'quiltt',
-            type: 'Options',
-            token: '$tokenString',
-            connectorId: '$connectorId',
-            connectionId: '$connectionId',
-            institution: '$institution',
-            };
-            const compactedOptions = Object.keys(options).reduce((acc, key) => {
-            if (options[key] !== 'null') {
-                acc[key] = options[key];
-            }
-            return acc;
-            }, {});
-            window.postMessage(compactedOptions);
-        """
+            (function () {
+              if (window.location.origin !== $origin) {
+                return;
+              }
+              var options = $options;
+              var serialized = JSON.stringify(options);
+              if (window.__quilttOptions === serialized) {
+                return;
+              }
+              window.__quilttOptions = serialized;
+              window.postMessage(options);
+            })();
+        """.trimIndent()
 
         params.webView.evaluateJavascript(script, null)
     }

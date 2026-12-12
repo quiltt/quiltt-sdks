@@ -6,10 +6,13 @@ class QuilttConnector(context: Context) {
     private var webView: QuilttConnectorWebView = QuilttConnectorWebView(context)
     private var token: String? = null
 
-    fun authenticate(token: String) {
+    /**
+     * Sets the session token. Called after `connect` or `reconnect`, it updates the open
+     * Connector as well; passing null after a token signs the Connector out.
+     */
+    fun authenticate(token: String?) {
         this.token = token
-        // TODO: Implement this
-        // webView.authenticate(token)
+        webView.authenticate(token)
     }
 
     fun connect(
