@@ -14,8 +14,11 @@ public class QuilttConnector {
         webview = QuilttConnectorWebview.init()
     }
 
-    public func authenticate(token: String) {
+    /// Sets the session token. Called after `connect` or `reconnect`, it updates the open
+    /// Connector as well; passing nil after a token signs the Connector out.
+    public func authenticate(token: String?) {
         self.token = token
+        webview?.authenticate(token)
     }
 
     public func connect(
