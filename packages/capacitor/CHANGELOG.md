@@ -1,5 +1,13 @@
 # @quiltt/capacitor
 
+## 6.3.3
+
+### Patch Changes
+
+- Updated dependencies [[`bb3e086`](https://github.com/quiltt/quiltt-sdks/commit/bb3e086f5bcd0fa09bc90ef340285e5b43b96208)]:
+  - @quiltt/react@6.3.3
+  - @quiltt/vue@6.3.3
+
 ## 6.3.2
 
 ### Patch Changes
