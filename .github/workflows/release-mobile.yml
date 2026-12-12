@@ -76,29 +76,26 @@ jobs:
             exit 1
           fi
 
-          # Rulesets are readable without the admin role, but bypass_actors is
-          # withheld from callers who cannot edit the ruleset. Ask GitHub whether
-          # this token can bypass each one instead of reading that list.
-          ALLOWED=""
-          BLOCKED=""
-          if ! RULESET_IDS=$(gh api "repos/${GITHUB_REPOSITORY}/rulesets" --jq '.[].id'); then
-            echo "ERROR: cannot list rulesets for ${GITHUB_REPOSITORY}."
+          # GitHub resolves the rulesets' ref patterns (~ALL, refs/heads/*,
+          # fnmatch) itself, so ask which rules apply to main rather than
+          # reimplementing that matching. bypass_actors is withheld from callers
+          # who cannot edit a ruleset, so ask for the caller's rights instead.
+          if ! APPLIED=$(gh api "repos/${GITHUB_REPOSITORY}/rules/branches/main"); then
+            echo "ERROR: cannot read the rules that apply to main in ${GITHUB_REPOSITORY}."
             exit 1
           fi
 
-          # Every active ruleset that covers main and requires a pull request can
-          # reject the direct push below, so a bypass on one is not enough if
-          # another still blocks it.
-          for RULESET_ID in $RULESET_IDS; do
-            RULESET=$(gh api "repos/${GITHUB_REPOSITORY}/rulesets/${RULESET_ID}")
-            GOVERNS_MAIN=$(echo "$RULESET" | jq -r '
-              .target == "branch"
-              and .enforcement == "active"
-              and ((.conditions.ref_name.include // [])
-                | map(. == "refs/heads/main" or . == "~DEFAULT_BRANCH")
-                | any)
-              and ([.rules[]?.type] | index("pull_request") != null)')
-            [ "$GOVERNS_MAIN" = "true" ] || continue
+          # Every ruleset requiring a pull request can reject the direct push
+          # below, so a bypass on one is not enough if another still blocks it.
+          ALLOWED=""
+          BLOCKED=""
+          PR_RULESETS=$(echo "$APPLIED" | jq -r '
+            [.[] | select(.type == "pull_request") | .ruleset_id] | unique | .[]')
+          for RULESET_ID in $PR_RULESETS; do
+            if ! RULESET=$(gh api "repos/${GITHUB_REPOSITORY}/rulesets/${RULESET_ID}" 2>/dev/null); then
+              BLOCKED="$BLOCKED ruleset-${RULESET_ID}(unreadable)"
+              continue
+            fi
 
             NAME=$(echo "$RULESET" | jq -r '.name')
             CAN_BYPASS=$(echo "$RULESET" | jq -r '.current_user_can_bypass // "never"')
