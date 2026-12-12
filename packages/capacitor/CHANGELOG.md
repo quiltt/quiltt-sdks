@@ -136,6 +136,10 @@
 
 ## 6.0.0
 
+### Major Changes
+
+- [#475](https://github.com/quiltt/quiltt-sdks/pull/475) [`bfc1035`](https://github.com/quiltt/quiltt-sdks/commit/bfc10352aae42264e9b40e2af856cf3e6979cd45) Thanks [@mateusz-pietras](https://github.com/mateusz-pietras)! - **Breaking:** The React and Vue components re-exported from `@quiltt/capacitor/react` and `@quiltt/capacitor/vue` no longer accept the deprecated `oauthRedirectUrl` prop. Pass `appLauncherUrl` instead.
+
 ### Patch Changes
 
 - Updated dependencies []:
@@ -168,7 +172,7 @@
 
 ### Patch Changes
 
-- [#451](https://github.com/quiltt/quiltt-sdks/pull/451) [`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Fix SDK Release
+- [#451](https://github.com/quiltt/quiltt-sdks/pull/451) [`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Internal: re-run the release. No changes to the public API.
 
 - Updated dependencies [[`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2)]:
   - @quiltt/vue@5.2.4
@@ -186,7 +190,9 @@
 
 ### Patch Changes
 
-- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Trigger manual release
+- [#433](https://github.com/quiltt/quiltt-sdks/pull/433) [`fe56694`](https://github.com/quiltt/quiltt-sdks/commit/fe56694ea4c6da913760a3f1f14403fd11e7c484) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Rename the plugin method `getLaunchUrl` to `getAppLauncherUrl`, matching `appLauncherUrl` elsewhere in the SDK. A caller of `getLaunchUrl`, native or JavaScript, must switch to the new name.
+
+- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Internal: re-run the release. No changes to the public API.
 
 - Updated dependencies [[`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552)]:
   - @quiltt/react@5.2.2
@@ -206,7 +212,7 @@
 
 ### Minor Changes
 
-- [#427](https://github.com/quiltt/quiltt-sdks/pull/427) [`6d4b768`](https://github.com/quiltt/quiltt-sdks/commit/6d4b7683f49d0a6e649a4bdfaff0398669102a63) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Bump minor version to be consistent with SemVer standards
+- [#427](https://github.com/quiltt/quiltt-sdks/pull/427) [`6d4b768`](https://github.com/quiltt/quiltt-sdks/commit/6d4b7683f49d0a6e649a4bdfaff0398669102a63) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Realign every package on one SemVer version. No changes to the public API.
 
 ### Patch Changes
 

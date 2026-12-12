@@ -79,6 +79,8 @@
 
 ### Patch Changes
 
+- [#547](https://github.com/quiltt/quiltt-sdks/pull/547) [`295fa70`](https://github.com/quiltt/quiltt-sdks/commit/295fa702a7c01685c81f7cf5b9e0d59584d6ccec) Thanks [@rubendinho](https://github.com/rubendinho)! - Reset the Apollo store whenever the session changes, so data cached under a previous session is never served to a different one, and ignore the rejection `resetStore` emits when it cancels in-flight queries.
+
 - Updated dependencies []:
   - @quiltt/core@6.1.2
 
@@ -125,6 +127,10 @@
 
 ## 6.0.0
 
+### Major Changes
+
+- [#475](https://github.com/quiltt/quiltt-sdks/pull/475) [`bfc1035`](https://github.com/quiltt/quiltt-sdks/commit/bfc10352aae42264e9b40e2af856cf3e6979cd45) Thanks [@mateusz-pietras](https://github.com/mateusz-pietras)! - **Breaking:** Remove the deprecated `QuilttConnector` component and the deprecated `oauthRedirectUrl` prop on `QuilttButton` and `QuilttContainer`. Render the Connector inline with `QuilttContainer`, and pass `appLauncherUrl` for an OAuth return URL.
+
 ### Patch Changes
 
 - Updated dependencies []:
@@ -163,7 +169,7 @@
 
 ### Patch Changes
 
-- [#451](https://github.com/quiltt/quiltt-sdks/pull/451) [`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Fix SDK Release
+- [#451](https://github.com/quiltt/quiltt-sdks/pull/451) [`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Pass the package version straight to `getSDKAgent` in the connector, institutions and resolvable composables, dropping a redundant `extractVersionNumber` call.
 
 - Updated dependencies [[`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2)]:
   - @quiltt/core@5.2.4
@@ -181,7 +187,7 @@
 
 ### Patch Changes
 
-- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Trigger manual release
+- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Internal: re-run the release. No changes to the public API.
 
 - Updated dependencies [[`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552)]:
   - @quiltt/core@5.2.2
@@ -199,7 +205,7 @@
 
 ### Minor Changes
 
-- [#427](https://github.com/quiltt/quiltt-sdks/pull/427) [`6d4b768`](https://github.com/quiltt/quiltt-sdks/commit/6d4b7683f49d0a6e649a4bdfaff0398669102a63) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Bump minor version to be consistent with SemVer standards
+- [#427](https://github.com/quiltt/quiltt-sdks/pull/427) [`6d4b768`](https://github.com/quiltt/quiltt-sdks/commit/6d4b7683f49d0a6e649a4bdfaff0398669102a63) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Realign every package on one SemVer version. No changes to the public API.
 
 ### Patch Changes
 

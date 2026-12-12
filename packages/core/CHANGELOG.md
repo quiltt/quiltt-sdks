@@ -65,6 +65,10 @@
 
 ## 6.1.3
 
+### Patch Changes
+
+- [#558](https://github.com/quiltt/quiltt-sdks/pull/558) [`b09ad7c`](https://github.com/quiltt/quiltt-sdks/commit/b09ad7c03a6e15e145a816ebe545acafff38e11e) Thanks [@sirwolfgang](https://github.com/sirwolfgang)! - Internal: a build can override the separator between a service subdomain and the API domain with `QUILTT_INTERNAL_HOST_SEPARATOR`. It defaults to `.`, so the published hosts are unchanged.
+
 ## 6.1.2
 
 ## 6.1.1
@@ -89,6 +93,10 @@
 
 ## 6.0.0
 
+### Major Changes
+
+- [#475](https://github.com/quiltt/quiltt-sdks/pull/475) [`bfc1035`](https://github.com/quiltt/quiltt-sdks/commit/bfc10352aae42264e9b40e2af856cf3e6979cd45) Thanks [@mateusz-pietras](https://github.com/mateusz-pietras)! - **Breaking:** Remove the deprecated `oauthRedirectUrl` option from `ConnectorSDKConnectOptions`, `ConnectorSDKReconnectOptions` and `ConnectorSDKConnectorOptions`. Use `appLauncherUrl`, which has been the supported name since 5.1.3.
+
 ## 5.3.0
 
 ### Minor Changes
@@ -107,7 +115,7 @@
 
 ### Patch Changes
 
-- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Trigger manual release
+- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Internal: re-run the release. No changes to the public API.
 
 ## 5.2.1
 
@@ -119,7 +127,7 @@
 
 ### Minor Changes
 
-- [#427](https://github.com/quiltt/quiltt-sdks/pull/427) [`6d4b768`](https://github.com/quiltt/quiltt-sdks/commit/6d4b7683f49d0a6e649a4bdfaff0398669102a63) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Bump minor version to be consistent with SemVer standards
+- [#427](https://github.com/quiltt/quiltt-sdks/pull/427) [`6d4b768`](https://github.com/quiltt/quiltt-sdks/commit/6d4b7683f49d0a6e649a4bdfaff0398669102a63) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Realign every package on one SemVer version. No changes to the public API.
 
 ## 5.1.3
 
@@ -209,6 +217,10 @@
 - [#389](https://github.com/quiltt/quiltt-sdks/pull/389) [`a6a2a7e`](https://github.com/quiltt/quiltt-sdks/commit/a6a2a7ea94c7204a69b53f191ee738bcdc520a10) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Upgrade React versions across all projects
 
 ## 4.5.0
+
+### Patch Changes
+
+- [#384](https://github.com/quiltt/quiltt-sdks/pull/384) [`b31d00e`](https://github.com/quiltt/quiltt-sdks/commit/b31d00ead5a3a2bb84c96bf259e97dfcb1a43df8) Thanks [@rubendinho](https://github.com/rubendinho)! - Log GraphQL errors as `[Quiltt][GraphQL Error]` with the field path and, when the server sends them, `extensions.code` and `extensions.errorId`, so a reported error can be matched to the server-side log. Authentication and network errors carry the same `[Quiltt]` prefix.
 
 ## 4.4.0
 
@@ -308,7 +320,7 @@
 
 ### Patch Changes
 
-- [#319](https://github.com/quiltt/quiltt-sdks/pull/319) [`b97a814`](https://github.com/quiltt/quiltt-sdks/commit/b97a814b87b8bfec9f8b4bb155e1140724e441eb) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Improve typings for query client and react components
+- [#319](https://github.com/quiltt/quiltt-sdks/pull/319) [`b97a814`](https://github.com/quiltt/quiltt-sdks/commit/b97a814b87b8bfec9f8b4bb155e1140724e441eb) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Type `QuilttClient` as `ApolloClient<NormalizedCacheObject>` rather than a generic parameter, so its cache and operation types resolve without a caller-supplied type argument.
 
 ## 3.9.2
 
@@ -358,19 +370,19 @@
 
 ### Patch Changes
 
-- [#296](https://github.com/quiltt/quiltt-sdks/pull/296) [`bff9d1f`](https://github.com/quiltt/quiltt-sdks/commit/bff9d1fb4f89c9c762de85ca0d8ee9a35dd10f7e) Thanks [@rubendinho](https://github.com/rubendinho)! - Fix typings
+- [#296](https://github.com/quiltt/quiltt-sdks/pull/296) [`bff9d1f`](https://github.com/quiltt/quiltt-sdks/commit/bff9d1fb4f89c9c762de85ca0d8ee9a35dd10f7e) Thanks [@rubendinho](https://github.com/rubendinho)! - Narrow the Connector option types. `connectionId` moves from `ConnectorSDKConnectOptions` into `ConnectorSDKConnectorOptions`, which now accepts `institution` and `connectionId` independently rather than requiring both.
 
 ## 3.7.3
 
 ### Patch Changes
 
-- [#293](https://github.com/quiltt/quiltt-sdks/pull/293) [`f4b48e6`](https://github.com/quiltt/quiltt-sdks/commit/f4b48e6db199cae4e880202c28974b481890b7c6) Thanks [@rubendinho](https://github.com/rubendinho)! - Improve documentation
+- [#293](https://github.com/quiltt/quiltt-sdks/pull/293) [`f4b48e6`](https://github.com/quiltt/quiltt-sdks/commit/f4b48e6db199cae4e880202c28974b481890b7c6) Thanks [@rubendinho](https://github.com/rubendinho)! - Document the Connector option, callback and metadata types in `api/browser.ts`.
 
 ## 3.7.2
 
 ### Patch Changes
 
-- [#284](https://github.com/quiltt/quiltt-sdks/pull/284) [`ccfc6a3`](https://github.com/quiltt/quiltt-sdks/commit/ccfc6a36ad465e73723d2286b37a377256c31b11) Thanks [@sirwolfgang](https://github.com/sirwolfgang)! - Update Dependencies
+- [#284](https://github.com/quiltt/quiltt-sdks/pull/284) [`ccfc6a3`](https://github.com/quiltt/quiltt-sdks/commit/ccfc6a36ad465e73723d2286b37a377256c31b11) Thanks [@sirwolfgang](https://github.com/sirwolfgang)! - Internal: refresh the lockfile. No changes to the public API.
 
 ## 3.7.1
 
@@ -430,7 +442,7 @@
 
 ### Patch Changes
 
-- [#246](https://github.com/quiltt/quiltt-sdks/pull/246) [`38f7904`](https://github.com/quiltt/quiltt-sdks/commit/38f79048e99dc617d700b62fd285623f9f2ae2fa) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Update exports for react-native
+- [#246](https://github.com/quiltt/quiltt-sdks/pull/246) [`38f7904`](https://github.com/quiltt/quiltt-sdks/commit/38f79048e99dc617d700b62fd285623f9f2ae2fa) Thanks [@zubairaziz](https://github.com/zubairaziz)! - No change to `@quiltt/core`. The export update in this release landed in `@quiltt/react-native`.
 
 ## 3.6.3
 
@@ -462,21 +474,25 @@
 
 ### Patch Changes
 
-- [#218](https://github.com/quiltt/quiltt-sdks/pull/218) [`7dd42db`](https://github.com/quiltt/quiltt-sdks/commit/7dd42dbc744805d68fbff8fbed73a4bd68022b44) Thanks [@tom-quiltt](https://github.com/tom-quiltt)! - Fix changeset md to release packages
+- [#218](https://github.com/quiltt/quiltt-sdks/pull/218) [`7dd42db`](https://github.com/quiltt/quiltt-sdks/commit/7dd42dbc744805d68fbff8fbed73a4bd68022b44) Thanks [@tom-quiltt](https://github.com/tom-quiltt)! - Internal: restore the changeset files the release needs. No changes to the public API.
 
 - [#213](https://github.com/quiltt/quiltt-sdks/pull/213) [`5648e3c`](https://github.com/quiltt/quiltt-sdks/commit/5648e3c91d572d97ad88115710ab840b98e1d469) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Add exported files to '@quiltt/react-native'"
 
 - [#210](https://github.com/quiltt/quiltt-sdks/pull/210) [`e57fdb8`](https://github.com/quiltt/quiltt-sdks/commit/e57fdb8c21e90b6a3492bc7a0c858031384caebf) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Migrate bundler to 'bunchee'
 
-- [#216](https://github.com/quiltt/quiltt-sdks/pull/216) [`2895899`](https://github.com/quiltt/quiltt-sdks/commit/289589913c55f8dad2e818d71c4be39c93e5a52a) Thanks [@tom-quiltt](https://github.com/tom-quiltt)! - Fix release changeset command
+- [#216](https://github.com/quiltt/quiltt-sdks/pull/216) [`2895899`](https://github.com/quiltt/quiltt-sdks/commit/289589913c55f8dad2e818d71c4be39c93e5a52a) Thanks [@tom-quiltt](https://github.com/tom-quiltt)! - Internal: stop the release from building packages it does not publish.
 
 ## 3.5.4
+
+### Patch Changes
+
+- [#206](https://github.com/quiltt/quiltt-sdks/pull/206) [`9fecbce`](https://github.com/quiltt/quiltt-sdks/commit/9fecbcefa36bcb171b9f825965354a3827932a7e) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Internal: move the package from `ECMAScript/core` to `packages/core`. The API surface is unchanged.
 
 ## 3.5.3
 
 ### Patch Changes
 
-- [#197](https://github.com/quiltt/quiltt-sdks/pull/197) [`8d9f24c`](https://github.com/quiltt/quiltt-sdks/commit/8d9f24c59102db5dc665195a6145cfac2c80e2c0) Thanks [@rubendinho](https://github.com/rubendinho)! - Update docs, and fix typo in types
+- [#197](https://github.com/quiltt/quiltt-sdks/pull/197) [`8d9f24c`](https://github.com/quiltt/quiltt-sdks/commit/8d9f24c59102db5dc665195a6145cfac2c80e2c0) Thanks [@rubendinho](https://github.com/rubendinho)! - Rename the misspelled `Indentify` response type to `Identify`, and name `QuilttClient` rather than `QuilttLink` in the warning for an unauthenticated subscription.
 
 ## 3.5.2
 
@@ -488,7 +504,7 @@
 
 ### Patch Changes
 
-- [#200](https://github.com/quiltt/quiltt-sdks/pull/200) [`0a07431`](https://github.com/quiltt/quiltt-sdks/commit/0a07431ff936e6cd4fd3aeee66bba1fec21f6624) Thanks [@sirwolfgang](https://github.com/sirwolfgang)! - Fix release
+- [#200](https://github.com/quiltt/quiltt-sdks/pull/200) [`0a07431`](https://github.com/quiltt/quiltt-sdks/commit/0a07431ff936e6cd4fd3aeee66bba1fec21f6624) Thanks [@sirwolfgang](https://github.com/sirwolfgang)! - Let `ConnectorSDKConnectorOptions` be initialised with either `institution` or `connectionId`. It previously intersected the connect and reconnect option types, which required both.
 
 ## 3.5.0
 
