@@ -39,12 +39,16 @@ vi.mock('react-native-webview', () => ({
   }),
 }))
 
+const sessionMocks = vi.hoisted(() => ({
+  current: { token: 'test-token' } as { token: string } | null,
+}))
+
 // Mock Quiltt React
 vi.mock('@quiltt/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@quiltt/react')>()
   return {
     ...actual,
-    useQuilttSession: () => ({ session: { token: 'test-token' } }),
+    useQuilttSession: () => ({ session: sessionMocks.current }),
   }
 })
 
@@ -1701,7 +1705,7 @@ describe('QuilttConnector', () => {
     const optionsScripts = (injectJavaScript: ReturnType<typeof vi.fn>) =>
       injectJavaScript.mock.calls
         .map(([script]) => String(script))
-        .filter((script) => script.includes("type: 'Options'"))
+        .filter((script) => script.includes('"type":"Options"'))
 
     const runOptionsScript = (script: string, origin: string) => {
       const posted: Array<Record<string, unknown>> = []
@@ -2032,6 +2036,180 @@ describe('QuilttConnector', () => {
       expect(runOptionsScript(script, 'https://test-connector.quiltt.app')).toEqual([
         expect.objectContaining({ source: 'quiltt', type: 'Options', token: 'test-token' }),
       ])
+    })
+
+    // Mirrors the Connector's token, authenticate and reconnect specs.
+    describe('Connector options', () => {
+      const CONNECTOR_ORIGIN = 'https://test-connector.quiltt.app'
+
+      afterEach(() => {
+        sessionMocks.current = { token: 'test-token' }
+      })
+
+      const loadConnector = async (props: Record<string, unknown> = {}) => {
+        const onLoad = vi.fn()
+        const view = render(<QuilttConnector {...defaultProps} {...props} onLoad={onLoad} />)
+
+        await waitForWebView()
+        const injectJavaScript = setWebViewRef()
+
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest({
+            url: 'quilttconnector://Load?connectorId=test-connector',
+            isTopFrame: true,
+            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
+          })
+        })
+        await waitFor(() => expect(onLoad).toHaveBeenCalled())
+
+        // One Connector document, shared by every script injected into it.
+        const posted: Array<Record<string, unknown>> = []
+        const document = vm.createContext({
+          window: {
+            location: { origin: CONNECTOR_ORIGIN },
+            postMessage: (options: Record<string, unknown>) => posted.push(options),
+          },
+        })
+        let delivered = 0
+        const deliver = () => {
+          for (const script of optionsScripts(injectJavaScript).slice(delivered)) {
+            vm.runInContext(script, document)
+          }
+          delivered = optionsScripts(injectJavaScript).length
+          return posted
+        }
+
+        const rerender = (next: Record<string, unknown> = props) =>
+          view.rerender(<QuilttConnector {...defaultProps} {...next} onLoad={onLoad} />)
+
+        return { deliver, rerender, injectJavaScript }
+      }
+
+      it('hands the Connector the session, reconnect ID and institution together', async () => {
+        const { deliver } = await loadConnector({
+          connectionId: 'connection_reconnect',
+          institution: 'institution_test',
+        })
+
+        expect(deliver()).toEqual([
+          {
+            source: 'quiltt',
+            type: 'Options',
+            token: 'test-token',
+            connectorId: 'test-connector',
+            connectionId: 'connection_reconnect',
+            institution: 'institution_test',
+          },
+        ])
+      })
+
+      it('leaves out a reconnect ID and institution that are not set', async () => {
+        const { deliver } = await loadConnector({ connectionId: undefined, institution: undefined })
+
+        expect(deliver()).toEqual([
+          { source: 'quiltt', type: 'Options', token: 'test-token', connectorId: 'test-connector' },
+        ])
+      })
+
+      it('keeps quotes in a value from breaking the script', async () => {
+        const institution = `O'Brien "Federal" \\ Bank`
+        const { deliver } = await loadConnector({ institution })
+
+        expect(deliver()).toEqual([expect.objectContaining({ institution })])
+      })
+
+      it('leaves the Connector to sign the user in when there is no session', async () => {
+        sessionMocks.current = null
+        const { deliver } = await loadConnector()
+
+        // Absent, not null: null would sign out a session the Connector resumed itself.
+        const [options] = deliver()
+        expect(options).not.toHaveProperty('token')
+      })
+
+      it('hands a document the same options only once', async () => {
+        const { deliver, injectJavaScript } = await loadConnector()
+
+        // A repeat Load in the same document would otherwise remount the Connector.
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest({
+            url: 'quilttconnector://Load?connectorId=test-connector',
+            isTopFrame: true,
+            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
+          })
+        })
+        await waitFor(() => expect(optionsScripts(injectJavaScript).length).toBe(2))
+
+        expect(deliver()).toHaveLength(1)
+      })
+
+      it('sends a token that arrives after the Connector loads', async () => {
+        sessionMocks.current = null
+        const { deliver, rerender } = await loadConnector()
+        deliver()
+
+        sessionMocks.current = { token: 'late_token' }
+        rerender()
+
+        expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: 'late_token' }))
+      })
+
+      it('sends a rotated token', async () => {
+        const { deliver, rerender } = await loadConnector()
+        deliver()
+
+        sessionMocks.current = { token: 'rotated_token' }
+        rerender()
+
+        const posted = deliver()
+        expect(posted).toHaveLength(2)
+        expect(posted.at(-1)).toEqual(expect.objectContaining({ token: 'rotated_token' }))
+      })
+
+      it('signs the Connector out when the session ends', async () => {
+        const { deliver, rerender } = await loadConnector({ connectionId: 'connection_reconnect' })
+        deliver()
+
+        sessionMocks.current = null
+        rerender({ connectionId: 'connection_reconnect' })
+
+        expect(deliver().at(-1)).toEqual(
+          expect.objectContaining({ token: null, connectionId: 'connection_reconnect' })
+        )
+      })
+
+      it('sends a new reconnect ID or institution with the current token', async () => {
+        const { deliver, rerender } = await loadConnector({
+          connectionId: undefined,
+          institution: undefined,
+        })
+        deliver()
+
+        rerender({ connectionId: 'connection_next', institution: undefined })
+        expect(deliver().at(-1)).toEqual({
+          source: 'quiltt',
+          type: 'Options',
+          token: 'test-token',
+          connectorId: 'test-connector',
+          connectionId: 'connection_next',
+        })
+
+        rerender({ connectionId: undefined, institution: 'institution_next' })
+        expect(deliver().at(-1)).toEqual(
+          expect.objectContaining({ token: 'test-token', institution: 'institution_next' })
+        )
+      })
+
+      it('sends nothing before the Connector loads', async () => {
+        const { rerender } = render(<QuilttConnector {...defaultProps} />)
+        await waitForWebView()
+        const injectJavaScript = setWebViewRef()
+
+        sessionMocks.current = { token: 'rotated_token' }
+        rerender(<QuilttConnector {...defaultProps} />)
+
+        expect(optionsScripts(injectJavaScript)).toEqual([])
+      })
     })
 
     it('drops an untrusted URL reported by a native WebView error', async () => {
