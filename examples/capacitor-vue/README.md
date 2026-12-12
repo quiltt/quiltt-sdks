@@ -54,6 +54,9 @@ pnpm run test:e2e
 
 This runs the Playwright project configured in `playwright.config.ts` against the Vite dev server.
 
+Tests run in system Google Chrome. Set `PLAYWRIGHT_CHANNEL=chromium` to use the Chromium that
+`playwright:install` downloads instead, for example where Chrome cannot be installed.
+
 Native iOS and Android flows for this app live in [`../capacitor-e2e`](../capacitor-e2e), shared with
 the other Capacitor example.
 
