@@ -34,6 +34,9 @@ pnpm run test:e2e
 
 This runs the Playwright project configured in `playwright.config.ts` and starts Next.js on port `3000`.
 
+Tests run in system Google Chrome. Set `PLAYWRIGHT_CHANNEL=chromium` to use the Chromium that
+`playwright:install` downloads instead, for example where Chrome cannot be installed.
+
 ## Related Docs
 
 - [Main Repository README](../../README.md)
