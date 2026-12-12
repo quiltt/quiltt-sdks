@@ -56,8 +56,8 @@ jobs:
           fi
           echo "Release token is present and accepted by GitHub."
 
-      # A push to main is rejected with GH006 as soon as the branch protection
-      # rule runs, but that surfaces in update-versions as a generic "protected
+      # A push to main is rejected with GH006 as soon as the branch ruleset
+      # runs, but that surfaces in update-versions as a generic "protected
       # branch hook declined" — indistinguishable from a permissions problem.
       # Check the specific mismatch (token owner vs. bypass list) up front, before
       # anything is written.
@@ -76,34 +76,51 @@ jobs:
             exit 1
           fi
 
-          # Reading branch protection requires the admin role. A token can hold
-          # a bypass allowance without being an admin, so a failure here means
-          # "cannot verify", not "cannot push" — warn and let the push decide.
-          if ! PROTECTION=$(gh api "repos/${GITHUB_REPOSITORY}/branches/main/protection" 2>/dev/null); then
-            echo "WARNING: '$LOGIN' cannot read main's branch protection (needs admin); skipping the bypass check."
+          # GitHub resolves the rulesets' ref patterns (~ALL, refs/heads/*,
+          # fnmatch) itself, so ask which rules apply to main rather than
+          # reimplementing that matching. bypass_actors is withheld from callers
+          # who cannot edit a ruleset, so ask for the caller's rights instead.
+          if ! APPLIED=$(gh api "repos/${GITHUB_REPOSITORY}/rules/branches/main"); then
+            echo "ERROR: cannot read the rules that apply to main in ${GITHUB_REPOSITORY}."
+            exit 1
+          fi
+
+          # Every ruleset requiring a pull request can reject the direct push
+          # below, so a bypass on one is not enough if another still blocks it.
+          ALLOWED=""
+          BLOCKED=""
+          PR_RULESETS=$(echo "$APPLIED" | jq -r '
+            [.[] | select(.type == "pull_request") | .ruleset_id] | unique | .[]')
+          for RULESET_ID in $PR_RULESETS; do
+            if ! RULESET=$(gh api "repos/${GITHUB_REPOSITORY}/rulesets/${RULESET_ID}" 2>/dev/null); then
+              BLOCKED="$BLOCKED ruleset-${RULESET_ID}(unreadable)"
+              continue
+            fi
+
+            NAME=$(echo "$RULESET" | jq -r '.name')
+            CAN_BYPASS=$(echo "$RULESET" | jq -r '.current_user_can_bypass // "never"')
+            if [ "$CAN_BYPASS" = "always" ]; then
+              ALLOWED="$ALLOWED $NAME"
+            else
+              BLOCKED="$BLOCKED $NAME($CAN_BYPASS)"
+            fi
+          done
+
+          if [ -z "$ALLOWED$BLOCKED" ]; then
+            echo "No active ruleset on main requires a pull request; nothing to bypass."
             exit 0
           fi
 
-          BYPASS_USERS=$(echo "$PROTECTION" |
-            jq -r '[.required_pull_request_reviews.bypass_pull_request_allowances.users[].login] | join(",")')
-          BYPASS_APPS=$(echo "$PROTECTION" |
-            jq -r '[.required_pull_request_reviews.bypass_pull_request_allowances.apps[].slug] | join(",")')
+          if [ -n "$BLOCKED" ]; then
+            echo "ERROR: '$LOGIN' cannot bypass every ruleset that requires a pull request on main."
+            echo "ERROR: blocked by:$BLOCKED"
+            echo "ERROR: so update-versions cannot push the release commit to main."
+            echo "ERROR: add '$LOGIN' under Settings -> Rules -> each listed ruleset -> Bypass"
+            echo "ERROR: list, with bypass mode 'Always'."
+            exit 1
+          fi
 
-          case ",$BYPASS_USERS," in
-            *",$LOGIN,"*)
-              echo "Token owner '$LOGIN' may bypass main's pull-request requirement."
-              ;;
-            *)
-              echo "ERROR: main only allows these users to bypass its pull-request requirement: ${BYPASS_USERS:-<none>}"
-              echo "ERROR: apps allowed to bypass: ${BYPASS_APPS:-<none>}"
-              echo "ERROR: RELEASE_GITHUB_TOKEN belongs to '$LOGIN', which is on neither list,"
-              echo "ERROR: so update-versions cannot push the release commit to main."
-              echo "ERROR: either rotate the secret to a PAT owned by an allowed account, or add"
-              echo "ERROR: '$LOGIN' under Settings -> Branches -> main -> 'Allow specified actors"
-              echo "ERROR: to bypass required pull requests'."
-              exit 1
-              ;;
-          esac
+          echo "Token owner '$LOGIN' may bypass main's pull-request rulesets:$ALLOWED."
 
       - name: Extract version from tag
         id: version

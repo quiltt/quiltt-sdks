@@ -14,12 +14,6 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
   pull_request:
-    paths:
-      - "examples/react-native-expo/**"
-      - "packages/react-native/**"
-      - "packages/core/**"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
   workflow_dispatch:
 
 # Cancel superseded runs on the same ref (e.g. a new push to a PR) instead of
@@ -35,11 +29,35 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: React Native integration changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            examples/react-native-expo/**
+            packages/react-native/**
+            packages/core/**
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+
   # Build each platform's native binary ONCE and share it with the Maestro
   # test jobs below via artifacts. Previously the (now-removed) Detox jobs also
   # compiled the identical .app / APKs, so each platform was built twice per run.
   build-react-native:
     name: Build RN binary (${{ matrix.platform }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -247,7 +265,8 @@ jobs:
   test-react-native-expo-maestro:
     name: React Native Expo Maestro (Android)
     runs-on: warp-ubuntu-latest-x64-4x;nested-virtualization.enabled=true
-    needs: build-react-native
+    needs: [changes, build-react-native]
+    if: ${{ !cancelled() && needs.build-react-native.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     timeout-minutes: 90
     steps:
       - name: Free disk space
@@ -414,7 +433,8 @@ jobs:
   test-react-native-expo-maestro-ios:
     name: React Native Expo Maestro (iOS)
     runs-on: warp-macos-26-arm64-6x
-    needs: build-react-native
+    needs: [changes, build-react-native]
+    if: ${{ !cancelled() && needs.build-react-native.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     timeout-minutes: 90
     steps:
       - name: Checkout code

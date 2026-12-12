@@ -8,10 +8,6 @@ on:
       - "packages/ios/**"
       - "Package.swift"
   pull_request:
-    paths:
-      - "packages/ios/**"
-      - "Package.swift"
-      - ".github/workflows/ci-ios.yml"
   workflow_dispatch:
 
 concurrency:
@@ -28,8 +24,30 @@ defaults:
     working-directory: packages/ios
 
 jobs:
+  changes:
+    name: iOS CI changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            packages/ios/**
+            Package.swift
+            .github/workflows/ci-ios.yml
+
   build:
     name: "iOS ${{ matrix.ios-version }} CI"
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 60
     strategy:

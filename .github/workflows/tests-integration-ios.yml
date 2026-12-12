@@ -8,9 +8,6 @@ on:
       - "packages/ios/**"
       - "Package.swift"
   pull_request:
-    paths:
-      - "packages/ios/**"
-      - "Package.swift"
   workflow_dispatch:
 
 concurrency:
@@ -25,8 +22,29 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: iOS integration changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            packages/ios/**
+            Package.swift
+
   test-ios:
     name: iOS Integration Tests
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 60
     defaults:
