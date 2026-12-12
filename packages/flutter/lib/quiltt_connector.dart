@@ -25,8 +25,11 @@ class QuilttConnector {
   String? get sessionToken => _platform.sessionToken;
   set sessionToken(String? value) => _platform.sessionToken = value;
 
-  /// Pass token to authenticate, authenticate through UI if token is absent
-  void authenticate(String token) {
+  /// Pass token to authenticate, authenticate through UI if token is absent.
+  ///
+  /// Called while the Connector is open, it updates that Connector as well;
+  /// passing null after a token signs it out.
+  void authenticate(String? token) {
     _platform.authenticate(token);
   }
 
