@@ -4,6 +4,14 @@ import { expect, test } from '@playwright/test'
 const iframeSelector = 'iframe[title="Quiltt Connector"]'
 
 test.describe('Connector: Full Bank Connection', () => {
+  // With a real session token the Connector skips the email and passcode steps this
+  // flow drives; e2e/session-token.spec.ts covers that path.
+  test.skip(
+    !!process.env.VITE_QUILTT_AUTH_TOKEN &&
+      process.env.VITE_QUILTT_AUTH_TOKEN !== 'test-auth-token',
+    'Signs in by email, so it runs without a session token'
+  )
+
   test('should complete a Mock bank connection end-to-end', async ({ page, context }) => {
     test.setTimeout(90000)
 

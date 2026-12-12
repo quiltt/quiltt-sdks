@@ -2034,6 +2034,71 @@ describe('QuilttConnector', () => {
       ])
     })
 
+    // The Connector's reconnect and connect specs: the host hands over the Connection
+    // to repair or the institution to start on together with the session.
+    const deliverOptions = async (props: Record<string, unknown> = {}) => {
+      render(<QuilttConnector {...defaultProps} {...props} />)
+
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://Load?connectorId=test-connector',
+        })
+      })
+
+      await waitFor(() => expect(optionsScripts(injectJavaScript).length).toBeGreaterThan(0))
+      return optionsScripts(injectJavaScript).at(-1) as string
+    }
+
+    it('hands the Connector the reconnect ID and institution with the session', async () => {
+      const script = await deliverOptions({
+        connectionId: 'connection_reconnect',
+        institution: 'institution_test',
+      })
+
+      expect(runOptionsScript(script, 'https://test-connector.quiltt.app')).toEqual([
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: 'test-token',
+          connectorId: 'test-connector',
+          connectionId: 'connection_reconnect',
+          institution: 'institution_test',
+        },
+      ])
+    })
+
+    it('leaves out a reconnect ID and institution that are not set', async () => {
+      const script = await deliverOptions({ connectionId: undefined, institution: undefined })
+
+      const [options] = runOptionsScript(script, 'https://test-connector.quiltt.app')
+      expect(options).toEqual({
+        source: 'quiltt',
+        type: 'Options',
+        token: 'test-token',
+        connectorId: 'test-connector',
+      })
+    })
+
+    it('hands the options to a Connector document only once', async () => {
+      const script = await deliverOptions({ connectionId: 'connection_reconnect' })
+
+      // The same document can report Load more than once; a repeat would remount it.
+      const posted: Array<Record<string, unknown>> = []
+      const context = vm.createContext({
+        window: {
+          location: { origin: 'https://test-connector.quiltt.app' },
+          postMessage: (options: Record<string, unknown>) => posted.push(options),
+        },
+      })
+      vm.runInContext(script, context)
+      vm.runInContext(script, context)
+
+      expect(posted).toHaveLength(1)
+    })
+
     it('drops an untrusted URL reported by a native WebView error', async () => {
       const onExitError = vi.fn()
       const { getByText } = render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
