@@ -44,7 +44,7 @@ jobs:
   test-ios:
     name: iOS Integration Tests
     needs: changes
-    if: needs.changes.outputs.matched == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 60
     defaults:

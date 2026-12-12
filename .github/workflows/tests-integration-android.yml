@@ -42,7 +42,7 @@ jobs:
   test-android:
     name: Android Integration Tests
     needs: changes
-    if: needs.changes.outputs.matched == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-ubuntu-latest-x64-4x;nested-virtualization.enabled=true
     timeout-minutes: 30
     defaults:

@@ -42,7 +42,7 @@ jobs:
   test-flutter:
     name: Flutter Integration Tests (${{ matrix.platform }})
     needs: changes
-    if: needs.changes.outputs.matched == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:

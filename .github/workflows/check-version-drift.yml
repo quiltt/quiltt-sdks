@@ -39,7 +39,7 @@ jobs:
   check-version-drift:
     name: Package Version Lock Step
     needs: changes
-    if: needs.changes.outputs.matched == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 10
     steps:
