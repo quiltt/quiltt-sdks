@@ -346,6 +346,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const startupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const handshakeRef = useRef(false)
     const loadedRef = useRef(false)
+    // Outlives documents: once handed a token, the Connector may resume that session on
+    // its own, so a later document without a session still has to sign it out.
+    const handedTokenRef = useRef(false)
     const failureNotifiedRef = useRef(false)
     const exitNotifiedRef = useRef(false)
     // Android reports only the navigation target, so while a navigation is in
@@ -532,36 +535,43 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const initInjectedJavaScript = useCallback(() => {
       if (!connectorOrigin) return
 
-      // The script runs in whichever document is on screen, so it refuses to
-      // hand the session to anything but the Connector origin.
-      const script = `\
-    (function () {\
-      if (window.location.origin !== '${connectorOrigin}') {\
-        return;\
-      }\
-      if (window.__quilttOptionsDelivered) {\
-        return;\
-      }\
-      window.__quilttOptionsDelivered = true;\
-      const options = {\
-        source: 'quiltt',\
-        type: 'Options',\
-        token: '${session?.token}',\
-        connectorId: '${connectorId}',\
-        connectionId: '${connectionId}',\
-        institution: '${institution}', \
-      };\
-      const compactedOptions = Object.keys(options).reduce((acc, key) => {\
-        if (options[key] !== 'undefined') {\
-          acc[key] = options[key];\
-        }\
-        return acc;\
-      }, {});\
-      window.postMessage(compactedOptions);\
-    })();\
-    `
+      // The Connector replaces token, connectionId and institution on every Options
+      // message. A token that goes away is sent as null, which signs the Connector out;
+      // an absent one leaves the Connector's own sign-in alone. JSON keeps any quote in
+      // a value from breaking out of the script, and drops the keys that are unset.
+      const token = session?.token ?? (handedTokenRef.current ? null : undefined)
+      if (token) handedTokenRef.current = true
+      const options = JSON.stringify({
+        source: 'quiltt',
+        type: 'Options',
+        token,
+        connectorId,
+        connectionId,
+        institution,
+      })
+
+      // The script runs in whichever document is on screen, so it refuses to hand the
+      // session to anything but the Connector origin. Each message remounts the
+      // Connector, so a document only hears about options it does not have yet.
+      const script = `(function () {
+  if (window.location.origin !== ${JSON.stringify(connectorOrigin)}) {
+    return;
+  }
+  var options = ${options};
+  var serialized = JSON.stringify(options);
+  if (window.__quilttOptions === serialized) {
+    return;
+  }
+  window.__quilttOptions = serialized;
+  window.postMessage(options);
+})();`
       webViewRef.current?.injectJavaScript(script)
     }, [connectionId, connectorId, connectorOrigin, institution, session?.token])
+
+    // Keep a loaded Connector in step with the session and props.
+    useEffect(() => {
+      if (loadedRef.current) initInjectedJavaScript()
+    }, [initInjectedJavaScript])
 
     const isQuilttEvent = useCallback((url: URL) => url.protocol === 'quilttconnector:', [])
 
