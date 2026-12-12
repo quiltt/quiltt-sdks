@@ -266,7 +266,7 @@ jobs:
     name: React Native Expo Maestro (Android)
     runs-on: warp-ubuntu-latest-x64-4x;nested-virtualization.enabled=true
     needs: [changes, build-react-native]
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
+    if: ${{ !cancelled() && needs.build-react-native.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     timeout-minutes: 90
     steps:
       - name: Free disk space
@@ -434,7 +434,7 @@ jobs:
     name: React Native Expo Maestro (iOS)
     runs-on: warp-macos-26-arm64-6x
     needs: [changes, build-react-native]
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
+    if: ${{ !cancelled() && needs.build-react-native.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     timeout-minutes: 90
     steps:
       - name: Checkout code
