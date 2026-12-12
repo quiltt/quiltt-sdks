@@ -2,8 +2,15 @@
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
+import { loadEnv } from 'vite'
 
 const rootDir = dirname(fileURLToPath(import.meta.url))
+
+// The dev server reads VITE_* values from the .env files as well as the shell, and the
+// specs pick a flow from the same values, so load them the way Vite does.
+for (const [key, value] of Object.entries(loadEnv('development', rootDir, 'VITE_'))) {
+  process.env[key] ??= value
+}
 const appPort = 5173
 
 export default defineConfig({
