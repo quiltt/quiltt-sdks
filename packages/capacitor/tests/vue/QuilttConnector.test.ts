@@ -508,6 +508,18 @@ describe('QuilttConnector (capacitor vue)', () => {
 
       // The token must never be sent to the unvalidated host.
       expect(fetch).not.toHaveBeenCalled()
+
+      // A Load from a trusted origin must not make it post options either: with
+      // no validated origin to target, there is nowhere to send them.
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type: 'Load' },
+        })
+      )
+      await nextTick()
+
+      expect(wrapper.find('iframe').exists()).toBe(false)
     }
   )
 
@@ -577,5 +589,81 @@ describe('QuilttConnector (capacitor vue)', () => {
     expect(postMessageSpy).not.toHaveBeenCalled()
 
     wrapper.unmount()
+  })
+
+  describe('Connector options and exits', () => {
+    const loadConnector = async (connectionId?: string, institution?: string) => {
+      primePluginMocks()
+
+      const wrapper = mount(QuilttConnector, {
+        props: { connectorId: 'connector_test', connectionId, institution },
+      })
+
+      const postMessageSpy = vi.fn()
+      Object.defineProperty(wrapper.find('iframe').element, 'contentWindow', {
+        value: { postMessage: postMessageSpy },
+        configurable: true,
+      })
+
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type: 'Load' },
+        })
+      )
+      await nextTick()
+
+      return { wrapper, postMessageSpy }
+    }
+
+    it('sends the reconnect ID, session token and institution once it loads', async () => {
+      const { postMessageSpy } = await loadConnector('connection_reconnect', 'institution_test')
+
+      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: 'session_token',
+          connectionId: 'connection_reconnect',
+          institution: 'institution_test',
+        },
+        'https://connector_test.quiltt.app'
+      )
+    })
+
+    it('sends the session token and institution when connecting', async () => {
+      const { postMessageSpy } = await loadConnector(undefined, 'institution_test')
+
+      expect(postMessageSpy).toHaveBeenCalledExactlyOnceWith(
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: 'session_token',
+          connectionId: undefined,
+          institution: 'institution_test',
+        },
+        'https://connector_test.quiltt.app'
+      )
+    })
+
+    it.each([
+      ['ExitSuccess', 'exit-success'],
+      ['ExitAbort', 'exit-abort'],
+      ['ExitError', 'exit-error'],
+    ] as const)('forwards the reconnect ID on %s', async (type, event) => {
+      const { wrapper } = await loadConnector('connection_reconnect')
+
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type, connectionId: 'connection_reconnect' },
+        })
+      )
+      await nextTick()
+
+      expect(wrapper.emitted(event)).toEqual([
+        [{ connectorId: 'connector_test', connectionId: 'connection_reconnect' }],
+      ])
+    })
   })
 })
