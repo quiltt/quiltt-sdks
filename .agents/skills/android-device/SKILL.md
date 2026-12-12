@@ -50,7 +50,7 @@ Done means evidence you inspected, not "the command exited 0". For native UI, as
 
 ## Hard rules
 
-- **Never run `android init` in this checkout.** It installs Google's bundled `android-cli` skill into every agent skill directory it detects, and it takes no flag to scope or dry-run. `.claude/skills` is a symlink to `.agents/skills`, so that install lands as real repo content and `pnpm check:agents` then fails on the untracked directory. The CLI runs fine without it. In a container with no checkout it does no harm, but it also adds a second Android router beside this one, so run it only if you want Google's skills.
+- **Never run `android init` here.** It installs the bundled `android-cli` skill into *global* agent directories, not the project, so nothing in the repo changes and `git status` shows nothing to revert. A global duplicate competes with this skill in every repo; if one appears, delete it from `$HOME`. The CLI works without it.
 - **Pass `--no-metrics`** in scripts and CI. Telemetry is on by default.
 - **Name the device** on every command when more than one is attached.
 - **Leave Maestro alone.** Mobile E2E belongs to the flows in `examples/react-native-expo/maestro/` and `examples/capacitor-e2e/maestro/`, under the testing rules. Use this skill for manual and exploratory driving, and for reproducing what a flow saw.
