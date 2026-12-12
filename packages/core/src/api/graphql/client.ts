@@ -90,5 +90,6 @@ export type { NormalizedCacheObject } from '@apollo/client/cache'
 export { InMemoryCache } from '@apollo/client/cache'
 export type { OperationVariables } from '@apollo/client/core'
 export { gql } from '@apollo/client/core'
-/** React hooks used by @quiltt/react-native and @quiltt/react */
-export { useMutation, useQuery, useSubscription } from '@apollo/client/react'
+// React hooks are intentionally not re-exported here: `@apollo/client/react` imports `react`, and
+// re-exporting it would give @quiltt/core a hard React dependency for every consumer, including
+// Vue and vanilla JS. React hooks live in @quiltt/react and @quiltt/react-native.

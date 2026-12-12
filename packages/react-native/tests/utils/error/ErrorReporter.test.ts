@@ -11,6 +11,8 @@ const mockHoneybadgerClient = {
   clear: vi.fn(),
 }
 
+const testApiKey = 'test-api-key'
+
 // Mock @honeybadger-io/react-native module
 vi.mock('@honeybadger-io/react-native', () => ({
   default: {
@@ -26,6 +28,7 @@ describe('ErrorReporter', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    process.env.HONEYBADGER_API_KEY_REACT_NATIVE = testApiKey
     errorReporter = new ErrorReporter(testSDKAgent)
 
     consoleWarnSpy = vi.spyOn(console, 'warn')
@@ -33,21 +36,44 @@ describe('ErrorReporter', () => {
   })
 
   afterEach(() => {
+    delete process.env.HONEYBADGER_API_KEY_REACT_NATIVE
     consoleWarnSpy.mockRestore()
     consoleErrorSpy.mockRestore()
   })
 
-  it('initializes with correct Honeybadger configuration', async () => {
+  it('loads Honeybadger lazily on the first report', async () => {
     const { default: Honeybadger } = await import('@honeybadger-io/react-native')
 
+    expect(Honeybadger.factory).not.toHaveBeenCalled()
+
+    await errorReporter.notify(new Error('Test error'))
+
+    expect(Honeybadger.factory).toHaveBeenCalledTimes(1)
     expect(Honeybadger.factory).toHaveBeenCalledWith({
-      apiKey: '',
+      apiKey: testApiKey,
       environment: testSDKAgent,
       revision: version,
       reportData: true,
       enableUncaught: false,
       enableUnhandledRejection: false,
     })
+
+    await errorReporter.notify(new Error('Another error'))
+
+    expect(Honeybadger.factory).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not load Honeybadger when no API key is configured', async () => {
+    delete process.env.HONEYBADGER_API_KEY_REACT_NATIVE
+    const unconfiguredReporter = new ErrorReporter(testSDKAgent)
+    const { default: Honeybadger } = await import('@honeybadger-io/react-native')
+
+    await unconfiguredReporter.notify(new Error('Test error'))
+
+    expect(Honeybadger.factory).not.toHaveBeenCalled()
+    expect(mockHoneybadgerClient.notify).not.toHaveBeenCalled()
+    expect(consoleWarnSpy).not.toHaveBeenCalled()
+    expect(consoleErrorSpy).not.toHaveBeenCalled()
   })
 
   it('sends an error report with context correctly', async () => {
@@ -111,6 +137,24 @@ describe('ErrorReporter', () => {
     await uninitializedReporter.notify(testError)
 
     expect(consoleWarnSpy).toHaveBeenCalledWith('ErrorReporter: Honeybadger client not initialized')
+    expect(mockHoneybadgerClient.notify).not.toHaveBeenCalled()
+  })
+
+  it('degrades gracefully when Honeybadger fails to initialize', async () => {
+    const { default: Honeybadger } = await import('@honeybadger-io/react-native')
+
+    vi.mocked(Honeybadger.factory).mockImplementationOnce(() => {
+      throw new Error('Native module unavailable')
+    })
+
+    const failingReporter = new ErrorReporter(testSDKAgent)
+
+    await expect(failingReporter.notify(new Error('Test error'))).resolves.toBeUndefined()
+
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      'ErrorReporter: Failed to load Honeybadger',
+      expect.any(Error)
+    )
     expect(mockHoneybadgerClient.notify).not.toHaveBeenCalled()
   })
 })

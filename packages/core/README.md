@@ -9,6 +9,8 @@
 
 This package is used by [`@quiltt/react`](../react#readme), [`@quiltt/vue`](../vue#readme), and [`@quiltt/react-native`](../react-native#readme). If you bundle it separately, we recommend keeping versions in sync to avoid issues with mismatched dependencies.
 
+`@quiltt/core` intentionally ships no framework bindings: it has no React, React Native, or Vue dependency, so it can be installed in any JavaScript environment. Framework-specific exports, such as Apollo's `useQuery` and `useMutation` hooks, live in [`@quiltt/react`](../react#readme) and [`@quiltt/react-native`](../react-native#readme).
+
 For general project information and contributing guidelines, see the [main repository README](../../README.md).
 
 ## Install

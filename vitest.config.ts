@@ -6,6 +6,15 @@ import reactNative from 'vitest-react-native'
 export default defineConfig({
   test: {
     projects: [
+      // repo
+      {
+        test: {
+          extends: true,
+          name: 'repo',
+          include: ['tests/**/*.test.{ts,tsx}'],
+          environment: 'node',
+        },
+      },
       // core
       mergeConfig(
         { resolve: { tsconfigPaths: true } },

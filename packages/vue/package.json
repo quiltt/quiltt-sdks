@@ -61,13 +61,11 @@
   "dependencies": {
     "@apollo/client": "^4.2.2",
     "@quiltt/core": "workspace:*",
-    "@vue/apollo-composable": "5.0.0-alpha.2",
-    "@vueuse/core": "^14.0.0"
+    "@vue/apollo-composable": "5.0.0-alpha.2"
   },
   "devDependencies": {
     "@types/node": "24.12.2",
-    "@vue/test-utils": "^2.4.11",
-    "@wry/equality": "^0.5.7",
+    "@vue/test-utils": "2.4.11",
     "bunchee": "7.1.0",
     "graphql": "^16.13.0",
     "rimraf": "6.1.4",
@@ -77,7 +75,6 @@
     "vue": "3.5.47"
   },
   "peerDependencies": {
-    "@wry/equality": "^0.5.6",
     "graphql": "^16.0.0",
     "rxjs": "^7.3.0",
     "vue": "^3.3.0"

@@ -534,15 +534,9 @@ importers:
         specifier: workspace:*
         version: link:../vue
     devDependencies:
-      '@capacitor/android':
-        specifier: 8.4.3
-        version: 8.4.3(@capacitor/core@8.4.3)
       '@capacitor/core':
         specifier: 8.4.3
         version: 8.4.3
-      '@capacitor/ios':
-        specifier: 8.4.3
-        version: 8.4.3(@capacitor/core@8.4.3)
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
@@ -585,9 +579,6 @@ importers:
       '@rails/actioncable':
         specifier: ^8.1.300
         version: 8.1.300
-      braces:
-        specifier: ^3.0.3
-        version: 3.0.3
       cross-fetch:
         specifier: ^4.1.0
         version: 4.1.0(encoding@0.1.13)
@@ -604,9 +595,6 @@ importers:
       '@types/rails__actioncable':
         specifier: 8.0.3
         version: 8.0.3
-      '@types/react':
-        specifier: 19.2.18
-        version: 19.2.18
       bunchee:
         specifier: 7.1.0
         version: 7.1.0(@typescript/typescript6@6.0.2)(@typescript/typescript6@6.0.2)
@@ -648,6 +636,9 @@ importers:
       bunchee:
         specifier: 7.1.0
         version: 7.1.0(@typescript/typescript6@6.0.2)(@typescript/typescript6@6.0.2)
+      graphql:
+        specifier: ^16.13.0
+        version: 16.14.0
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -657,6 +648,9 @@ importers:
       rimraf:
         specifier: 6.1.4
         version: 6.1.4
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -675,12 +669,15 @@ importers:
       '@quiltt/react':
         specifier: workspace:*
         version: link:../react
+      base-64:
+        specifier: ^1.0.0
+        version: 1.0.0
       lodash.debounce:
         specifier: 4.0.8
         version: 4.0.8
-      react-native-safe-area-context:
-        specifier: 5.7.0
-        version: 5.7.0(react-native@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.8)(supports-color@10.2.2))(react@19.2.8)
+      react-native-url-polyfill:
+        specifier: ^3.0.0
+        version: 3.0.0(react-native@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.8)(supports-color@10.2.2))
     devDependencies:
       '@types/base-64':
         specifier: 1.0.2
@@ -694,9 +691,6 @@ importers:
       '@types/react':
         specifier: 19.2.18
         version: 19.2.18
-      base-64:
-        specifier: 1.0.0
-        version: 1.0.0
       bunchee:
         specifier: 7.1.0
         version: 7.1.0(@typescript/typescript6@6.0.2)(@typescript/typescript6@6.0.2)
@@ -706,9 +700,9 @@ importers:
       react-native:
         specifier: 0.86.3
         version: 0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.8)(supports-color@10.2.2)
-      react-native-url-polyfill:
-        specifier: 3.0.0
-        version: 3.0.0(react-native@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.8)(supports-color@10.2.2))
+      react-native-safe-area-context:
+        specifier: 5.7.0
+        version: 5.7.0(react-native@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.8)(supports-color@10.2.2))(react@19.2.8)
       react-native-webview:
         specifier: 13.16.1
         version: 13.16.1(react-native@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.8)(supports-color@10.2.2))(react@19.2.8)
@@ -733,19 +727,13 @@ importers:
       '@vue/apollo-composable':
         specifier: 5.0.0-alpha.2
         version: 5.0.0-alpha.2(@apollo/client@4.2.2(graphql@16.14.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(rxjs@7.8.2))(@vue/reactivity@3.5.47)(@vue/runtime-core@3.5.47)(@vueuse/core@14.3.0(vue@3.5.47(@typescript/typescript6@6.0.2)))(@wry/equality@0.5.7)(rxjs@7.8.2)
-      '@vueuse/core':
-        specifier: ^14.0.0
-        version: 14.3.0(vue@3.5.47(@typescript/typescript6@6.0.2))
     devDependencies:
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
       '@vue/test-utils':
-        specifier: ^2.4.11
+        specifier: 2.4.11
         version: 2.4.11(@vue/compiler-dom@3.5.40)(@vue/server-renderer@3.5.47)(vue@3.5.47(@typescript/typescript6@6.0.2))
-      '@wry/equality':
-        specifier: ^0.5.7
-        version: 0.5.7
       bunchee:
         specifier: 7.1.0
         version: 7.1.0(@typescript/typescript6@6.0.2)(@typescript/typescript6@6.0.2)

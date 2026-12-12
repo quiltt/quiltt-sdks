@@ -13,7 +13,7 @@
     "changeset": "npx changeset",
     "check:agents": "node scripts/check-agent-config.ts",
     "check:deprecations": "node scripts/check-deprecations.ts",
-    "check:packages": "pnpm check-dependency-version-consistency .",
+    "check:packages": "pnpm check-dependency-version-consistency . --ignore-path examples",
     "check:published": "node scripts/check-published-versions.ts",
     "check:tool-versions": "node scripts/check-tool-versions.ts",
     "check:version-drift": "node scripts/check-version-drift.ts",

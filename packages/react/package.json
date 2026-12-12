@@ -76,15 +76,18 @@
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.4",
     "bunchee": "7.1.0",
+    "graphql": "^16.13.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "rimraf": "6.1.4",
+    "rxjs": "^7.8.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-7": "npm:typescript@7.0.2"
   },
   "peerDependencies": {
+    "graphql": "^16.0.0",
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
-    "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+    "rxjs": "^7.3.0"
   },
   "tags": [
     "quiltt",

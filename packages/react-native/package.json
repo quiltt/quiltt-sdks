@@ -59,30 +59,28 @@
     "@honeybadger-io/react-native": "6.4.7",
     "@quiltt/core": "workspace:*",
     "@quiltt/react": "workspace:*",
+    "base-64": "^1.0.0",
     "lodash.debounce": "4.0.8",
-    "react-native-safe-area-context": "5.7.0"
+    "react-native-url-polyfill": "^3.0.0"
   },
   "devDependencies": {
     "@types/base-64": "1.0.2",
     "@types/lodash.debounce": "4.0.9",
     "@types/node": "24.12.2",
     "@types/react": "19.2.18",
-    "base-64": "1.0.0",
     "bunchee": "7.1.0",
     "react": "19.2.8",
     "react-native": "0.86.3",
-    "react-native-url-polyfill": "3.0.0",
+    "react-native-safe-area-context": "5.7.0",
     "react-native-webview": "13.16.1",
     "rimraf": "6.1.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-7": "npm:typescript@7.0.2"
   },
   "peerDependencies": {
-    "base-64": "^1.0.0",
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
     "react-native": ">=0.72.0",
     "react-native-safe-area-context": ">=5.0.0",
-    "react-native-url-polyfill": "^3.0.0",
     "react-native-webview": ">=13.0.0"
   },
   "tags": [
