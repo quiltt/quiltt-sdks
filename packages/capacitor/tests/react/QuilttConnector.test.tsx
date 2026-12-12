@@ -582,7 +582,7 @@ describe('QuilttConnector (capacitor)', () => {
     // the SDK specs that send a token before and after the Connector opens.
     const CONNECTOR_ORIGIN = 'https://connector_test.quiltt.app'
 
-    type Props = { connectionId?: string; institution?: string }
+    type Props = { connectionId?: string; institution?: string; themeMode?: 'light' | 'dark' }
     type Values = { token?: string | null; connectionId?: string; institution?: string }
 
     afterEach(() => {
@@ -742,6 +742,20 @@ describe('QuilttConnector (capacitor)', () => {
       // Staying signed out sends nothing more.
       rerender()
       expect(postMessage).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps a sign-out across a Connector reload', () => {
+      const { postMessage, channelId, rerender } = renderConnector()
+      sendFromConnector({ type: 'Load' })
+
+      // A new theme reloads the frame; the session ends before it loads again.
+      rerender({ themeMode: 'dark' })
+      sessionMocks.session = null
+      rerender({ themeMode: 'dark' })
+      sendFromConnector({ type: 'Load', channelId })
+
+      // The reloaded Connector may resume the old session itself, so it is signed out.
+      expect(postMessage).toHaveBeenLastCalledWith(...options(channelId, { token: null }))
     })
 
     it('does not resend options that have not changed', () => {

@@ -742,6 +742,19 @@ describe('QuilttConnector (capacitor vue)', () => {
       expect(postMessage).toHaveBeenCalledTimes(2)
     })
 
+    it('keeps a sign-out across a Connector reload', async () => {
+      const { wrapper, postMessage, channelId } = await mountConnector()
+      await sendFromConnector({ type: 'Load' })
+
+      // A new theme reloads the frame; the session ends before it loads again.
+      await wrapper.setProps({ themeMode: 'dark' })
+      await changeSession(null)
+      await sendFromConnector({ type: 'Load', channelId })
+
+      // The reloaded Connector may resume the old session itself, so it is signed out.
+      expect(postMessage).toHaveBeenLastCalledWith(...options(channelId, { token: null }))
+    })
+
     it('does not resend options that have not changed', async () => {
       const { postMessage } = await mountConnector({ institution: 'institution_test' })
       await sendFromConnector({ type: 'Load' })
