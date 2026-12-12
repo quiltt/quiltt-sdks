@@ -51,12 +51,20 @@ export const useQuilttConnector = (
     callbacksRef.current = options || {}
   })
 
+  // The Connector keeps a session it was handed until it is sent `null`; `undefined`
+  // leaves it signed in. Before any token, `undefined` keeps a sign-in done inside
+  // the Connector.
+  const handedTokenRef = useRef(false)
+
   // Set Session
   // biome-ignore lint/correctness/useExhaustiveDependencies: trigger effects when script status changes too
   useEffect(() => {
     if (typeof Quiltt === 'undefined') return
 
-    Quiltt.authenticate(session?.token)
+    const token = session?.token
+    if (token) handedTokenRef.current = true
+
+    Quiltt.authenticate(token || (handedTokenRef.current ? null : undefined))
   }, [status, session?.token])
 
   // Set Connector

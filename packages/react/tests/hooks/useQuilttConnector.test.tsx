@@ -174,6 +174,65 @@ describe('useQuilttConnector', () => {
       })
     })
 
+    it('should sign the Connector out when the session ends after a token', async () => {
+      const { rerender } = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+
+      // `undefined` would leave the Connector signed in to the old session.
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      rerender()
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+    })
+
+    it('should keep the sign-out when the script loads again', async () => {
+      const { rerender } = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      mockUseScript.mockReturnValue('loading')
+      rerender()
+      vi.clearAllMocks()
+
+      mockUseScript.mockReturnValue('ready')
+      rerender()
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+    })
+
+    it('should hand over the new token after signing back in', async () => {
+      const { rerender } = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      rerender()
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+
+      mockUseQuilttSession.mockReturnValue({ session: { token: 'nextToken' } })
+      rerender()
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith('nextToken')
+      })
+    })
+
     it('should authenticate when script status changes from loading to ready', async () => {
       mockUseScript.mockReturnValue('loading')
 

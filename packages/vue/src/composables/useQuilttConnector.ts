@@ -155,25 +155,29 @@ export const useQuilttConnector = (
     }
   })
 
+  // The Connector keeps a session it was handed until it is sent `null`; `undefined`
+  // leaves it signed in. Before any token, `undefined` keeps a sign-in done inside
+  // the Connector.
+  let handedToken = false
+
+  const authenticate = (token: string | undefined) => {
+    if (typeof Quiltt === 'undefined') return
+
+    if (token) handedToken = true
+    Quiltt.authenticate(token || (handedToken ? null : undefined))
+  }
+
   // Update authentication when session changes
-  watch(
-    () => session.value?.token,
-    (token) => {
-      if (typeof Quiltt !== 'undefined') {
-        Quiltt.authenticate(token)
-      }
-    },
-    { immediate: true }
-  )
+  watch(() => session.value?.token, authenticate, { immediate: true })
 
   // Handle script loaded
   watch(
     isLoaded,
     (loaded) => {
-      if (!loaded || typeof Quiltt === 'undefined') return
+      if (!loaded) return
 
       // Authenticate with current session
-      Quiltt.authenticate(session.value?.token)
+      authenticate(session.value?.token)
     },
     { immediate: true }
   )
