@@ -23,6 +23,7 @@ subprojects {
                 "org.ow2.asm:asm-util:9.11",
                 "com.google.protobuf:protobuf-java:3.25.5",
                 "org.bouncycastle:bcprov-jdk18on:1.87",
+                "org.conscrypt:conscrypt-openjdk-uber:2.10.0",
                 "io.netty:netty-buffer:4.1.142.Final",
                 "io.netty:netty-codec:4.1.142.Final",
                 "io.netty:netty-codec-http:4.1.142.Final",
