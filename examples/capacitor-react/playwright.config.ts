@@ -24,8 +24,9 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         // Use system Chrome with automation flags stripped to avoid Cloudflare bot detection
-        // on the OAuth popup pages used by Mock bank
-        channel: 'chrome',
+        // on the OAuth popup pages used by Mock bank. PLAYWRIGHT_CHANNEL=chromium switches to the
+        // bundled Chromium where system Chrome cannot be installed.
+        channel: process.env.PLAYWRIGHT_CHANNEL ?? 'chrome',
         launchOptions: {
           args: ['--disable-blink-features=AutomationControlled'],
           ignoreDefaultArgs: ['--enable-automation'],

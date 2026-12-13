@@ -63,8 +63,8 @@
 
   - Platform abstraction layer with conditional import (mobile WebView / web JS interop)
   - Lazy-loads Quiltt JS SDK from CDN; detects pre-loaded SDK and skips injection
-  - **Breaking**: introduces `ConnectorSDKEventType` enum — `onEvent` and `onExit` callbacks now carry a typed `ConnectorSDKEventType` instead of a raw string
-  - **Breaking**: removes previously public `connectorId`, `connectionId`, `controller` fields
+  - **Breaking:** introduces `ConnectorSDKEventType` enum — `onEvent` and `onExit` callbacks now carry a typed `ConnectorSDKEventType` instead of a raw string
+  - **Breaking:** removes previously public `connectorId`, `connectionId`, `controller` fields
 
 ## 5.3.0
 
@@ -80,7 +80,7 @@
 
 ### Patch Changes
 
-- [#451](https://github.com/quiltt/quiltt-sdks/pull/451) [`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Fix SDK Release
+- [#451](https://github.com/quiltt/quiltt-sdks/pull/451) [`e8179ce`](https://github.com/quiltt/quiltt-sdks/commit/e8179ce5dd340b0804da1836c97aec62604d91f2) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Document `QuilttConnectorConfiguration`, `ConnectorSDKCallbackMetadata` and the Connector event callback payloads.
 
 ## 5.2.3
 
@@ -88,7 +88,7 @@
 
 ### Patch Changes
 
-- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Trigger manual release
+- [#444](https://github.com/quiltt/quiltt-sdks/pull/444) [`ac582f5`](https://github.com/quiltt/quiltt-sdks/commit/ac582f5313c206765b17ebaacd6d50327130a552) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Internal: re-run the release. No changes to the public API.
 
 ## 5.2.1
 
@@ -96,39 +96,35 @@
 
 - [#436](https://github.com/quiltt/quiltt-sdks/pull/436) [`4062b87`](https://github.com/quiltt/quiltt-sdks/commit/4062b87e6868b253bd2e878a2d64c754ed9dbf41) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Added integration tests across all SDK packages (React, Vue, Capacitor React/Vue, React Native, Android, Flutter, and iOS) and validated consistent connector behavior
 
-## [5.2.0] - 2026-03-04
+## 5.2.0
 
-### Changed
+### Patch Changes
 
-- Move from standalone repo to quiltt/quiltt-sdks
+- Internal: move the package from its standalone repository into this monorepo. No changes to the public API.
 
-## [3.0.3] - 2025-10-14
+## 3.0.3
 
-### Bugfixes
+### Patch Changes
 
 - Fix WebView reloading by initializing controller once
 
-## [3.0.2] - 2025-07-22
+## 3.0.2
 
-### Fixed
+### Patch Changes
 
 - Fixed Finicity OAuth redirect handling by opening shouldRender to all URLs except quilttconnector:// events
 - Aligned URLUtils behavior with iOS SDK for consistent cross-platform experience
 - Resolved WebView white screen issues for Finicity and other providers with unlisted domains
-
-### Changed
-
 - Updated URLUtils.isEncoded() to match iOS behavior (ignores double-encoding detection)
 - Enhanced error handling in URLUtils.smartEncodeURIComponent()
 - Updated Ruby gem dependencies to latest versions
-
-### Documentation
-
 - Added comprehensive deep link configuration guide to README
 - Added troubleshooting section with common OAuth redirect issues
 - Created CONTRIBUTING.md with Flutter-specific development guidelines
 - Added CODE_OF_CONDUCT.md for community guidelines
 
-## [3.0.0] - 2025-01-01
+## 3.0.0
+
+### Major Changes
 
 - Initial release.

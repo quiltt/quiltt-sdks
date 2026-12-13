@@ -18,16 +18,6 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
   pull_request:
-    paths:
-      - 'examples/capacitor-e2e/**'
-      - 'examples/capacitor-react/**'
-      - 'examples/capacitor-vue/**'
-      - 'packages/capacitor/**'
-      - 'packages/react/**'
-      - 'packages/vue/**'
-      - 'packages/core/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
   workflow_dispatch:
 
 concurrency:
@@ -42,8 +32,36 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Capacitor integration changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            examples/capacitor-e2e/**
+            examples/capacitor-react/**
+            examples/capacitor-vue/**
+            packages/capacitor/**
+            packages/react/**
+            packages/vue/**
+            packages/core/**
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+
   test-capacitor:
     name: Capacitor (${{ matrix.variant }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-ubuntu-latest-x64-4x
     timeout-minutes: 30
     strategy:
@@ -68,7 +86,7 @@ jobs:
         working-directory: ${{ matrix.working-directory }}
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -104,6 +122,8 @@ jobs:
   # no live Connector or bank credentials. See examples/capacitor-e2e/README.md.
   native-android:
     name: Native E2E (${{ matrix.app }}, Android)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-ubuntu-latest-x64-4x;nested-virtualization.enabled=true
     timeout-minutes: 45
     strategy:
@@ -136,7 +156,7 @@ jobs:
           java-version: "21"
 
       - name: Cache Gradle
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: |
             ~/.gradle/caches
@@ -223,6 +243,8 @@ jobs:
   # integration job, until Capacitor adopts the scene lifecycle.
   native-ios:
     name: Native E2E (${{ matrix.app }}, iOS)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 45
     strategy:

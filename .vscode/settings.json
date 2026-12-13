@@ -2,7 +2,6 @@
   "search.exclude": {
     ".licenses/**/*": true,
     "**/node_modules/**/*": true,
-    "**/.turbo/**/*": true,
     "**/.next/**/*": true,
     "**/dist/**/*": true,
     "**/*.tsbuildinfo": true

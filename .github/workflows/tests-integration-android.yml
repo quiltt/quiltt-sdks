@@ -7,8 +7,6 @@ on:
     paths:
       - "packages/android/**"
   pull_request:
-    paths:
-      - "packages/android/**"
   workflow_dispatch:
 
 concurrency:
@@ -23,8 +21,28 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Android integration changes
+    runs-on: warp-ubuntu-latest-x64-4x
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.paths.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: paths
+        uses: ./.github/actions/changed-paths
+        with:
+          patterns: |
+            packages/android/**
+
   test-android:
     name: Android Integration Tests
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.matched == 'true') }}
     runs-on: warp-ubuntu-latest-x64-4x;nested-virtualization.enabled=true
     timeout-minutes: 30
     defaults:
@@ -46,7 +64,7 @@ jobs:
           cache-provider: basic
 
       - name: Cache Android SDK components
-        uses: actions/cache@v6
+        uses: WarpBuilds/cache@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: |
             /usr/local/lib/android/sdk/cmake/3.22.1

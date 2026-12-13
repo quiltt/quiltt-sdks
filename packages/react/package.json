@@ -61,28 +61,28 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "bunchee --tsconfig tsconfig.build.json",
-    "clean": "rimraf .turbo dist",
+    "clean": "rimraf dist",
     "dev": "bunchee --watch --tsconfig tsconfig.build.json",
     "lint": "TIMING=1 biome check . --fix",
     "typecheck": "node node_modules/typescript-7/bin/tsc --project tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@apollo/client": "^4.2.2",
+    "@apollo/client": "catalog:",
     "@quiltt/core": "workspace:*",
     "use-debounce": "^10.1.0"
   },
   "devDependencies": {
-    "@types/node": "24.12.2",
-    "@types/react": "19.2.18",
-    "@types/react-dom": "19.2.4",
-    "bunchee": "7.1.0",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "bunchee": "catalog:",
     "graphql": "^16.13.0",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "rimraf": "6.1.4",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "rimraf": "catalog:",
     "rxjs": "^7.8.2",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-7": "npm:typescript@7.0.2"
+    "typescript": "catalog:typescript6",
+    "typescript-7": "catalog:"
   },
   "peerDependencies": {
     "graphql": "^16.0.0",

@@ -1,0 +1,1 @@
+../../.github/instructions/gradle.instructions.md

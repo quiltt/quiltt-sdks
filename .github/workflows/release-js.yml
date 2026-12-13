@@ -106,3 +106,37 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # The action above only pushes tags (and creates the GitHub Releases that
+      # release-mobile.yml hangs off) for the `New tag: <name>@<version>` lines
+      # printed by the publish script. When those lines go missing the release
+      # still reports success: npm receives the packages, no tag is pushed, and
+      # no mobile or Flutter release starts — which is exactly how 6.3.2
+      # shipped. Re-assert the tag here, on every branch the action can take, so
+      # a silent skip fails this run instead of being discovered later.
+      #
+      # The version-PR branch is the one exception. There the action runs
+      # `pnpm run version`, commits the bumped manifests and returns without
+      # publishing, so the version read below is one nothing has tagged yet and
+      # `git ls-remote` would fail a run that did nothing wrong. `hasChangesets`
+      # is 'true' exactly on that path — the action skips `publish` whenever
+      # there is something to version — and 'false' on publish and tag-repair
+      # runs, including the 6.3.2 case where npm received the packages but no
+      # `New tag:` line was printed.
+      #
+      # This deliberately only checks: a repair here would be a second
+      # implementation of `changeset tag` that runs only when the pipeline is
+      # already broken, and would turn a loud defect back into a green run.
+      - name: Verify the release tag was pushed
+        if: steps.changesets.outputs.hasChangesets != 'true'
+        run: |
+          VERSION=$(node -p "require('./packages/core/package.json').version")
+          if git ls-remote --exit-code --tags origin "refs/tags/@quiltt/core@$VERSION" >/dev/null; then
+            echo "@quiltt/core@$VERSION is tagged on origin."
+          else
+            echo "ERROR: @quiltt/core@$VERSION is not tagged on origin, so release-mobile.yml"
+            echo "ERROR: and release-flutter.yml will not run for this release."
+            echo "ERROR: check that scripts/publish-packages.ts still prints the"
+            echo "ERROR: 'New tag: <name>@<version>' lines changesets/action pushes tags from."
+            exit 1
+          fi
