@@ -2,7 +2,10 @@ package app.quiltt.connector
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -80,9 +83,18 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
         this.loadUrl(url, headers)
     }
 
-    /** Hands a new session token, or null to sign out, to the loaded Connector. */
+    /**
+     * Hands a new session token, or null to sign out, to the loaded Connector. Safe to call
+     * from any thread.
+     */
     fun authenticate(token: String?) {
-        client?.authenticate(token)
+        // WebView only accepts calls on its UI thread, and apps may refresh a token from a
+        // background callback.
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            client?.authenticate(token)
+        } else {
+            Handler(Looper.getMainLooper()).post { client?.authenticate(token) }
+        }
     }
 }
 
@@ -117,6 +129,13 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
     fun authenticate(token: String?) {
         this.token = token
         if (loaded) initInjectJavaScript()
+    }
+
+    override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+        super.onPageStarted(view, url, favicon)
+        // The new document may not be listening yet, and the options script would record
+        // a message it missed as delivered, so changes wait for that document's Load.
+        loaded = false
     }
     
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
