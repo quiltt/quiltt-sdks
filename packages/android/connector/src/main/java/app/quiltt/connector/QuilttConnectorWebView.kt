@@ -24,6 +24,9 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
     // a newer one has been made: the latest call always wins.
     private val authenticateCalls = AtomicInteger()
 
+    // An explicit sign-out before any Connector page exists still applies to the first one.
+    private var signOutRequested = false
+
     init {
         visibility = View.VISIBLE
         layoutParams = LayoutParams(MATCH_PARENT, MATCH_PARENT)
@@ -50,7 +53,7 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
             onExitSuccess = onExitSuccess,
             onExitAbort = onExitAbort,
             onExitError = onExitError,
-            handedToken = client?.hasHandedToken ?: false,
+            handedToken = (client?.hasHandedToken ?: false) || signOutRequested,
         )
         val client = QuilttConnectorWebViewClient(clientParams)
         this.client = client
@@ -97,11 +100,15 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
         // WebView only accepts calls on its UI thread, and apps may refresh a token from a
         // background callback.
         val call = authenticateCalls.incrementAndGet()
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        val apply = {
+            if (token == null) signOutRequested = true
             client?.authenticate(token)
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            apply()
         } else {
             mainHandler.post {
-                if (authenticateCalls.get() == call) client?.authenticate(token)
+                if (authenticateCalls.get() == call) apply()
             }
         }
     }
@@ -117,7 +124,7 @@ data class QuilttConnectorWebViewClientParams(
     val onExitSuccess: ConnectorSDKOnExitSuccessCallback? = null,
     val onExitAbort: ConnectorSDKOnExitAbortCallback? = null,
     val onExitError: ConnectorSDKOnExitErrorCallback? = null,
-    /** Whether an earlier document was handed a token the Connector may still hold. */
+    /** Whether the Connector may hold a session it must be told to sign out of. */
     val handedToken: Boolean = false,
 )
 
@@ -131,13 +138,17 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
     private var loaded = false
 
     // Outlives documents: once handed a token, the Connector may resume that session on
-    // its own, so a later document without a session still has to sign it out.
+    // its own, so a later document without a session still has to sign it out. An explicit
+    // sign-out counts too: the session may be one the user started inside the Connector.
     private var handedToken = params.handedToken
     internal val hasHandedToken: Boolean get() = handedToken
 
     fun authenticate(token: String?) {
         this.token = token
-        if (loaded) initInjectJavaScript()
+        if (token == null) handedToken = true
+        // An explicit call is delivered even if the page already has the same options:
+        // the session may have changed inside the Connector since.
+        if (loaded) initInjectJavaScript(repeat = true)
     }
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -222,7 +233,7 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
         }
     }
     
-    private fun initInjectJavaScript() {
+    private fun initInjectJavaScript(repeat: Boolean = false) {
         val connectorId = params.config.connectorId
         val currentToken = token
         if (currentToken != null) handedToken = true
@@ -244,8 +255,9 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
 
         // The script runs in whichever document is on screen, so it refuses to hand the
         // session to anything but the Connector origin. Each message remounts the
-        // Connector, so a document only hears about options it does not have yet.
+        // Connector, so a repeated Load only hears about options it does not have yet.
         val origin = JSONObject.quote("https://$connectorId.quiltt.app")
+        val skipRepeat = if (repeat) "false" else "window.__quilttOptions === serialized"
         val script = """
             (function () {
               if (window.location.origin !== $origin) {
@@ -253,7 +265,7 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
               }
               var options = $options;
               var serialized = JSON.stringify(options);
-              if (window.__quilttOptions === serialized) {
+              if ($skipRepeat) {
                 return;
               }
               window.__quilttOptions = serialized;

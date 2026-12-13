@@ -433,6 +433,50 @@ class QuilttConnectorWebViewTest {
     }
 
     @Test
+    fun authenticate_withNullBeforeAnyToken_signsOutTheConnectorsOwnSession() {
+        val webView = loadedClient(token = null)
+        assertFalse(lastScript(webView).contains("\"token\""))
+
+        // The user signed in through the Connector itself, then the app signed out.
+        webView.authenticate(null)
+
+        assertTrue(lastScript(webView).contains("\"token\":null"))
+    }
+
+    @Test
+    fun authenticate_withNullBeforeConnect_signsOutOnLoad() {
+        val webView = QuilttConnectorWebView(RuntimeEnvironment.getApplication())
+        webView.authenticate(null)
+
+        webView.load(
+            token = null,
+            config = QuilttConnectorConnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+            ),
+        )
+        sendLoad(webView)
+
+        assertTrue(lastScript(webView).contains("\"token\":null"))
+    }
+
+    @Test
+    fun optionsScript_repeatsAnExplicitSignOut() = withPages { newPage ->
+        val webView = loadedClient()
+        webView.authenticate(null)
+        val first = lastScript(webView)
+        webView.authenticate(null)
+        val second = lastScript(webView)
+
+        val page = newPage(connectorOrigin)
+        page.run(first)
+        page.run(second)
+
+        // The user may have signed in through the Connector in between.
+        assertEquals(2, page.posted.size)
+    }
+
+    @Test
     fun optionsScript_aFreshPageGetsTheOptionsAgain() = withPages { newPage ->
         val script = lastScript(loadedClient())
 
