@@ -2046,20 +2046,47 @@ describe('QuilttConnector', () => {
         sessionMocks.current = { token: 'test-token' }
       })
 
-      const loadConnector = async (props: Record<string, unknown> = {}) => {
+      const loadConnector = async (
+        props: Record<string, unknown> = {},
+        handshake: 'trusted' | 'held' = 'trusted'
+      ) => {
         const onLoad = vi.fn()
         const view = render(<QuilttConnector {...defaultProps} {...props} onLoad={onLoad} />)
 
         await waitForWebView()
         const injectJavaScript = setWebViewRef()
 
-        act(() => {
-          capturedWebViewProps.onShouldStartLoadWithRequest({
-            url: 'quilttconnector://Load?connectorId=test-connector',
-            isTopFrame: true,
-            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
+        if (handshake === 'trusted') {
+          act(() => {
+            capturedWebViewProps.onShouldStartLoadWithRequest({
+              url: 'quilttconnector://Load?connectorId=test-connector',
+              isTopFrame: true,
+              mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
+            })
           })
-        })
+        } else {
+          // Android names no sender, so a Load during the navigation waits for the commit.
+          act(() => {
+            capturedWebViewProps.onLoadStart({ nativeEvent: { url: CONNECTOR_DOCUMENT_URL } })
+          })
+          act(() => {
+            capturedWebViewProps.onShouldStartLoadWithRequest({
+              url: 'quilttconnector://Load?connectorId=test-connector',
+            })
+          })
+          act(() => {
+            capturedWebViewProps.onLoadEnd({
+              nativeEvent: {
+                url: CONNECTOR_DOCUMENT_URL,
+                loading: false,
+                title: '',
+                canGoBack: false,
+                canGoForward: false,
+                lockIdentifier: 0,
+              },
+            })
+          })
+        }
         await waitFor(() => expect(onLoad).toHaveBeenCalled())
 
         // One Connector document, shared by every script injected into it.
@@ -2198,6 +2225,41 @@ describe('QuilttConnector', () => {
         expect(deliver().at(-1)).toEqual(
           expect.objectContaining({ token: 'test-token', institution: 'institution_next' })
         )
+      })
+
+      it('keeps sending updates after a handshake held for the commit', async () => {
+        const { deliver, rerender } = await loadConnector({}, 'held')
+        expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: 'test-token' }))
+
+        sessionMocks.current = null
+        rerender()
+
+        expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
+      })
+
+      it('waits for the Load of a document that starts loading', async () => {
+        const { deliver, rerender, injectJavaScript } = await loadConnector()
+        deliver()
+        const sent = optionsScripts(injectJavaScript).length
+
+        // The new document's listener may not be ready, and a message it misses would
+        // still be recorded as delivered.
+        act(() => {
+          capturedWebViewProps.onLoadStart({ nativeEvent: { url: CONNECTOR_DOCUMENT_URL } })
+        })
+        sessionMocks.current = { token: 'rotated_token' }
+        rerender()
+        expect(optionsScripts(injectJavaScript)).toHaveLength(sent)
+
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest({
+            url: 'quilttconnector://Load?connectorId=test-connector',
+            isTopFrame: true,
+            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
+          })
+        })
+        await waitFor(() => expect(optionsScripts(injectJavaScript).length).toBe(sent + 1))
+        expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: 'rotated_token' }))
       })
 
       it('sends nothing before the Connector loads', async () => {

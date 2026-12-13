@@ -346,6 +346,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const startupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const handshakeRef = useRef(false)
     const loadedRef = useRef(false)
+    // Whether the document on screen is a Connector that has been sent its options, so
+    // later changes can go straight to it. Kept apart from `loadedRef`, which a held
+    // handshake leaves unset to keep startup failure detection armed.
+    const optionsReadyRef = useRef(false)
     // Outlives documents: once handed a token, the Connector may resume that session on
     // its own, so a later document without a session still has to sign it out.
     const handedTokenRef = useRef(false)
@@ -570,7 +574,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
 
     // Keep a loaded Connector in step with the session and props.
     useEffect(() => {
-      if (loadedRef.current) initInjectedJavaScript()
+      if (optionsReadyRef.current) initInjectedJavaScript()
     }, [initInjectedJavaScript])
 
     const isQuilttEvent = useCallback((url: URL) => url.protocol === 'quilttconnector:', [])
@@ -613,6 +617,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       // in flight, so its sender cannot be trusted until the load settles.
       navigationInFlightRef.current = true
       pendingLoadMetadataRef.current = null
+      // A new document may not be listening yet, and the options script would record a
+      // message it missed as delivered, so changes wait for that document's Load.
+      optionsReadyRef.current = false
     }, [])
 
     const onLoadEnd = useCallback(
@@ -646,6 +653,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
             setStartupFailure(null)
             // No-op in a document that already received its options.
             initInjectedJavaScript()
+            optionsReadyRef.current = true
             onEvent?.(ConnectorSDKEventType.Load, pending)
             onLoad?.(pending)
           }
@@ -729,6 +737,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       exitNotifiedRef.current = false
       handshakeRef.current = false
       loadedRef.current = false
+      optionsReadyRef.current = false
       setStartupResolved(false)
       setStartupFailure(null)
       setWebViewKey((key) => key + 1)
@@ -878,6 +887,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
               loadedRef.current = true
               setStartupFailure(null)
               initInjectedJavaScript()
+              optionsReadyRef.current = true
               onEvent?.(ConnectorSDKEventType.Load, metadata)
               onLoad?.(metadata)
               break
@@ -1075,6 +1085,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       clearStartupTimer()
       handshakeRef.current = false
       loadedRef.current = false
+      optionsReadyRef.current = false
       failureNotifiedRef.current = false
       exitNotifiedRef.current = false
       navigationInFlightRef.current = false
