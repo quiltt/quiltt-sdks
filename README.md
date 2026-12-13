@@ -189,6 +189,8 @@ pnpm run check:packages
 pnpm run check:agents
 ```
 
+`check:packages` skips `examples/`: those apps are pinned by their own frameworks (Expo, Next.js, Nuxt) rather than released with the SDKs.
+
 ## Contributing
 
 We welcome contributions from developers at all skill levels. Whether you're reporting bugs, proposing features, or contributing code, your involvement drives the improvement of these projects.

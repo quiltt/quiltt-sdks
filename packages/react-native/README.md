@@ -11,28 +11,39 @@ For general project information and contributing guidelines, see the [main repos
 
 ## Installation
 
-`@quiltt/react-native` expects `react`, `react-native`, `react-native-webview`, `react-native-safe-area-context`, `base-64` and `react-native-url-polyfill` as peer dependencies.
+`@quiltt/react-native` depends on `react` and `react-native`, and expects `react-native-webview` and `react-native-safe-area-context` as peer dependencies. Both peers contain native code, so your app must list them in its own `package.json` for autolinking to pick them up.
+
+Most apps already have `react-native-safe-area-context` (React Navigation requires it), so in practice most apps only need to add `react-native-webview`.
+
+### Expo
+
+```shell
+npx expo install @quiltt/react-native react-native-webview react-native-safe-area-context
+```
+
+When using `pnpm` in an Expo app, add `node-linker=hoisted` to your `.npmrc` first.
+
+### Bare React Native
 
 With `npm`:
 
 ```shell
-npm install base-64 react-native-webview react-native-safe-area-context react-native-url-polyfill
-npm install @quiltt/react-native
+npm install @quiltt/react-native react-native-webview react-native-safe-area-context
+cd ios && pod install
 ```
 
 With `yarn`:
 
 ```shell
-yarn add base-64 react-native-webview react-native-safe-area-context react-native-url-polyfill
-yarn add @quiltt/react-native
+yarn add @quiltt/react-native react-native-webview react-native-safe-area-context
+cd ios && pod install
 ```
 
 With `pnpm`:
 
 ```shell
-# Make sure to add `node-linker=hoisted` to your `.npmrc` when using pnpm in an Expo app.
-$ pnpm add base-64 react-native-webview react-native-safe-area-context react-native-url-polyfill
-$ pnpm add @quiltt/react-native
+pnpm add @quiltt/react-native react-native-webview react-native-safe-area-context
+cd ios && pod install
 ```
 
 ## Documentation
