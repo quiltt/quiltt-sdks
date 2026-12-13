@@ -19,7 +19,9 @@ class ConnectorOptionsSender {
   bool _loaded = false;
 
   // Outlives pages: once handed a token, the Connector may resume that session
-  // on its own, so a later page without a session still has to sign it out.
+  // on its own, so a later page without a session still has to sign it out. An
+  // explicit sign-out counts too: the session may be one the user started
+  // inside the Connector.
   bool _handedToken = false;
 
   /// Prepares the options for a Connector page that is about to load.
@@ -44,10 +46,13 @@ class ConnectorOptionsSender {
 
   /// Sets the session token, and updates the Connector if it has loaded.
   ///
-  /// Passing null after a token signs the Connector out.
+  /// Passing null signs the Connector out.
   Future<void> authenticate(String? token) async {
     _token = token;
-    if (_loaded) await _send();
+    if (token == null) _handedToken = true;
+    // Delivered even if the page already has the same options: the session may
+    // have changed inside the Connector since.
+    if (_loaded) await _send(repeat: true);
   }
 
   /// Marks the Connector page as gone, so later changes wait for the next `Load`.
@@ -59,7 +64,7 @@ class ConnectorOptionsSender {
     _loaded = false;
   }
 
-  Future<void> _send() async {
+  Future<void> _send({bool repeat = false}) async {
     final connectorId = _connectorId;
     if (connectorId == null) return;
     final options = buildConnectorOptions(
@@ -70,7 +75,9 @@ class ConnectorOptionsSender {
       institution: _institution,
     );
     if (_token != null) _handedToken = true;
-    await runJavaScript(buildConnectorOptionsScript(connectorId, options));
+    await runJavaScript(
+      buildConnectorOptionsScript(connectorId, options, repeat: repeat),
+    );
   }
 }
 
@@ -100,14 +107,16 @@ Map<String, Object?> buildConnectorOptions({
 ///
 /// The script runs in whichever page is on screen, so it refuses to hand the
 /// session to anything but the Connector origin. Each message remounts the
-/// Connector, so a page only hears about options it does not have yet. JSON
-/// keeps any quote in a value from breaking out of the script.
+/// Connector, so unless [repeat] is set, a page only hears about options it does
+/// not have yet. JSON keeps any quote in a value from breaking out of the script.
 String buildConnectorOptionsScript(
   String connectorId,
-  Map<String, Object?> options,
-) {
+  Map<String, Object?> options, {
+  bool repeat = false,
+}) {
   final origin = jsonEncode('https://$connectorId.quiltt.app');
   final json = jsonEncode(options);
+  final skip = repeat ? 'false' : 'window.__quilttOptions === serialized';
   return '''
 (function () {
   if (window.location.origin !== $origin) {
@@ -115,7 +124,7 @@ String buildConnectorOptionsScript(
   }
   var options = $json;
   var serialized = JSON.stringify(options);
-  if (window.__quilttOptions === serialized) {
+  if ($skip) {
     return;
   }
   window.__quilttOptions = serialized;

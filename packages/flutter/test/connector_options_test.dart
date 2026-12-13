@@ -184,6 +184,47 @@ void main() {
       expect(optionsIn(scripts.last)['token'], 'next-token');
     });
 
+    test('signs out a session the Connector started itself', () async {
+      sender.start(connectorId: 'test-connector');
+      await sender.load();
+      expect(optionsIn(scripts.last).containsKey('token'), isFalse);
+
+      await sender.authenticate(null);
+
+      final options = optionsIn(scripts.last);
+      expect(options.containsKey('token'), isTrue);
+      expect(options['token'], isNull);
+    });
+
+    test('applies a sign-out made before the Connector opens', () async {
+      await sender.authenticate(null);
+      sender.start(connectorId: 'test-connector');
+      await sender.load();
+
+      final options = optionsIn(scripts.last);
+      expect(options.containsKey('token'), isTrue);
+      expect(options['token'], isNull);
+    });
+
+    test('delivers a repeated sign-out, but not a repeated Load', () async {
+      sender.start(connectorId: 'test-connector', token: 'test-token');
+      await sender.load();
+      await sender.load();
+      await sender.authenticate(null);
+      await sender.authenticate(null);
+
+      // The user may have signed in through the Connector between sign-outs.
+      expect(scripts[1], contains('window.__quilttOptions === serialized'));
+      expect(
+        scripts[2],
+        isNot(contains('window.__quilttOptions === serialized')),
+      );
+      expect(
+        scripts[3],
+        isNot(contains('window.__quilttOptions === serialized')),
+      );
+    });
+
     test('waits for the Load of a page that starts loading', () async {
       sender.start(
         connectorId: 'test-connector',
