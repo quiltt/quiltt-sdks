@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { Capacitor } from '@capacitor/core'
-import { QuilttButton, QuilttConnector } from '@quiltt/capacitor/vue'
+import { QuilttButton, QuilttConnector, useQuilttSession } from '@quiltt/capacitor/vue'
 
 import { mountPopupProbe } from '../../capacitor-e2e/harness/popupProbe'
 
@@ -21,6 +21,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => unmountPopupProbe?.())
+
+// Ending the session signs the Connector out as well.
+const { session, forgetSession } = useQuilttSession()
 
 const events = ref<string[]>([])
 
@@ -55,6 +58,13 @@ const addEvent = (message: string) => {
         >
           Connect Account
         </QuilttButton>
+      </div>
+
+      <div class="panel">
+        <h2>Session</h2>
+        <button type="button" class="launch-button" :disabled="!session" @click="forgetSession()">
+          Sign out
+        </button>
       </div>
 
       <div class="panel connector-panel">

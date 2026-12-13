@@ -123,15 +123,15 @@ jobs:
             TOKEN=$(echo "$RESPONSE" | jq -r '.token // empty')
           fi
           if [ -z "$TOKEN" ]; then
-            echo "Warning: no session token issued; the session token test will be skipped"
+            echo "Warning: no session token issued; the session tests will be skipped"
           else
             echo "::add-mask::$TOKEN"
           fi
           echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
 
-      - name: Run session token test
+      - name: Run session tests
         if: steps.auth.outputs.token != ''
-        run: pnpm exec playwright test --project=e2e-chromium e2e/session-token.spec.ts
+        run: pnpm exec playwright test --project=e2e-chromium --grep @session
         working-directory: ${{ matrix.working-directory }}
         env:
           VITE_QUILTT_CONNECTOR_ID: ${{ secrets.QUILTT_CONNECTOR_ID }}
