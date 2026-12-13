@@ -89,9 +89,9 @@ describe('useQuilttConnector', () => {
     })
     mockUseScript.mockReturnValue('ready')
 
-    // Ensure Quiltt is defined
+    // A fresh SDK object per test, since the hook remembers which SDK it handed a token
     Object.defineProperty(globalThis, 'Quiltt', {
-      value: globalQuiltt,
+      value: { ...globalQuiltt },
       writable: true,
       configurable: true,
     })
@@ -230,6 +230,24 @@ describe('useQuilttConnector', () => {
 
       await waitFor(() => {
         expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith('nextToken')
+      })
+    })
+
+    it('should sign out a token handed over by an earlier hook', async () => {
+      const first = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+      first.unmount()
+
+      // The session ends while no hook is mounted, but the global SDK still holds the token.
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      renderHook(() => useQuilttConnector('mockConnectorId'), { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
       })
     })
 

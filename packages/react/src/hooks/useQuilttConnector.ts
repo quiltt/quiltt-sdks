@@ -18,6 +18,11 @@ import { useMountEffect } from './helpers/useMountEffect'
 
 declare const Quiltt: ConnectorSDK
 
+// The Connector keeps a session it was handed until it is sent `null`; `undefined`
+// leaves it signed in. The SDK is a page-wide global that outlives any one hook, so
+// the record of handing it a token lives as long as the SDK does.
+const sdksHandedToken = new WeakSet<ConnectorSDK>()
+
 export const useQuilttConnector = (
   connectorId?: string,
   options?: ConnectorSDKConnectorOptions
@@ -51,20 +56,16 @@ export const useQuilttConnector = (
     callbacksRef.current = options || {}
   })
 
-  // The Connector keeps a session it was handed until it is sent `null`; `undefined`
-  // leaves it signed in. Before any token, `undefined` keeps a sign-in done inside
-  // the Connector.
-  const handedTokenRef = useRef(false)
-
   // Set Session
   // biome-ignore lint/correctness/useExhaustiveDependencies: trigger effects when script status changes too
   useEffect(() => {
     if (typeof Quiltt === 'undefined') return
 
+    // Before any token, `undefined` keeps a sign-in done inside the Connector.
     const token = session?.token
-    if (token) handedTokenRef.current = true
+    if (token) sdksHandedToken.add(Quiltt)
 
-    Quiltt.authenticate(token || (handedTokenRef.current ? null : undefined))
+    Quiltt.authenticate(token || (sdksHandedToken.has(Quiltt) ? null : undefined))
   }, [status, session?.token])
 
   // Set Connector

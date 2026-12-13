@@ -249,6 +249,20 @@ describe('useQuilttConnector', () => {
       unmount()
     })
 
+    it('signs out a token handed over by an earlier component', async () => {
+      const quiltt = installQuiltt()
+      const first = mountComposable(() => useQuilttConnector())
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith('session_token')
+      first.unmount()
+
+      // The session ends while nothing is mounted, but the global SDK still holds the token.
+      sessionRef.value = null
+      const { unmount } = mountComposable(() => useQuilttConnector())
+
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith(null)
+      unmount()
+    })
+
     it('hands over the new token after signing back in', async () => {
       const quiltt = installQuiltt()
       const { unmount } = mountComposable(() => useQuilttConnector())

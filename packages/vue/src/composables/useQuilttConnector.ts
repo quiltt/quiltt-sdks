@@ -40,6 +40,11 @@ import { useQuilttSession } from './useQuilttSession'
 
 declare const Quiltt: ConnectorSDK
 
+// The Connector keeps a session it was handed until it is sent `null`; `undefined`
+// leaves it signed in. The SDK is a page-wide global that outlives any one component,
+// so the record of handing it a token lives as long as the SDK does.
+const sdksHandedToken = new WeakSet<ConnectorSDK>()
+
 export interface UseQuilttConnectorOptions extends ConnectorSDKCallbacks {
   connectionId?: MaybeRefOrGetter<string | undefined>
   institution?: MaybeRefOrGetter<string | undefined>
@@ -155,16 +160,12 @@ export const useQuilttConnector = (
     }
   })
 
-  // The Connector keeps a session it was handed until it is sent `null`; `undefined`
-  // leaves it signed in. Before any token, `undefined` keeps a sign-in done inside
-  // the Connector.
-  let handedToken = false
-
+  // Before any token, `undefined` keeps a sign-in done inside the Connector.
   const authenticate = (token: string | undefined) => {
     if (typeof Quiltt === 'undefined') return
 
-    if (token) handedToken = true
-    Quiltt.authenticate(token || (handedToken ? null : undefined))
+    if (token) sdksHandedToken.add(Quiltt)
+    Quiltt.authenticate(token || (sdksHandedToken.has(Quiltt) ? null : undefined))
   }
 
   // Update authentication when session changes
