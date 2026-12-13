@@ -13,10 +13,16 @@ import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 
 class QuilttConnectorWebView(context: Context) : WebView(context) {
     private var client: QuilttConnectorWebViewClient? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Bumped on every call, so an update queued from a background thread is dropped once
+    // a newer one has been made: the latest call always wins.
+    private val authenticateCalls = AtomicInteger()
 
     init {
         visibility = View.VISIBLE
@@ -90,10 +96,13 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
     fun authenticate(token: String?) {
         // WebView only accepts calls on its UI thread, and apps may refresh a token from a
         // background callback.
+        val call = authenticateCalls.incrementAndGet()
         if (Looper.myLooper() == Looper.getMainLooper()) {
             client?.authenticate(token)
         } else {
-            Handler(Looper.getMainLooper()).post { client?.authenticate(token) }
+            mainHandler.post {
+                if (authenticateCalls.get() == call) client?.authenticate(token)
+            }
         }
     }
 }

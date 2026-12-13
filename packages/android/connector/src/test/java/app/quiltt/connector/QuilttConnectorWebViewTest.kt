@@ -316,6 +316,20 @@ class QuilttConnectorWebViewTest {
     }
 
     @Test
+    fun authenticate_queuedFromABackgroundThread_doesNotUndoALaterCall() {
+        val webView = loadedClient()
+
+        val worker = Thread { webView.authenticate("old-token") }
+        worker.start()
+        worker.join()
+        // A sign-out on the UI thread runs before the queued background update.
+        webView.authenticate(null)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(lastScript(webView).contains("\"token\":null"))
+    }
+
+    @Test
     fun pageStarted_holdsChangesUntilTheNewDocumentLoads() {
         val webView = loadedClient()
         val sent = lastScript(webView)
