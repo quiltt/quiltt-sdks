@@ -114,9 +114,13 @@ export const useQuilttConnector = (
   const getAppLauncherUri = (): string | undefined => toValue(options?.appLauncherUrl)
 
   const session = ref<Maybe<QuilttJWT | undefined>>()
+  // Without the plugin this component cannot see the session, so an empty one says
+  // nothing about whether the user signed out.
+  let canSeeSession = false
 
   try {
     const quilttSession = useQuilttSession()
+    canSeeSession = true
     session.value = quilttSession.session.value
 
     watch(
@@ -162,7 +166,7 @@ export const useQuilttConnector = (
 
   // Before any token, `undefined` keeps a sign-in done inside the Connector.
   const authenticate = (token: string | undefined) => {
-    if (typeof Quiltt === 'undefined') return
+    if (typeof Quiltt === 'undefined' || !canSeeSession) return
 
     if (token) sdksHandedToken.add(Quiltt)
     Quiltt.authenticate(token || (sdksHandedToken.has(Quiltt) ? null : undefined))

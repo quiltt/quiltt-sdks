@@ -204,10 +204,31 @@ describe('useQuilttConnector', () => {
       expect.stringContaining('QuilttPlugin not found in the current app context'),
       expect.any(Error)
     )
-    expect((globalThis as any).Quiltt.authenticate).toHaveBeenCalledWith(undefined)
+    expect((globalThis as any).Quiltt.authenticate).not.toHaveBeenCalled()
     expect(connector.open).toHaveBeenCalledTimes(1)
 
     unmount()
+    consoleWarnSpy.mockRestore()
+    delete (globalThis as any).Quiltt
+  })
+
+  it('leaves the shared session alone without the plugin context', async () => {
+    const quiltt = { authenticate: vi.fn(), connect: vi.fn(), reconnect: vi.fn() }
+    ;(globalThis as any).Quiltt = quiltt
+    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const signedIn = mountComposable(() => useQuilttConnector())
+    expect(quiltt.authenticate).toHaveBeenLastCalledWith('session_token')
+
+    // A component that cannot see the session must not sign out the one that can.
+    flags.throwMissingPlugin = true
+    const blind = mountComposable(() => useQuilttConnector())
+    await nextTick()
+
+    expect(quiltt.authenticate).toHaveBeenCalledTimes(1)
+
+    blind.unmount()
+    signedIn.unmount()
     consoleWarnSpy.mockRestore()
     delete (globalThis as any).Quiltt
   })
