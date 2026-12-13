@@ -6,6 +6,9 @@ useHead({
 
 <template>
   <main>
+    <div class="session">
+      <TestSignOutButton />
+    </div>
     <div class="launchers">
       <h1 class="heading">Modal launchers</h1>
       <TestHtmlLauncher />
