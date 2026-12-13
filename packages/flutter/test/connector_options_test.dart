@@ -160,7 +160,7 @@ void main() {
     test('keeps a sign-out across a new page', () async {
       sender.start(connectorId: 'test-connector', token: 'test-token');
       await sender.load();
-      sender.close();
+      sender.unload();
 
       // The next page may resume the session the last one was handed.
       sender.start(connectorId: 'test-connector');
@@ -174,7 +174,7 @@ void main() {
     test('waits for the next Load after the Connector closes', () async {
       sender.start(connectorId: 'test-connector', token: 'test-token');
       await sender.load();
-      sender.close();
+      sender.unload();
 
       await sender.authenticate('next-token');
       expect(scripts, hasLength(1));
@@ -182,6 +182,25 @@ void main() {
       sender.start(connectorId: 'test-connector', token: 'next-token');
       await sender.load();
       expect(optionsIn(scripts.last)['token'], 'next-token');
+    });
+
+    test('waits for the Load of a page that starts loading', () async {
+      sender.start(
+        connectorId: 'test-connector',
+        token: 'test-token',
+        connectionId: 'connection_reconnect',
+      );
+      await sender.load();
+
+      // The new page may not be listening yet, so a message now could be missed.
+      sender.unload();
+      await sender.authenticate('next-token');
+      expect(scripts, hasLength(1));
+
+      await sender.load();
+      final options = optionsIn(scripts.last);
+      expect(options['token'], 'next-token');
+      expect(options['connectionId'], 'connection_reconnect');
     });
 
     test('sends a reconnect its own options after a connect', () async {

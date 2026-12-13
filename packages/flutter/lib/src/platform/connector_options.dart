@@ -50,8 +50,12 @@ class ConnectorOptionsSender {
     if (_loaded) await _send();
   }
 
-  /// Marks the Connector page as closed, so later tokens wait for a `Load`.
-  void close() {
+  /// Marks the Connector page as gone, so later changes wait for the next `Load`.
+  ///
+  /// Call it when the Connector closes and when a new page starts loading: that page
+  /// may not be listening yet, and the script would record a message it missed as
+  /// delivered.
+  void unload() {
     _loaded = false;
   }
 

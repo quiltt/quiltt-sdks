@@ -145,6 +145,9 @@ class _WebViewPage {
     this.controller = controller;
     this.options = options;
     this.context = context;
+    // Each launch loads a fresh page, whose Load hands over this launch's options. A
+    // page left open by a system back gesture would never send another Load.
+    _isInitialized = false;
     this.config = config;
     this.onEvent = onEvent;
     this.onExit = onExit;
@@ -155,7 +158,7 @@ class _WebViewPage {
 
   void _closeWebView() {
     if (Navigator.canPop(context)) {
-      options.close();
+      options.unload();
       controller.clearLocalStorage();
       Navigator.pop(context);
       _isInitialized = false; // Reset initialization state
@@ -315,7 +318,7 @@ class _WebViewPage {
       ..setNavigationDelegate(
         NavigationDelegate(
           onProgress: (int progress) {},
-          onPageStarted: (String url) {},
+          onPageStarted: (String url) => options.unload(),
           onPageFinished: (String url) {},
           onWebResourceError: (WebResourceError error) {},
           onNavigationRequest: (NavigationRequest request) async {
@@ -388,8 +391,14 @@ class _WebViewPage {
       _isInitialized = true;
     }
 
-    return Scaffold(
-      body: SafeArea(child: WebViewWidget(controller: controller)),
+    return PopScope(
+      // A system back gesture closes the Connector without an exit event.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) options.unload();
+      },
+      child: Scaffold(
+        body: SafeArea(child: WebViewWidget(controller: controller)),
+      ),
     );
   }
 }
