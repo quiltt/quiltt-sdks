@@ -638,24 +638,24 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           // (a redirect chain back to the Connector) could not be told apart
           // from a forgery until now. Only a Load is ever held: an exit is the
           // one thing a page cannot be given the benefit of the doubt about.
-          if (
-            pending &&
-            isConnectorDocumentUrl(committedDocumentUrlRef.current ?? undefined) &&
-            !loadedRef.current
-          ) {
-            // A held handshake cannot prove the Connector booted, only that it
-            // committed, so it stops the timeout without marking the document
-            // loaded: the error handlers and the failure report stay armed.
-            // The committed document does clear a timeout screen, which would
-            // otherwise keep covering a Connector that just finished loading.
-            clearStartupTimer()
-            setStartupResolved(true)
-            setStartupFailure(null)
-            // No-op in a document that already received its options.
+          if (pending && isConnectorDocumentUrl(committedDocumentUrlRef.current ?? undefined)) {
+            // No-op in a document that already received its options. Readiness
+            // belongs to this document, whether or not an earlier one loaded.
             initInjectedJavaScript()
             optionsReadyRef.current = true
-            onEvent?.(ConnectorSDKEventType.Load, pending)
-            onLoad?.(pending)
+
+            if (!loadedRef.current) {
+              // A held handshake cannot prove the Connector booted, only that it
+              // committed, so it stops the timeout without marking the document
+              // loaded: the error handlers and the failure report stay armed.
+              // The committed document does clear a timeout screen, which would
+              // otherwise keep covering a Connector that just finished loading.
+              clearStartupTimer()
+              setStartupResolved(true)
+              setStartupFailure(null)
+              onEvent?.(ConnectorSDKEventType.Load, pending)
+              onLoad?.(pending)
+            }
           }
         }
 

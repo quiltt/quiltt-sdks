@@ -2237,6 +2237,38 @@ describe('QuilttConnector', () => {
         expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
       })
 
+      it('keeps sending updates after a held handshake in a later document', async () => {
+        const { deliver, rerender } = await loadConnector()
+        deliver()
+
+        // A second document whose Load arrives before its navigation settles.
+        act(() => {
+          capturedWebViewProps.onLoadStart({ nativeEvent: { url: CONNECTOR_DOCUMENT_URL } })
+        })
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest({
+            url: 'quilttconnector://Load?connectorId=test-connector',
+          })
+        })
+        act(() => {
+          capturedWebViewProps.onLoadEnd({
+            nativeEvent: {
+              url: CONNECTOR_DOCUMENT_URL,
+              loading: false,
+              title: '',
+              canGoBack: false,
+              canGoForward: false,
+              lockIdentifier: 0,
+            },
+          })
+        })
+
+        sessionMocks.current = null
+        rerender()
+
+        expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
+      })
+
       it('waits for the Load of a document that starts loading', async () => {
         const { deliver, rerender, injectJavaScript } = await loadConnector()
         deliver()
