@@ -35,6 +35,9 @@ export const useQuilttConnector = (
   // This ensures we're not destructuring `session` before the script has loaded
   const useQuilttSessionReturn = useQuilttSession()
   const session = useQuilttSessionReturn?.session || null
+  // A hydration render shows the server's empty session until storage is read, so an empty
+  // session only means signed out once it has been restored.
+  const sessionRestored = useQuilttSessionReturn?.restored !== false
 
   const [connector, setConnector] = useState<ConnectorSDKConnector>()
   const [isOpening, setIsOpening] = useState<boolean>(false)
@@ -65,8 +68,9 @@ export const useQuilttConnector = (
     const token = session?.token
     if (token) sdksHandedToken.add(Quiltt)
 
-    Quiltt.authenticate(token || (sdksHandedToken.has(Quiltt) ? null : undefined))
-  }, [status, session?.token])
+    const signOut = sessionRestored && sdksHandedToken.has(Quiltt)
+    Quiltt.authenticate(token || (signOut ? null : undefined))
+  }, [status, session?.token, sessionRestored])
 
   // Set Connector
   // biome-ignore lint/correctness/useExhaustiveDependencies: trigger effects when script status changes too

@@ -8,11 +8,16 @@ import { useQuilttConnector } from '@/hooks/useQuilttConnector'
 import { QuilttSettingsProvider } from '@/providers/QuilttSettingsProvider'
 
 // Mock the useQuilttSession hook
-const mockUseQuilttSession = vi.fn(() => ({
-  session: {
-    token: 'mockToken',
-  } as { token: string } | null,
-}))
+type MockSession = { session: { token: string } | null; restored?: boolean }
+
+const mockUseQuilttSession = vi.fn(
+  (): MockSession => ({
+    session: {
+      token: 'mockToken',
+    },
+    restored: true,
+  })
+)
 
 vi.mock('@/hooks/useQuilttSession', () => ({
   useQuilttSession: () => mockUseQuilttSession(),
@@ -246,6 +251,33 @@ describe('useQuilttConnector', () => {
       mockUseQuilttSession.mockReturnValue({ session: null })
       renderHook(() => useQuilttConnector('mockConnectorId'), { wrapper: Wrapper })
 
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+    })
+
+    it('should not sign out while the stored session is still being restored', async () => {
+      const first = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+      first.unmount()
+
+      // A hydrating hook first sees the server's empty session, before storage is read.
+      mockUseQuilttSession.mockReturnValue({ session: null, restored: false })
+      const second = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(globalQuiltt.authenticate).not.toHaveBeenCalledWith(null)
+
+      // Once restored, an empty session really is a logout.
+      mockUseQuilttSession.mockReturnValue({ session: null, restored: true })
+      second.rerender()
       await waitFor(() => {
         expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
       })
