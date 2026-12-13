@@ -148,6 +148,12 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         }
     }
 
+    /// A new page may not be listening yet, and the options script would record a message
+    /// it missed as delivered, so changes wait for that page's `Load`.
+    public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        loaded = false
+    }
+
     /// Hands a new session token, or nil to sign out, to the loaded Connector.
     public func authenticate(_ token: String?) {
         self.token = token

@@ -1,3 +1,4 @@
+import JavaScriptCore
 import WebKit
 import XCTest
 
@@ -78,19 +79,67 @@ final class QuilttConnectorOptionsTests: XCTestCase {
         XCTAssertEqual(message["connectionId"] as? String, "connection_reconnect")
     }
 
-    // MARK: - Script
+    // MARK: - Script, run in JavaScriptCore
 
-    func testScript_postsOnlyToTheConnectorOriginOncePerPage() throws {
-        let script = try XCTUnwrap(
-            QuilttConnectorOptions.script(
-                connectorId: "test-connector", options: ["type": "Options"]))
+    func testScript_postsOnlyToTheConnectorOrigin() {
+        let script = optionsScript(token: "test-token")
 
-        // A function scope lets the script run again in the same page.
-        XCTAssertTrue(script.hasPrefix("(function () {"))
-        XCTAssertTrue(
-            script.contains("window.location.origin !== \"https:\\/\\/test-connector.quiltt.app\""))
-        XCTAssertTrue(script.contains("if (window.__quilttOptions === serialized)"))
-        XCTAssertTrue(script.contains("window.postMessage(options);"))
+        let connector = FakePage(origin: "https://test-connector.quiltt.app")
+        connector.run(script)
+        let foreign = FakePage(origin: "https://bank.example")
+        foreign.run(script)
+
+        XCTAssertEqual(connector.posted.map { $0["token"] as? String }, ["test-token"])
+        XCTAssertTrue(foreign.posted.isEmpty)
+        XCTAssertTrue(connector.errors.isEmpty, connector.errors.joined(separator: "\n"))
+    }
+
+    func testScript_postsTheSameOptionsOncePerPage() {
+        let script = optionsScript(token: "test-token")
+        let page = FakePage(origin: "https://test-connector.quiltt.app")
+
+        page.run(script)
+        page.run(script)
+
+        XCTAssertEqual(page.posted.count, 1)
+    }
+
+    func testScript_aFreshPageGetsTheOptionsAgain() {
+        let script = optionsScript(token: "test-token")
+
+        let before = FakePage(origin: "https://test-connector.quiltt.app")
+        before.run(script)
+        let after = FakePage(origin: "https://test-connector.quiltt.app")
+        after.run(script)
+
+        XCTAssertEqual(before.posted.count, 1)
+        XCTAssertEqual(after.posted.count, 1)
+    }
+
+    @MainActor
+    func testScript_postsChangedTokensAndSignOut() {
+        var scripts: [String] = []
+        let view = webView(token: "test-token", config: connectConfig) { scripts.append($0) }
+        sendLoad(view)
+        view.authenticate("next-token")
+        view.authenticate(nil)
+
+        let page = FakePage(origin: "https://test-connector.quiltt.app")
+        scripts.forEach { page.run($0) }
+
+        let posted = page.posted
+        XCTAssertEqual(posted.count, 3)
+        XCTAssertEqual(posted.first?["token"] as? String, "test-token")
+        XCTAssertEqual(posted.dropFirst().first?["token"] as? String, "next-token")
+        XCTAssertTrue(posted.last?["token"] is NSNull)
+    }
+
+    private func optionsScript(token: String?) -> String? {
+        QuilttConnectorOptions.script(
+            connectorId: "test-connector",
+            options: QuilttConnectorOptions.message(
+                connectorId: "test-connector", token: token, handedToken: false,
+                connectionId: nil, institution: nil))
     }
 
     func testScript_keepsQuotesInValuesFromBreakingTheScript() {
@@ -196,6 +245,22 @@ final class QuilttConnectorOptionsTests: XCTestCase {
     }
 
     @MainActor
+    func testCommit_holdsChangesUntilTheNewPageLoads() {
+        var scripts: [String] = []
+        let view = webView(token: "test-token", config: connectConfig) { scripts.append($0) }
+        sendLoad(view)
+        let sent = scripts.count
+
+        // The new page may not be listening yet, so a message now could be missed.
+        view.webView(view, didCommit: nil)
+        view.authenticate("next-token")
+        XCTAssertEqual(scripts.count, sent)
+
+        sendLoad(view)
+        XCTAssertEqual(options(in: scripts.last)?["token"] as? String, "next-token")
+    }
+
+    @MainActor
     func testConnector_authenticateAfterConnect_updatesTheOpenConnector() throws {
         let connector = QuilttConnector()
         let view = try XCTUnwrap(connector.connect(config: connectConfig) as? QuilttConnectorWebview)
@@ -208,6 +273,40 @@ final class QuilttConnectorOptionsTests: XCTestCase {
 
         connector.authenticate(token: nil)
         XCTAssertTrue(options(in: scripts.last)?["token"] is NSNull)
+    }
+}
+
+/// A page with a fake `window`, so the options script's origin and repeat checks run.
+private final class FakePage {
+    private let context: JSContext
+    private(set) var errors: [String] = []
+
+    init(origin: String) {
+        context = JSContext()!
+        context.exceptionHandler = { [weak self] _, exception in
+            self?.errors.append(exception?.toString() ?? "unknown error")
+        }
+        context.evaluateScript(
+            """
+            var posted = [];
+            var window = {
+              location: { origin: "\(origin)" },
+              postMessage: function (message) { posted.push(JSON.stringify(message)); }
+            };
+            """)
+    }
+
+    func run(_ script: String?) {
+        guard let script = script else { return }
+        context.evaluateScript(script)
+    }
+
+    var posted: [[String: Any]] {
+        let json = context.evaluateScript("JSON.stringify(posted)")?.toString() ?? "[]"
+        let messages = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String] ?? []
+        return messages.compactMap {
+            (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any]
+        }
     }
 }
 
