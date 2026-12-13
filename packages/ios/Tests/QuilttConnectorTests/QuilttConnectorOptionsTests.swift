@@ -245,6 +245,49 @@ final class QuilttConnectorOptionsTests: XCTestCase {
     }
 
     @MainActor
+    func testAuthenticate_withNilBeforeAnyToken_signsOutTheConnectorsOwnSession() {
+        var scripts: [String] = []
+        let view = webView(token: nil, config: connectConfig) { scripts.append($0) }
+        sendLoad(view)
+        XCTAssertNil(options(in: scripts.last)?["token"])
+
+        // The user signed in through the Connector itself, then the app signed out.
+        view.authenticate(nil)
+
+        XCTAssertTrue(options(in: scripts.last)?["token"] is NSNull)
+    }
+
+    @MainActor
+    func testAuthenticate_withNilBeforeConnect_signsOutOnLoad() throws {
+        let connector = QuilttConnector()
+        connector.authenticate(token: nil)
+        let view = try XCTUnwrap(connector.connect(config: connectConfig) as? QuilttConnectorWebview)
+        var scripts: [String] = []
+        view.evaluateScript = { scripts.append($0) }
+
+        sendLoad(view)
+
+        XCTAssertTrue(options(in: scripts.last)?["token"] is NSNull)
+    }
+
+    @MainActor
+    func testScript_repeatsAnExplicitSignOut() {
+        var scripts: [String] = []
+        let view = webView(token: "test-token", config: connectConfig) { scripts.append($0) }
+        sendLoad(view)
+        sendLoad(view)
+        view.authenticate(nil)
+        view.authenticate(nil)
+
+        let page = FakePage(origin: "https://test-connector.quiltt.app")
+        scripts.forEach { page.run($0) }
+
+        // A repeated Load is dropped; a repeated sign-out is not, since the user may have
+        // signed in through the Connector in between.
+        XCTAssertEqual(page.posted.count, 3)
+    }
+
+    @MainActor
     func testCommit_holdsChangesUntilTheNewPageLoads() {
         var scripts: [String] = []
         let view = webView(token: "test-token", config: connectConfig) { scripts.append($0) }

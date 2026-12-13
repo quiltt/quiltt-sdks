@@ -20,7 +20,8 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
     private var loaded = false
 
     // Outlives pages: once handed a token, the Connector may resume that session on its
-    // own, so a later page without a session still has to sign it out.
+    // own, so a later page without a session still has to sign it out. An explicit
+    // sign-out counts too: the session may be one the user started inside the Connector.
     private var handedToken = false
 
     lazy var evaluateScript: (String) -> Void = { [weak self] script in
@@ -157,8 +158,13 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
     /// Hands a new session token, or nil to sign out, to the loaded Connector.
     public func authenticate(_ token: String?) {
         self.token = token
+        if token == nil {
+            handedToken = true
+        }
+        // Delivered even if the page already has the same options: the session may have
+        // changed inside the Connector since.
         if loaded {
-            initInjectJavaScript()
+            initInjectJavaScript(resend: true)
         }
     }
 
@@ -224,7 +230,7 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         }
     }
 
-    private func initInjectJavaScript() {
+    private func initInjectJavaScript(resend: Bool = false) {
         guard let config = config else { return }
         let options = QuilttConnectorOptions.message(
             connectorId: config.connectorId,
@@ -237,7 +243,7 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
             handedToken = true
         }
         if let script = QuilttConnectorOptions.script(
-            connectorId: config.connectorId, options: options)
+            connectorId: config.connectorId, options: options, resend: resend)
         {
             evaluateScript(script)
         }
@@ -337,13 +343,16 @@ enum QuilttConnectorOptions {
     }
 
     /// The script runs in whichever page is on screen, so it refuses to hand the session
-    /// to anything but the Connector origin. Each message remounts the Connector, so a
-    /// page only hears about options it does not have yet. JSON keeps any quote in a
-    /// value from breaking out of the script.
-    static func script(connectorId: String, options: [String: Any]) -> String? {
+    /// to anything but the Connector origin. Each message remounts the Connector, so unless
+    /// `resend` is set, a page only hears about options it does not have yet. JSON keeps
+    /// any quote in a value from breaking out of the script.
+    static func script(
+        connectorId: String, options: [String: Any], resend: Bool = false
+    ) -> String? {
         guard let origin = json("https://\(connectorId).quiltt.app"),
             let encoded = json(options)
         else { return nil }
+        let skip = resend ? "false" : "window.__quilttOptions === serialized"
         return """
             (function () {
               if (window.location.origin !== \(origin)) {
@@ -351,7 +360,7 @@ enum QuilttConnectorOptions {
               }
               var options = \(encoded);
               var serialized = JSON.stringify(options);
-              if (window.__quilttOptions === serialized) {
+              if (\(skip)) {
                 return;
               }
               window.__quilttOptions = serialized;
