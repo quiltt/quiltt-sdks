@@ -25,12 +25,20 @@ void main() {
     return jsonDecode(match!.group(1)!) as Map<String, Object?>;
   }
 
-  Future<void> open(WidgetTester tester, QuilttConnector connector) async {
+  Future<void> open(
+    WidgetTester tester,
+    QuilttConnector connector, {
+    QuilttConnectorConfiguration? configuration,
+    bool reconnect = false,
+  }) async {
+    final target = configuration ?? config;
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
           builder: (context) => TextButton(
-            onPressed: () => connector.connect(context, config),
+            onPressed: () => reconnect
+                ? connector.reconnect(context, target)
+                : connector.connect(context, target),
             child: const Text('Open'),
           ),
         ),
@@ -105,6 +113,82 @@ void main() {
     expect(options.containsKey('token'), isTrue);
     expect(options['token'], isNull);
   });
+
+  testWidgets('reconnect hands the Connection ID and token on Load', (
+    tester,
+  ) async {
+    final connector = QuilttConnector()..authenticate('test-token');
+    await open(
+      tester,
+      connector,
+      reconnect: true,
+      configuration: QuilttConnectorConfiguration(
+        connectorId: 'test-connector',
+        appLauncherUrl: 'https://example.com/callback',
+        connectionId: 'connection-1',
+      ),
+    );
+    await platform.controller.send('quilttconnector://Load');
+
+    final options = optionsIn(platform.controller.scripts.last);
+    expect(options['token'], 'test-token');
+    expect(options['connectionId'], 'connection-1');
+  });
+
+  testWidgets('a failed authenticate script does not throw', (tester) async {
+    final connector = QuilttConnector()..authenticate('test-token');
+    await open(tester, connector);
+    await platform.controller.send('quilttconnector://Load');
+
+    platform.controller.failJavaScript = true;
+    connector.authenticate('next-token');
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed Load script does not throw', (tester) async {
+    final connector = QuilttConnector();
+    await open(tester, connector);
+
+    platform.controller.failJavaScript = true;
+    await platform.controller.send('quilttconnector://Load');
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an exit event closes the Connector and unloads options', (
+    tester,
+  ) async {
+    final connector = QuilttConnector()..authenticate('test-token');
+    await open(tester, connector);
+    await platform.controller.send('quilttconnector://Load');
+
+    await platform.controller.send('quilttconnector://ExitSuccess');
+    await tester.pumpAndSettle();
+
+    final sent = platform.controller.scripts.length;
+    connector.authenticate(null);
+    await tester.pump();
+    expect(platform.controller.scripts.length, sent);
+  });
+
+  testWidgets(
+    'a system back gesture closes the Connector and unloads options',
+    (tester) async {
+      final connector = QuilttConnector()..authenticate('test-token');
+      await open(tester, connector);
+      await platform.controller.send('quilttconnector://Load');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      final sent = platform.controller.scripts.length;
+      connector.authenticate('next-token');
+      await tester.pump();
+      expect(platform.controller.scripts.length, sent);
+    },
+  );
 }
 
 class _FakeWebViewPlatform extends WebViewPlatform {
@@ -130,6 +214,7 @@ class _FakeController extends PlatformWebViewController {
   _FakeController(super.params) : super.implementation();
 
   final scripts = <String>[];
+  bool failJavaScript = false;
   _FakeNavigationDelegate? _delegate;
 
   /// Sends a navigation from the page, as the Connector does for its events.
@@ -143,8 +228,10 @@ class _FakeController extends PlatformWebViewController {
   void startPage(String url) => _delegate!.onPageStarted!(url);
 
   @override
-  Future<void> runJavaScript(String javaScript) async =>
-      scripts.add(javaScript);
+  Future<void> runJavaScript(String javaScript) async {
+    if (failJavaScript) throw Exception('WebView unavailable');
+    scripts.add(javaScript);
+  }
 
   @override
   Future<void> setPlatformNavigationDelegate(
