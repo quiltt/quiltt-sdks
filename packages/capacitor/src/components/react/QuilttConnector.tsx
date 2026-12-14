@@ -234,6 +234,29 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
       [connectorOrigin]
     )
 
+    // The Connector takes its options from this message, not from the iframe URL,
+    // where it reads none of them. It replaces token, connectionId and institution
+    // on every message, so send all three together: a partial payload clears the
+    // fields it omits.
+    const postOptionsToIframe = useCallback(() => {
+      const targetOrigin = connectorOrigin
+
+      if (!targetOrigin || !iframeRef.current?.contentWindow) {
+        return
+      }
+
+      iframeRef.current.contentWindow.postMessage(
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: session?.token,
+          connectionId,
+          institution,
+        },
+        targetOrigin
+      )
+    }, [connectorOrigin, connectionId, institution, session?.token])
+
     // Handle messages from the iframe
     // The platform MessageBus sends: { source: 'quiltt', type: 'Load'|'ExitSuccess'|..., ...metadata }
     const handleMessage = useCallback(
@@ -261,6 +284,7 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
           case 'Load':
             setIsLoaded(true)
             setLoadError(null)
+            postOptionsToIframe()
             onEvent?.(ConnectorSDKEventType.Load, metadata)
             onLoad?.(metadata)
             break
@@ -295,7 +319,16 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
             break
         }
       },
-      [connectorId, onEvent, onLoad, onExit, onExitSuccess, onExitAbort, onExitError]
+      [
+        connectorId,
+        postOptionsToIframe,
+        onEvent,
+        onLoad,
+        onExit,
+        onExitSuccess,
+        onExitAbort,
+        onExitError,
+      ]
     )
 
     // Set up message listener

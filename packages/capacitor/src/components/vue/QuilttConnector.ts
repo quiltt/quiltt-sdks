@@ -209,6 +209,29 @@ export const QuilttConnector = defineComponent({
       }
     }
 
+    // The Connector takes its options from this message, not from the iframe URL,
+    // where it reads none of them. It replaces token, connectionId and institution
+    // on every message, so send all three together: a partial payload clears the
+    // fields it omits.
+    const postOptionsToIframe = () => {
+      const targetOrigin = connectorOrigin.value
+
+      if (!targetOrigin || !iframeRef.value?.contentWindow) {
+        return
+      }
+
+      iframeRef.value.contentWindow.postMessage(
+        {
+          source: 'quiltt',
+          type: 'Options',
+          token: session.value?.token,
+          connectionId: props.connectionId,
+          institution: props.institution,
+        },
+        targetOrigin
+      )
+    }
+
     // Handle messages from the iframe
     const handleMessage = (event: MessageEvent) => {
       // Validate origin
@@ -234,6 +257,7 @@ export const QuilttConnector = defineComponent({
         case 'Load':
           isLoaded.value = true
           loadError.value = null
+          postOptionsToIframe()
           emit('event', ConnectorSDKEventType.Load, metadata)
           emit('load', metadata)
           break
