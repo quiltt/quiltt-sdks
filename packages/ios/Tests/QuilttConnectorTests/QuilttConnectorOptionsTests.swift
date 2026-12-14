@@ -1,4 +1,3 @@
-import JavaScriptCore
 import WebKit
 import XCTest
 
@@ -44,6 +43,13 @@ final class QuilttConnectorOptionsTests: XCTestCase {
         webView.evaluateScript = scripts
         webView.load(token: token, config: config)
         return webView
+    }
+
+    @MainActor
+    private func drainMainQueue() {
+        let drained = expectation(description: "main queue drained")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 1)
     }
 
     // MARK: - Message
@@ -232,6 +238,46 @@ final class QuilttConnectorOptionsTests: XCTestCase {
     }
 
     @MainActor
+    func testAuthenticate_fromABackgroundThread_deliversOnTheMainThread() {
+        var scripts: [String] = []
+        let view = webView(token: nil, config: connectConfig) { scripts.append($0) }
+        sendLoad(view)
+        let sent = scripts.count
+
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            view.authenticate("late-token")
+            done.signal()
+        }
+        done.wait()
+
+        // WebKit only accepts calls on the main thread, so the update waits for it.
+        XCTAssertEqual(scripts.count, sent)
+        drainMainQueue()
+        XCTAssertEqual(scripts.count, sent + 1)
+        XCTAssertEqual(options(in: scripts.last)?["token"] as? String, "late-token")
+    }
+
+    @MainActor
+    func testAuthenticate_queuedFromABackgroundThread_doesNotUndoALaterCall() {
+        var scripts: [String] = []
+        let view = webView(token: "test-token", config: connectConfig) { scripts.append($0) }
+        sendLoad(view)
+
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            view.authenticate("old-token")
+            done.signal()
+        }
+        done.wait()
+        // A sign-out on the main thread runs before the queued background update.
+        view.authenticate(nil)
+        drainMainQueue()
+
+        XCTAssertTrue(options(in: scripts.last)?["token"] is NSNull)
+    }
+
+    @MainActor
     func testSignOut_survivesANewPage() {
         var scripts: [String] = []
         let view = webView(token: "test-token", config: connectConfig) { scripts.append($0) }
@@ -317,49 +363,26 @@ final class QuilttConnectorOptionsTests: XCTestCase {
         connector.authenticate(token: nil)
         XCTAssertTrue(options(in: scripts.last)?["token"] is NSNull)
     }
-}
 
-/// A page with a fake `window`, so the options script's origin and repeat checks run.
-private final class FakePage {
-    private let context: JSContext
-    private(set) var errors: [String] = []
+    @MainActor
+    func testConnector_authenticateFromABackgroundThread_waitsForTheMainThread() throws {
+        let connector = QuilttConnector()
+        let view = try XCTUnwrap(connector.connect(config: connectConfig) as? QuilttConnectorWebview)
+        var scripts: [String] = []
+        view.evaluateScript = { scripts.append($0) }
+        sendLoad(view)
+        let sent = scripts.count
 
-    init(origin: String) {
-        context = JSContext()!
-        context.exceptionHandler = { [weak self] _, exception in
-            self?.errors.append(exception?.toString() ?? "unknown error")
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            connector.authenticate(token: "late-token")
+            done.signal()
         }
-        context.evaluateScript(
-            """
-            var posted = [];
-            var window = {
-              location: { origin: "\(origin)" },
-              postMessage: function (message) { posted.push(JSON.stringify(message)); }
-            };
-            """)
+        done.wait()
+
+        XCTAssertEqual(scripts.count, sent)
+        drainMainQueue()
+        XCTAssertEqual(scripts.count, sent + 1)
+        XCTAssertEqual(options(in: scripts.last)?["token"] as? String, "late-token")
     }
-
-    func run(_ script: String?) {
-        guard let script = script else { return }
-        context.evaluateScript(script)
-    }
-
-    var posted: [[String: Any]] {
-        let json = context.evaluateScript("JSON.stringify(posted)")?.toString() ?? "[]"
-        let messages = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String] ?? []
-        return messages.compactMap {
-            (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any]
-        }
-    }
-}
-
-private final class OptionsNavigationAction: WKNavigationAction {
-    private let stubRequest: URLRequest
-
-    init(request: URLRequest) {
-        self.stubRequest = request
-        super.init()
-    }
-
-    override var request: URLRequest { stubRequest }
 }

@@ -9,6 +9,7 @@ public class QuilttConnector {
     private var token: String?
     private var connectorId: String?
     private var connectionId: String?
+    private let tokenLock = NSLock()
 
     public init() {
         webview = QuilttConnectorWebview.init()
@@ -17,8 +18,12 @@ public class QuilttConnector {
     /// Sets the session token. Called after `connect` or `reconnect`, it updates the open
     /// Connector as well; passing nil after a token signs the Connector out.
     public func authenticate(token: String?) {
+        // Locked so the stored token and the update sent to the Connector stay in the same
+        // order when apps call from several threads.
+        tokenLock.lock()
         self.token = token
         webview?.authenticate(token)
+        tokenLock.unlock()
     }
 
     public func connect(
@@ -30,7 +35,7 @@ public class QuilttConnector {
         onExitError: ConnectorSDKOnExitErrorCallback? = nil
     ) -> WKWebView {
         webview!.load(
-            token: self.token,
+            token: currentToken(),
             config: config,
             onEvent: onEvent,
             onExit: onExit,
@@ -49,7 +54,7 @@ public class QuilttConnector {
         onExitError: ConnectorSDKOnExitErrorCallback? = nil
     ) -> WKWebView {
         webview!.load(
-            token: self.token,
+            token: currentToken(),
             config: config,
             onEvent: onEvent,
             onExit: onExit,
@@ -57,5 +62,11 @@ public class QuilttConnector {
             onExitAbort: onExitAbort,
             onExitError: onExitError)
         return webview!
+    }
+
+    private func currentToken() -> String? {
+        tokenLock.lock()
+        defer { tokenLock.unlock() }
+        return token
     }
 }
