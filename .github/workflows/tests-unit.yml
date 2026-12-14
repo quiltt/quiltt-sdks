@@ -114,6 +114,10 @@ jobs:
       - name: Run library unit tests with coverage
         run: flutter test --coverage
 
+      # The web connector and the WebView options script need a real JS engine.
+      - name: Run browser unit tests
+        run: flutter test --platform chrome test/web
+
       - name: Upload coverage to Qlty
         if: ${{ !cancelled() }}
         uses: qltysh/qlty-action/coverage@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1

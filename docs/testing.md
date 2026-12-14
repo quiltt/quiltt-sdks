@@ -118,6 +118,10 @@ xcodebuild test \
 `tests-unit.yml` runs the JS, Android, Flutter, and iOS unit suites and uploads
 each report to Qlty under the `QLTY_COVERAGE_TOKEN` project token.
 
+`flutter test` skips `packages/flutter/test/web`, which covers the web connector and
+runs the WebView options script in Chrome. Run it with
+`flutter test --platform chrome test/web` from `packages/flutter`.
+
 Reproducing mobile coverage locally:
 
 ```bash
