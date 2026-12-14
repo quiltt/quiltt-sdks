@@ -346,11 +346,24 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const startupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const handshakeRef = useRef(false)
     const loadedRef = useRef(false)
+    // Whether the document on screen is a Connector that has been sent its options, so
+    // later changes can go straight to it. Kept apart from `loadedRef`, which a held
+    // handshake leaves unset to keep startup failure detection armed.
+    const optionsReadyRef = useRef(false)
+    // Outlives documents: once handed a token, the Connector may resume that session on
+    // its own, so a later document without a session still has to sign it out.
+    const handedTokenRef = useRef(false)
     const failureNotifiedRef = useRef(false)
     const exitNotifiedRef = useRef(false)
     // Android reports only the navigation target, so while a navigation is in
     // flight the page on screen may still be the previous (off-origin) one.
     const navigationInFlightRef = useRef(false)
+    // Readiness of the previous document, kept while a navigation is in flight so
+    // a failed navigation can restore updates to the page still on screen.
+    const optionsReadyBeforeNavigationRef = useRef<boolean | null>(null)
+    // Whether the in-flight document's trusted Load already made it ready, so the
+    // commit that follows keeps that readiness.
+    const trustedLoadInFlightRef = useRef(false)
     // A handshake that arrived while the sender could not be confirmed yet.
     const pendingLoadMetadataRef = useRef<ConnectorSDKCallbackMetadata | null>(null)
     // The document the WebView has committed to. Android reports only the
@@ -532,36 +545,48 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const initInjectedJavaScript = useCallback(() => {
       if (!connectorOrigin) return
 
-      // The script runs in whichever document is on screen, so it refuses to
-      // hand the session to anything but the Connector origin.
-      const script = `\
-    (function () {\
-      if (window.location.origin !== '${connectorOrigin}') {\
-        return;\
-      }\
-      if (window.__quilttOptionsDelivered) {\
-        return;\
-      }\
-      window.__quilttOptionsDelivered = true;\
-      const options = {\
-        source: 'quiltt',\
-        type: 'Options',\
-        token: '${session?.token}',\
-        connectorId: '${connectorId}',\
-        connectionId: '${connectionId}',\
-        institution: '${institution}', \
-      };\
-      const compactedOptions = Object.keys(options).reduce((acc, key) => {\
-        if (options[key] !== 'undefined') {\
-          acc[key] = options[key];\
-        }\
-        return acc;\
-      }, {});\
-      window.postMessage(compactedOptions);\
-    })();\
-    `
+      // The Connector replaces token, connectionId and institution on every Options
+      // message. A token that goes away is sent as null, which signs the Connector out;
+      // an absent one leaves the Connector's own sign-in alone. JSON keeps any quote in
+      // a value from breaking out of the script, and drops the keys that are unset.
+      const token = session?.token ?? (handedTokenRef.current ? null : undefined)
+      if (token) handedTokenRef.current = true
+      const options = JSON.stringify({
+        source: 'quiltt',
+        type: 'Options',
+        token,
+        connectorId,
+        connectionId,
+        institution,
+      })
+
+      // The script runs in whichever document is on screen, so it refuses to hand the
+      // session to anything but the Connector origin. Each message remounts the
+      // Connector, so a document only hears about options it does not have yet.
+      const script = `(function () {
+  if (window.location.origin !== ${JSON.stringify(connectorOrigin)}) {
+    return;
+  }
+  var options = ${options};
+  var serialized = JSON.stringify(options);
+  if (window.__quilttOptions === serialized) {
+    return;
+  }
+  window.__quilttOptions = serialized;
+  window.postMessage(options);
+})();`
       webViewRef.current?.injectJavaScript(script)
     }, [connectionId, connectorId, connectorOrigin, institution, session?.token])
+
+    // The Load callback runs in a queued frame, so it calls the latest sender
+    // rather than the one captured when the handshake arrived.
+    const initInjectedJavaScriptRef = useRef(initInjectedJavaScript)
+
+    // Keep a loaded Connector in step with the session and props.
+    useEffect(() => {
+      initInjectedJavaScriptRef.current = initInjectedJavaScript
+      if (optionsReadyRef.current) initInjectedJavaScript()
+    }, [initInjectedJavaScript])
 
     const isQuilttEvent = useCallback((url: URL) => url.protocol === 'quilttconnector:', [])
 
@@ -598,20 +623,42 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       committedDocumentUrlRef.current = url
     }, [])
 
+    const restoreOptionsReadiness = useCallback(() => {
+      trustedLoadInFlightRef.current = false
+      if (optionsReadyBeforeNavigationRef.current === null) return
+      optionsReadyRef.current = optionsReadyBeforeNavigationRef.current
+      optionsReadyBeforeNavigationRef.current = null
+    }, [])
+
     const handleLoadStart = useCallback(() => {
       // The page on screen is still the previous one while this navigation is
       // in flight, so its sender cannot be trusted until the load settles.
+      if (optionsReadyBeforeNavigationRef.current === null) {
+        optionsReadyBeforeNavigationRef.current = optionsReadyRef.current
+      }
+      trustedLoadInFlightRef.current = false
       navigationInFlightRef.current = true
       pendingLoadMetadataRef.current = null
+      // A new document may not be listening yet, and the options script would record a
+      // message it missed as delivered, so changes wait for that document's Load.
+      optionsReadyRef.current = false
     }, [])
 
     const onLoadEnd = useCallback(
       (event?: WebViewNavigationEvent | WebViewErrorEvent) => {
         navigationInFlightRef.current = false
 
+        if (event && 'description' in event.nativeEvent) {
+          restoreOptionsReadiness()
+        }
+
         // Only a completed load replaces the committed document; a failed
         // provisional load leaves the previous page on screen.
         if (event && !('description' in event.nativeEvent)) {
+          const readyFromTrustedLoad = trustedLoadInFlightRef.current
+          trustedLoadInFlightRef.current = false
+          optionsReadyBeforeNavigationRef.current = null
+          if (!readyFromTrustedLoad) optionsReadyRef.current = false
           rememberDocument(event.nativeEvent.url)
 
           const pending = pendingLoadMetadataRef.current
@@ -621,23 +668,24 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           // (a redirect chain back to the Connector) could not be told apart
           // from a forgery until now. Only a Load is ever held: an exit is the
           // one thing a page cannot be given the benefit of the doubt about.
-          if (
-            pending &&
-            isConnectorDocumentUrl(committedDocumentUrlRef.current ?? undefined) &&
-            !loadedRef.current
-          ) {
-            // A held handshake cannot prove the Connector booted, only that it
-            // committed, so it stops the timeout without marking the document
-            // loaded: the error handlers and the failure report stay armed.
-            // The committed document does clear a timeout screen, which would
-            // otherwise keep covering a Connector that just finished loading.
-            clearStartupTimer()
-            setStartupResolved(true)
-            setStartupFailure(null)
-            // No-op in a document that already received its options.
+          if (pending && isConnectorDocumentUrl(committedDocumentUrlRef.current ?? undefined)) {
+            // No-op in a document that already received its options. Readiness
+            // belongs to this document, whether or not an earlier one loaded.
             initInjectedJavaScript()
-            onEvent?.(ConnectorSDKEventType.Load, pending)
-            onLoad?.(pending)
+            optionsReadyRef.current = true
+
+            if (!loadedRef.current) {
+              // A held handshake cannot prove the Connector booted, only that it
+              // committed, so it stops the timeout without marking the document
+              // loaded: the error handlers and the failure report stay armed.
+              // The committed document does clear a timeout screen, which would
+              // otherwise keep covering a Connector that just finished loading.
+              clearStartupTimer()
+              setStartupResolved(true)
+              setStartupFailure(null)
+              onEvent?.(ConnectorSDKEventType.Load, pending)
+              onLoad?.(pending)
+            }
           }
         }
 
@@ -652,6 +700,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         onEvent,
         onLoad,
         rememberDocument,
+        restoreOptionsReadiness,
       ]
     )
 
@@ -719,6 +768,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       exitNotifiedRef.current = false
       handshakeRef.current = false
       loadedRef.current = false
+      optionsReadyRef.current = false
+      optionsReadyBeforeNavigationRef.current = null
+      trustedLoadInFlightRef.current = false
       setStartupResolved(false)
       setStartupFailure(null)
       setWebViewKey((key) => key + 1)
@@ -781,8 +833,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
 
     const handleWebViewError = useCallback(
       (event: WebViewErrorEvent) => {
-        // A failed navigation settles the in-flight state.
+        // A failed navigation settles the in-flight state and leaves the
+        // previous document on screen, so restore its readiness.
         navigationInFlightRef.current = false
+        restoreOptionsReadiness()
 
         if (handshakeRef.current || loadedRef.current) return
 
@@ -801,7 +855,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           { terminal: false, report: true }
         )
       },
-      [notifyStartupFailure]
+      [notifyStartupFailure, restoreOptionsReadiness]
     )
 
     const handleWebViewHttpError = useCallback(
@@ -867,7 +921,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
               console.log('Event: Load')
               loadedRef.current = true
               setStartupFailure(null)
-              initInjectedJavaScript()
+              initInjectedJavaScriptRef.current()
+              optionsReadyRef.current = true
+              if (navigationInFlightRef.current) trustedLoadInFlightRef.current = true
               onEvent?.(ConnectorSDKEventType.Load, metadata)
               onLoad?.(metadata)
               break
@@ -1065,6 +1121,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       clearStartupTimer()
       handshakeRef.current = false
       loadedRef.current = false
+      optionsReadyRef.current = false
+      optionsReadyBeforeNavigationRef.current = null
+      trustedLoadInFlightRef.current = false
       failureNotifiedRef.current = false
       exitNotifiedRef.current = false
       navigationInFlightRef.current = false
