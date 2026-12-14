@@ -1,8 +1,10 @@
 'use client'
 
-import { useContext, useEffect, useRef } from 'react'
+import { useContext, useRef } from 'react'
 
 import { QuilttProviderRender } from '@/contexts/QuilttProviderRender'
+
+import { useMountEffect } from './helpers/useMountEffect'
 
 /**
  * Internal hook that detects when a Quiltt SDK component may be rendered
@@ -21,9 +23,14 @@ import { QuilttProviderRender } from '@/contexts/QuilttProviderRender'
  */
 export const useQuilttRenderGuard = (componentName: string) => {
   const { isRenderingProvider } = useContext(QuilttProviderRender)
+  // StrictMode mounts effects, unmounts them, then mounts them again. The guard
+  // keeps this long message to one line per component instance instead of one
+  // per mount attempt.
   const hasWarnedRef = useRef(false)
 
-  useEffect(() => {
+  // A mount-time check: the flag describes the render that created this
+  // component, so there is nothing to re-check on later renders.
+  useMountEffect(() => {
     // Only run in development mode and warn once per component instance
     const isProduction = process.env.NODE_ENV === 'production'
 
@@ -67,5 +74,5 @@ export const useQuilttRenderGuard = (componentName: string) => {
           `  • https://react.dev/reference/react/useContext#my-component-doesnt-see-the-value-from-my-provider`
       )
     }
-  }, [isRenderingProvider, componentName])
+  })
 }

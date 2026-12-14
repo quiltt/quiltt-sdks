@@ -58,7 +58,6 @@ export const QuilttAuthProvider: FC<QuilttAuthProviderProps> = ({
   const { session, importSession, restored } = useQuilttSession()
   const previousTokenRef = useRef<string | undefined>(undefined)
   const previousHeadersRef = useRef<Record<string, string> | undefined>(undefined)
-  const importSessionRef = useRef(importSession)
 
   // The session the last run of the cache effect saw, and whether that session had been read. The
   // first session a mount reads is what the cache will belong to, so it is the baseline rather than a
@@ -81,11 +80,6 @@ export const QuilttAuthProvider: FC<QuilttAuthProviderProps> = ({
   // The client this provider started with. Only that one can hold a cache from before this provider
   // existed: a client attached later was built by the app around the session it had at that point.
   const mountClientRef = useRef<typeof apolloClient | undefined>(undefined)
-
-  // Keep importSession ref up to date
-  useEffect(() => {
-    importSessionRef.current = importSession
-  }, [importSession])
 
   // Stabilize headers using deep comparison to prevent unnecessary client recreation
   // when consumers pass inline object literals
@@ -125,10 +119,10 @@ export const QuilttAuthProvider: FC<QuilttAuthProviderProps> = ({
     const sessionExpired = !session && previousTokenRef.current === token
 
     if (tokenChanged || sessionExpired) {
-      importSessionRef.current(token)
+      importSession(token)
       previousTokenRef.current = token
     }
-  }, [token, session])
+  }, [token, session, importSession])
 
   // Reset the Apollo store when the session changes so data cached under a previous
   // session is never served to a different one.

@@ -14,6 +14,8 @@ import { useScript } from '@/hooks/useScript'
 import { getSDKAgent, isDeepEqual } from '@/utils'
 import { version } from '@/version'
 
+import { useMountEffect } from './helpers/useMountEffect'
+
 declare const Quiltt: ConnectorSDK
 
 export const useQuilttConnector = (
@@ -205,7 +207,7 @@ export const useQuilttConnector = (
   }, [connector, isOpening])
 
   // Cleanup effect - runs when the hook is torn down
-  useEffect(() => {
+  useMountEffect(() => {
     return () => {
       if (isConnectorOpenRef.current) {
         console.error(
@@ -215,7 +217,7 @@ export const useQuilttConnector = (
         )
       }
     }
-  }, [])
+  })
 
   const open = useCallback(() => {
     if (connectorId) {
