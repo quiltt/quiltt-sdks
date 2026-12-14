@@ -17,6 +17,22 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
     public var onExitAbort: ConnectorSDKOnExitAbortCallback?
     public var onExitError: ConnectorSDKOnExitErrorCallback?
 
+    private var loaded = false
+
+    // Bumped on every call, so an update queued from a background thread is dropped once
+    // a newer one has been made: the latest call always wins.
+    private let authenticateLock = NSLock()
+    private var authenticateCalls = 0
+
+    // Outlives pages: once handed a token, the Connector may resume that session on its
+    // own, so a later page without a session still has to sign it out. An explicit
+    // sign-out counts too: the session may be one the user started inside the Connector.
+    private var handedToken = false
+
+    lazy var evaluateScript: (String) -> Void = { [weak self] script in
+        self?.evaluateJavaScript(script)
+    }
+
     public init() {
         let webConfiguration = WKWebViewConfiguration()
         super.init(frame: .zero, configuration: webConfiguration)
@@ -57,6 +73,7 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
     ) -> WKNavigation? {
         self.token = token
         self.config = config
+        self.loaded = false
         self.onEvent = onEvent
         self.onExit = onExit
         self.onExitSuccess = onExitSuccess
@@ -137,10 +154,47 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         }
     }
 
-    // TODO: FIXME, not sure how this func can fit into here
-    public func authenticate(_ token: String) {
+    /// A new page may not be listening yet, and the options script would record a message
+    /// it missed as delivered, so changes wait for that page's `Load`.
+    public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        loaded = false
+    }
+
+    /// Hands a new session token, or nil to sign out, to the loaded Connector. Safe to
+    /// call from any thread.
+    public func authenticate(_ token: String?) {
+        // WebKit only accepts calls on the main thread, and apps may refresh a token from a
+        // background callback.
+        authenticateLock.lock()
+        authenticateCalls += 1
+        let call = authenticateCalls
+        authenticateLock.unlock()
+
+        let apply = { [weak self] in
+            guard let self = self else { return }
+            self.authenticateLock.lock()
+            let isLatest = self.authenticateCalls == call
+            self.authenticateLock.unlock()
+            guard isLatest else { return }
+            self.applyAuthenticate(token)
+        }
+        if Thread.isMainThread {
+            apply()
+        } else {
+            DispatchQueue.main.async(execute: apply)
+        }
+    }
+
+    private func applyAuthenticate(_ token: String?) {
         self.token = token
-        self.initInjectJavaScript()
+        if token == nil {
+            handedToken = true
+        }
+        // Delivered even if the page already has the same options: the session may have
+        // changed inside the Connector since.
+        if loaded {
+            initInjectJavaScript(resend: true)
+        }
     }
 
     private func handleQuilttEvent(_ url: URL) {
@@ -154,6 +208,7 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         print("handleQuilttEvent \(url)")
         switch url.host {
         case "Load":
+            loaded = true
             initInjectJavaScript()
             self.onEvent?(ConnectorSDKEventType.Load, metaData)
             break
@@ -204,30 +259,23 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         }
     }
 
-    private func initInjectJavaScript() {
-        let tokenString = token ?? "null"
-
-        let connectorId = config!.connectorId
-        let connectionId = config?.connectionId ?? "null"
-        let institution = config?.institution ?? "null"
-        let script = """
-                const options = {
-                  source: 'quiltt',
-                  type: 'Options',
-                  token: '\(tokenString)',
-                  connectorId: '\(connectorId)',
-                  connectionId: '\(connectionId)',
-                  institution: '\(institution)',
-                };
-                const compactedOptions = Object.keys(options).reduce((acc, key) => {
-                  if (options[key] !== 'null') {
-                    acc[key] = options[key];
-                  }
-                  return acc;
-                }, {});
-                window.postMessage(compactedOptions);
-            """
-        self.evaluateJavaScript(script)
+    private func initInjectJavaScript(resend: Bool = false) {
+        guard let config = config else { return }
+        let options = QuilttConnectorOptions.message(
+            connectorId: config.connectorId,
+            token: token,
+            handedToken: handedToken,
+            connectionId: config.connectionId,
+            institution: config.institution
+        )
+        if token != nil {
+            handedToken = true
+        }
+        if let script = QuilttConnectorOptions.script(
+            connectorId: config.connectorId, options: options, resend: resend)
+        {
+            evaluateScript(script)
+        }
     }
 
     private func clearLocalStorage() {
