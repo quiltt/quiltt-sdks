@@ -2294,6 +2294,84 @@ describe('QuilttConnector', () => {
         expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: 'rotated_token' }))
       })
 
+      it('sends a session change that lands before the Load frame runs', async () => {
+        const frames: FrameRequestCallback[] = []
+        vi.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => {
+          frames.push(callback)
+          return frames.length
+        })
+
+        const onLoad = vi.fn()
+        const view = render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
+        await waitForWebView()
+        const injectJavaScript = setWebViewRef()
+
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest({
+            url: 'quilttconnector://Load?connectorId=test-connector',
+            isTopFrame: true,
+            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
+          })
+        })
+
+        sessionMocks.current = { token: 'token_before_frame' }
+        view.rerender(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
+
+        act(() => {
+          for (const frame of frames) frame(0)
+        })
+        await waitFor(() => expect(onLoad).toHaveBeenCalled())
+
+        expect(
+          runOptionsScript(optionsScripts(injectJavaScript).at(-1) as string, CONNECTOR_ORIGIN)
+        ).toEqual([expect.objectContaining({ token: 'token_before_frame' })])
+      })
+
+      it('keeps sending updates after a failed navigation', async () => {
+        const { deliver, rerender } = await loadConnector()
+        deliver()
+
+        act(() => {
+          capturedWebViewProps.onLoadStart({ nativeEvent: { url: 'https://plaid.example/oauth' } })
+        })
+        act(() => {
+          capturedWebViewProps.onError({
+            nativeEvent: {
+              code: -1,
+              description: 'The WebView failed to load.',
+              url: 'https://plaid.example/oauth',
+            },
+          })
+        })
+
+        sessionMocks.current = null
+        rerender()
+
+        expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
+      })
+
+      it('keeps sending updates after a failed load ends', async () => {
+        const { deliver, rerender } = await loadConnector()
+        deliver()
+
+        act(() => {
+          capturedWebViewProps.onLoadStart({ nativeEvent: { url: 'https://plaid.example/oauth' } })
+        })
+        act(() => {
+          capturedWebViewProps.onLoadEnd({
+            nativeEvent: {
+              description: 'net::ERR_FAILED',
+              url: 'https://plaid.example/oauth',
+            },
+          })
+        })
+
+        sessionMocks.current = null
+        rerender()
+
+        expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
+      })
+
       it('sends nothing before the Connector loads', async () => {
         const { rerender } = render(<QuilttConnector {...defaultProps} />)
         await waitForWebView()

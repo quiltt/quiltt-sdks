@@ -358,6 +358,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     // Android reports only the navigation target, so while a navigation is in
     // flight the page on screen may still be the previous (off-origin) one.
     const navigationInFlightRef = useRef(false)
+    // Readiness of the previous document, kept while a navigation is in flight so
+    // a failed navigation can restore updates to the page still on screen.
+    const optionsReadyBeforeNavigationRef = useRef<boolean | null>(null)
     // A handshake that arrived while the sender could not be confirmed yet.
     const pendingLoadMetadataRef = useRef<ConnectorSDKCallbackMetadata | null>(null)
     // The document the WebView has committed to. Android reports only the
@@ -572,8 +575,13 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       webViewRef.current?.injectJavaScript(script)
     }, [connectionId, connectorId, connectorOrigin, institution, session?.token])
 
+    // The Load callback runs in a queued frame, so it calls the latest sender
+    // rather than the one captured when the handshake arrived.
+    const initInjectedJavaScriptRef = useRef(initInjectedJavaScript)
+
     // Keep a loaded Connector in step with the session and props.
     useEffect(() => {
+      initInjectedJavaScriptRef.current = initInjectedJavaScript
       if (optionsReadyRef.current) initInjectedJavaScript()
     }, [initInjectedJavaScript])
 
@@ -612,9 +620,18 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       committedDocumentUrlRef.current = url
     }, [])
 
+    const restoreOptionsReadiness = useCallback(() => {
+      if (optionsReadyBeforeNavigationRef.current === null) return
+      optionsReadyRef.current = optionsReadyBeforeNavigationRef.current
+      optionsReadyBeforeNavigationRef.current = null
+    }, [])
+
     const handleLoadStart = useCallback(() => {
       // The page on screen is still the previous one while this navigation is
       // in flight, so its sender cannot be trusted until the load settles.
+      if (optionsReadyBeforeNavigationRef.current === null) {
+        optionsReadyBeforeNavigationRef.current = optionsReadyRef.current
+      }
       navigationInFlightRef.current = true
       pendingLoadMetadataRef.current = null
       // A new document may not be listening yet, and the options script would record a
@@ -626,9 +643,15 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       (event?: WebViewNavigationEvent | WebViewErrorEvent) => {
         navigationInFlightRef.current = false
 
+        if (event && 'description' in event.nativeEvent) {
+          restoreOptionsReadiness()
+        }
+
         // Only a completed load replaces the committed document; a failed
         // provisional load leaves the previous page on screen.
         if (event && !('description' in event.nativeEvent)) {
+          optionsReadyRef.current = false
+          optionsReadyBeforeNavigationRef.current = null
           rememberDocument(event.nativeEvent.url)
 
           const pending = pendingLoadMetadataRef.current
@@ -670,6 +693,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         onEvent,
         onLoad,
         rememberDocument,
+        restoreOptionsReadiness,
       ]
     )
 
@@ -738,6 +762,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       handshakeRef.current = false
       loadedRef.current = false
       optionsReadyRef.current = false
+      optionsReadyBeforeNavigationRef.current = null
       setStartupResolved(false)
       setStartupFailure(null)
       setWebViewKey((key) => key + 1)
@@ -800,8 +825,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
 
     const handleWebViewError = useCallback(
       (event: WebViewErrorEvent) => {
-        // A failed navigation settles the in-flight state.
+        // A failed navigation settles the in-flight state and leaves the
+        // previous document on screen, so restore its readiness.
         navigationInFlightRef.current = false
+        restoreOptionsReadiness()
 
         if (handshakeRef.current || loadedRef.current) return
 
@@ -820,7 +847,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           { terminal: false, report: true }
         )
       },
-      [notifyStartupFailure]
+      [notifyStartupFailure, restoreOptionsReadiness]
     )
 
     const handleWebViewHttpError = useCallback(
@@ -886,7 +913,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
               console.log('Event: Load')
               loadedRef.current = true
               setStartupFailure(null)
-              initInjectedJavaScript()
+              initInjectedJavaScriptRef.current()
               optionsReadyRef.current = true
               onEvent?.(ConnectorSDKEventType.Load, metadata)
               onLoad?.(metadata)
@@ -1086,6 +1113,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       handshakeRef.current = false
       loadedRef.current = false
       optionsReadyRef.current = false
+      optionsReadyBeforeNavigationRef.current = null
       failureNotifiedRef.current = false
       exitNotifiedRef.current = false
       navigationInFlightRef.current = false
