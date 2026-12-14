@@ -8,11 +8,16 @@ import { useQuilttConnector } from '@/hooks/useQuilttConnector'
 import { QuilttSettingsProvider } from '@/providers/QuilttSettingsProvider'
 
 // Mock the useQuilttSession hook
-const mockUseQuilttSession = vi.fn(() => ({
-  session: {
-    token: 'mockToken',
-  } as { token: string } | null,
-}))
+type MockSession = { session: { token: string } | null; restored?: boolean }
+
+const mockUseQuilttSession = vi.fn(
+  (): MockSession => ({
+    session: {
+      token: 'mockToken',
+    },
+    restored: true,
+  })
+)
 
 vi.mock('@/hooks/useQuilttSession', () => ({
   useQuilttSession: () => mockUseQuilttSession(),
@@ -89,9 +94,9 @@ describe('useQuilttConnector', () => {
     })
     mockUseScript.mockReturnValue('ready')
 
-    // Ensure Quiltt is defined
+    // A fresh SDK object per test, since the hook remembers which SDK it handed a token
     Object.defineProperty(globalThis, 'Quiltt', {
-      value: globalQuiltt,
+      value: { ...globalQuiltt },
       writable: true,
       configurable: true,
     })
@@ -171,6 +176,110 @@ describe('useQuilttConnector', () => {
 
       await waitFor(() => {
         expect(globalQuiltt.authenticate).toHaveBeenCalledWith('newToken')
+      })
+    })
+
+    it('should sign the Connector out when the session ends after a token', async () => {
+      const { rerender } = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+
+      // `undefined` would leave the Connector signed in to the old session.
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      rerender()
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+    })
+
+    it('should keep the sign-out when the script loads again', async () => {
+      const { rerender } = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      mockUseScript.mockReturnValue('loading')
+      rerender()
+      vi.clearAllMocks()
+
+      mockUseScript.mockReturnValue('ready')
+      rerender()
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+    })
+
+    it('should hand over the new token after signing back in', async () => {
+      const { rerender } = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      rerender()
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+
+      mockUseQuilttSession.mockReturnValue({ session: { token: 'nextToken' } })
+      rerender()
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith('nextToken')
+      })
+    })
+
+    it('should sign out a token handed over by an earlier hook', async () => {
+      const first = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+      first.unmount()
+
+      // The session ends while no hook is mounted, but the global SDK still holds the token.
+      mockUseQuilttSession.mockReturnValue({ session: null })
+      renderHook(() => useQuilttConnector('mockConnectorId'), { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
+      })
+    })
+
+    it('should not sign out while the stored session is still being restored', async () => {
+      const first = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenCalledWith('mockToken')
+      })
+      first.unmount()
+
+      // A hydrating hook first sees the server's empty session, before storage is read.
+      mockUseQuilttSession.mockReturnValue({ session: null, restored: false })
+      const second = renderHook(() => useQuilttConnector('mockConnectorId'), {
+        wrapper: Wrapper,
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(globalQuiltt.authenticate).not.toHaveBeenCalledWith(null)
+
+      // Once restored, an empty session really is a logout.
+      mockUseQuilttSession.mockReturnValue({ session: null, restored: true })
+      second.rerender()
+      await waitFor(() => {
+        expect(globalQuiltt.authenticate).toHaveBeenLastCalledWith(null)
       })
     })
 

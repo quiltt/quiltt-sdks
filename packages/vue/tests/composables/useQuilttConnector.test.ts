@@ -204,12 +204,98 @@ describe('useQuilttConnector', () => {
       expect.stringContaining('QuilttPlugin not found in the current app context'),
       expect.any(Error)
     )
-    expect((globalThis as any).Quiltt.authenticate).toHaveBeenCalledWith(undefined)
+    expect((globalThis as any).Quiltt.authenticate).not.toHaveBeenCalled()
     expect(connector.open).toHaveBeenCalledTimes(1)
 
     unmount()
     consoleWarnSpy.mockRestore()
     delete (globalThis as any).Quiltt
+  })
+
+  it('leaves the shared session alone without the plugin context', async () => {
+    const quiltt = { authenticate: vi.fn(), connect: vi.fn(), reconnect: vi.fn() }
+    ;(globalThis as any).Quiltt = quiltt
+    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const signedIn = mountComposable(() => useQuilttConnector())
+    expect(quiltt.authenticate).toHaveBeenLastCalledWith('session_token')
+
+    // A component that cannot see the session must not sign out the one that can.
+    flags.throwMissingPlugin = true
+    const blind = mountComposable(() => useQuilttConnector())
+    await nextTick()
+
+    expect(quiltt.authenticate).toHaveBeenCalledTimes(1)
+
+    blind.unmount()
+    signedIn.unmount()
+    consoleWarnSpy.mockRestore()
+    delete (globalThis as any).Quiltt
+  })
+
+  // The Connector keeps a session it was handed until it gets `token: null`; an absent
+  // token leaves it signed in, so a logout has to send null.
+  describe('logout', () => {
+    const installQuiltt = () => {
+      const quiltt = { authenticate: vi.fn(), connect: vi.fn(), reconnect: vi.fn() }
+      ;(globalThis as any).Quiltt = quiltt
+      return quiltt
+    }
+
+    afterEach(() => {
+      sessionRef.value = { token: 'session_token' }
+      delete (globalThis as any).Quiltt
+    })
+
+    it('signs the Connector out when the session ends after a token', async () => {
+      const quiltt = installQuiltt()
+      const { unmount } = mountComposable(() => useQuilttConnector())
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith('session_token')
+
+      sessionRef.value = null
+      await nextTick()
+
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith(null)
+      unmount()
+    })
+
+    it('leaves a Connector sign-in alone when the app never had a session', async () => {
+      sessionRef.value = null
+      const quiltt = installQuiltt()
+      const { unmount } = mountComposable(() => useQuilttConnector())
+      await nextTick()
+
+      expect(quiltt.authenticate).toHaveBeenCalled()
+      expect(quiltt.authenticate).not.toHaveBeenCalledWith(null)
+      unmount()
+    })
+
+    it('signs out a token handed over by an earlier component', async () => {
+      const quiltt = installQuiltt()
+      const first = mountComposable(() => useQuilttConnector())
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith('session_token')
+      first.unmount()
+
+      // The session ends while nothing is mounted, but the global SDK still holds the token.
+      sessionRef.value = null
+      const { unmount } = mountComposable(() => useQuilttConnector())
+
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith(null)
+      unmount()
+    })
+
+    it('hands over the new token after signing back in', async () => {
+      const quiltt = installQuiltt()
+      const { unmount } = mountComposable(() => useQuilttConnector())
+
+      sessionRef.value = null
+      await nextTick()
+      sessionRef.value = { token: 'next_token' }
+      await nextTick()
+
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith('next_token')
+      unmount()
+    })
   })
 
   it('registers onEvent, onLoad, onExitSuccess, onExitAbort, onExitError on the connector', async () => {

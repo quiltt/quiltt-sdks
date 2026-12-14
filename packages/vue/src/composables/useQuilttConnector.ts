@@ -40,6 +40,11 @@ import { useQuilttSession } from './useQuilttSession'
 
 declare const Quiltt: ConnectorSDK
 
+// The Connector keeps a session it was handed until it is sent `null`; `undefined`
+// leaves it signed in. The SDK is a page-wide global that outlives any one component,
+// so the record of handing it a token lives as long as the SDK does.
+const sdksHandedToken = new WeakSet<ConnectorSDK>()
+
 export interface UseQuilttConnectorOptions extends ConnectorSDKCallbacks {
   connectionId?: MaybeRefOrGetter<string | undefined>
   institution?: MaybeRefOrGetter<string | undefined>
@@ -109,9 +114,13 @@ export const useQuilttConnector = (
   const getAppLauncherUri = (): string | undefined => toValue(options?.appLauncherUrl)
 
   const session = ref<Maybe<QuilttJWT | undefined>>()
+  // Without the plugin this component cannot see the session, so an empty one says
+  // nothing about whether the user signed out.
+  let canSeeSession = false
 
   try {
     const quilttSession = useQuilttSession()
+    canSeeSession = true
     session.value = quilttSession.session.value
 
     watch(
@@ -155,25 +164,25 @@ export const useQuilttConnector = (
     }
   })
 
+  // Before any token, `undefined` keeps a sign-in done inside the Connector.
+  const authenticate = (token: string | undefined) => {
+    if (typeof Quiltt === 'undefined' || !canSeeSession) return
+
+    if (token) sdksHandedToken.add(Quiltt)
+    Quiltt.authenticate(token || (sdksHandedToken.has(Quiltt) ? null : undefined))
+  }
+
   // Update authentication when session changes
-  watch(
-    () => session.value?.token,
-    (token) => {
-      if (typeof Quiltt !== 'undefined') {
-        Quiltt.authenticate(token)
-      }
-    },
-    { immediate: true }
-  )
+  watch(() => session.value?.token, authenticate, { immediate: true })
 
   // Handle script loaded
   watch(
     isLoaded,
     (loaded) => {
-      if (!loaded || typeof Quiltt === 'undefined') return
+      if (!loaded) return
 
       // Authenticate with current session
-      Quiltt.authenticate(session.value?.token)
+      authenticate(session.value?.token)
     },
     { immediate: true }
   )

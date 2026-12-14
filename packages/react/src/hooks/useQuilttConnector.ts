@@ -18,6 +18,11 @@ import { useMountEffect } from './helpers/useMountEffect'
 
 declare const Quiltt: ConnectorSDK
 
+// The Connector keeps a session it was handed until it is sent `null`; `undefined`
+// leaves it signed in. The SDK is a page-wide global that outlives any one hook, so
+// the record of handing it a token lives as long as the SDK does.
+const sdksHandedToken = new WeakSet<ConnectorSDK>()
+
 export const useQuilttConnector = (
   connectorId?: string,
   options?: ConnectorSDKConnectorOptions
@@ -30,6 +35,9 @@ export const useQuilttConnector = (
   // This ensures we're not destructuring `session` before the script has loaded
   const useQuilttSessionReturn = useQuilttSession()
   const session = useQuilttSessionReturn?.session || null
+  // A hydration render shows the server's empty session until storage is read, so an empty
+  // session only means signed out once it has been restored.
+  const sessionRestored = useQuilttSessionReturn?.restored !== false
 
   const [connector, setConnector] = useState<ConnectorSDKConnector>()
   const [isOpening, setIsOpening] = useState<boolean>(false)
@@ -56,8 +64,13 @@ export const useQuilttConnector = (
   useEffect(() => {
     if (typeof Quiltt === 'undefined') return
 
-    Quiltt.authenticate(session?.token)
-  }, [status, session?.token])
+    // Before any token, `undefined` keeps a sign-in done inside the Connector.
+    const token = session?.token
+    if (token) sdksHandedToken.add(Quiltt)
+
+    const signOut = sessionRestored && sdksHandedToken.has(Quiltt)
+    Quiltt.authenticate(token || (signOut ? null : undefined))
+  }, [status, session?.token, sessionRestored])
 
   // Set Connector
   // biome-ignore lint/correctness/useExhaustiveDependencies: trigger effects when script status changes too

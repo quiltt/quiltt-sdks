@@ -37,6 +37,10 @@ This runs the Playwright project configured in `playwright.config.ts` and starts
 Tests run in system Google Chrome. Set `PLAYWRIGHT_CHANNEL=chromium` to use the Chromium that
 `playwright:install` downloads instead, for example where Chrome cannot be installed.
 
+With a real session token in `NEXT_PUBLIC_QUILTT_AUTH_TOKEN`, `e2e/sign-out.spec.ts` checks that the **Sign out**
+button signs the Connector out. Without one it is skipped. Run only the session specs with
+`pnpm exec playwright test --grep @session`.
+
 ## Related Docs
 
 - [Main Repository README](../../README.md)
