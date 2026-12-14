@@ -8,7 +8,7 @@ const iframeSelector = `iframe#quiltt--frame[data-quiltt-connector-id="${connect
 const sessionToken = process.env.NUXT_PUBLIC_QUILTT_AUTH_TOKEN
 const hasSessionToken = !!sessionToken && sessionToken !== 'test-auth-token'
 
-test.describe('Connector: session token', () => {
+test.describe('Connector: session token', { tag: '@session' }, () => {
   test.skip(!hasSessionToken, 'Needs a real session token in NUXT_PUBLIC_QUILTT_AUTH_TOKEN')
 
   test('skips sign-in when the app has a session token', async ({ page }) => {

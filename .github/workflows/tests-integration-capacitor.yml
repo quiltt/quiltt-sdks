@@ -123,6 +123,10 @@ jobs:
             TOKEN=$(echo "$RESPONSE" | jq -r '.token // empty')
           fi
           if [ -z "$TOKEN" ]; then
+            if [ -n "$QUILTT_API_KEY_SECRET" ]; then
+              echo "Error: failed to issue session token"
+              exit 1
+            fi
             echo "Warning: no session token issued; the session tests will be skipped"
           else
             echo "::add-mask::$TOKEN"
