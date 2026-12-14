@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Capacitor } from '@capacitor/core'
-import { QuilttButton, QuilttConnector, QuilttProvider } from '@quiltt/capacitor/react'
+import {
+  QuilttButton,
+  QuilttConnector,
+  QuilttProvider,
+  useQuilttSession,
+} from '@quiltt/capacitor/react'
 
 import { mountPopupProbe } from '../../capacitor-e2e/harness/popupProbe'
 
@@ -23,7 +28,25 @@ const PopupProbe = () => {
   return <div ref={containerRef} />
 }
 
+// Ends the session, which signs the Connector out as well.
+const SignOutButton = ({ onSignOut }: { onSignOut: () => void }) => {
+  const { session, forgetSession } = useQuilttSession()
+
+  const signOut = () => {
+    // The provider adopts its token again once the session is gone, so stop passing it first.
+    onSignOut()
+    void forgetSession()
+  }
+
+  return (
+    <button type="button" className="launch-button" onClick={signOut} disabled={!session}>
+      Sign out
+    </button>
+  )
+}
+
 export const App = () => {
+  const [token, setToken] = useState<string | undefined>(defaultToken)
   const [events, setEvents] = useState<string[]>([])
 
   const addEvent = (message: string) => {
@@ -31,7 +54,7 @@ export const App = () => {
   }
 
   return (
-    <QuilttProvider token={defaultToken}>
+    <QuilttProvider token={token}>
       <main className="app-shell">
         <header className="app-header">
           <h1>Quiltt Capacitor React Example</h1>
@@ -61,6 +84,11 @@ export const App = () => {
             >
               Connect Account
             </QuilttButton>
+          </div>
+
+          <div className="panel">
+            <h2>Session</h2>
+            <SignOutButton onSignOut={() => setToken(undefined)} />
           </div>
 
           <div className="panel connector-panel">

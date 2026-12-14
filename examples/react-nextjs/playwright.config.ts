@@ -1,12 +1,15 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Load .env.local so test files have the same NEXT_PUBLIC_* vars as the app.
-// Next.js 16.2+ runs the dev server in a more isolated context, so these are
-// no longer inherited automatically by the playwright test process.
-try {
-  process.loadEnvFile('.env.local')
-} catch {
-  // .env.local may not exist in CI — env vars are injected directly there
+// Load the env files `next dev` reads, highest precedence first, so test files have
+// the same NEXT_PUBLIC_* vars as the app. Next.js 16.2+ runs the dev server in a more
+// isolated context, so these are no longer inherited by the Playwright process.
+// loadEnvFile keeps values already set, so the shell, and CI, still win.
+for (const file of ['.env.development.local', '.env.local', '.env.development', '.env']) {
+  try {
+    process.loadEnvFile(file)
+  } catch {
+    // Missing files are fine; CI injects the vars directly.
+  }
 }
 
 /**

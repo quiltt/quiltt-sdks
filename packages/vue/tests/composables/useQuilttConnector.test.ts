@@ -543,4 +543,112 @@ describe('useQuilttConnector', () => {
     consoleWarnSpy.mockRestore()
     delete (globalThis as any).Quiltt
   })
+
+  // The Connector's token and reconnect specs, as seen from the web SDK: the session
+  // follows the app, and a new Connection or institution builds a new Connector.
+  describe('session and connection changes', () => {
+    const makeConnector = () => ({
+      open: vi.fn(),
+      onEvent: vi.fn(),
+      onOpen: vi.fn(),
+      onLoad: vi.fn(),
+      onExit: vi.fn(),
+      onExitSuccess: vi.fn(),
+      onExitAbort: vi.fn(),
+      onExitError: vi.fn(),
+    })
+
+    const installQuiltt = () => {
+      const quiltt = {
+        authenticate: vi.fn(),
+        connect: vi.fn(() => makeConnector()),
+        reconnect: vi.fn(() => makeConnector()),
+      }
+      ;(globalThis as any).Quiltt = quiltt
+      return quiltt
+    }
+
+    const settle = async () => {
+      await nextTick()
+      await nextTick()
+    }
+
+    afterEach(() => {
+      sessionRef.value = { token: 'session_token' }
+      delete (globalThis as any).Quiltt
+    })
+
+    it('authenticates with a token that arrives after mount', async () => {
+      sessionRef.value = null
+      const quiltt = installQuiltt()
+      const { unmount } = mountComposable(() => useQuilttConnector('connector_test'))
+      await settle()
+
+      sessionRef.value = { token: 'late_token' }
+      await settle()
+
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith('late_token')
+      unmount()
+    })
+
+    it('re-authenticates when the session token rotates', async () => {
+      const quiltt = installQuiltt()
+      const { unmount } = mountComposable(() => useQuilttConnector('connector_test'))
+      await settle()
+
+      sessionRef.value = { token: 'rotated_token' }
+      await settle()
+
+      expect(quiltt.authenticate).toHaveBeenLastCalledWith('rotated_token')
+      unmount()
+    })
+
+    it('switches to reconnect when a connectionId is set', async () => {
+      const quiltt = installQuiltt()
+      const options = reactive<{ connectionId?: string }>({})
+      const { unmount } = mountComposable(() => useQuilttConnector('connector_test', options))
+      await settle()
+      expect(quiltt.connect).toHaveBeenCalledTimes(1)
+
+      options.connectionId = 'connection_reconnect'
+      await settle()
+
+      expect(quiltt.reconnect).toHaveBeenCalledExactlyOnceWith(
+        'connector_test',
+        expect.objectContaining({ connectionId: 'connection_reconnect' })
+      )
+      unmount()
+    })
+
+    it('starts Connect on a newly chosen institution', async () => {
+      const quiltt = installQuiltt()
+      const options = reactive<{ institution?: string }>({ institution: 'institution_first' })
+      const { unmount } = mountComposable(() => useQuilttConnector('connector_test', options))
+      await settle()
+
+      options.institution = 'institution_next'
+      await settle()
+
+      expect(quiltt.connect).toHaveBeenLastCalledWith(
+        'connector_test',
+        expect.objectContaining({ institution: 'institution_next' })
+      )
+      expect(quiltt.reconnect).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('does not rebuild the Connector when nothing it uses changed', async () => {
+      const quiltt = installQuiltt()
+      const options = reactive<{ institution?: string }>({ institution: 'institution_test' })
+      const { unmount } = mountComposable(() => useQuilttConnector('connector_test', options))
+      await settle()
+
+      options.institution = 'institution_test'
+      sessionRef.value = { token: 'rotated_token' }
+      await settle()
+
+      expect(quiltt.connect).toHaveBeenCalledTimes(1)
+      unmount()
+    })
+  })
 })
