@@ -2,7 +2,10 @@ package app.quiltt.connector
 
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import android.webkit.WebView
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,6 +16,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.mozilla.javascript.Context as JsContext
+import org.mozilla.javascript.Scriptable
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -164,6 +169,343 @@ class QuilttConnectorWebViewTest {
         assertTrue("onExitError should be called when no browser is available", onExitErrorCalled)
     }
 
+    // MARK: - Connector Options
+
+    // Mirrors the Connector's token, authenticate, connect and reconnect specs.
+    private fun loadedClient(
+        config: QuilttConnectorConfiguration = QuilttConnectorConnectConfiguration(
+            connectorId = "test-connector",
+            appLauncherUrl = "https://example.com/callback",
+        ),
+        token: String? = "test-token",
+    ): QuilttConnectorWebView {
+        val webView = QuilttConnectorWebView(RuntimeEnvironment.getApplication())
+        webView.load(token = token, config = config)
+        sendLoad(webView)
+        return webView
+    }
+
+    private fun sendLoad(webView: QuilttConnectorWebView) {
+        shadowOf(webView).webViewClient.shouldOverrideUrlLoading(
+            webView,
+            testWebResourceRequest("quilttconnector://Load"),
+        )
+    }
+
+    private fun lastScript(webView: WebView) = shadowOf(webView).lastEvaluatedJavascript
+
+    @Test
+    fun loadEvent_reconnect_sendsConnectionIdWithToken() {
+        val webView = loadedClient(
+            QuilttConnectorReconnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+                connectionId = "connection_reconnect",
+            )
+        )
+
+        val script = lastScript(webView)
+        assertTrue(script.contains("\"token\":\"test-token\""))
+        assertTrue(script.contains("\"connectionId\":\"connection_reconnect\""))
+        assertFalse(script.contains("\"institution\""))
+    }
+
+    @Test
+    fun loadEvent_connect_sendsInstitutionWithToken() {
+        val webView = loadedClient(
+            QuilttConnectorConnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+                institution = "institution_test",
+            )
+        )
+
+        val script = lastScript(webView)
+        assertTrue(script.contains("\"token\":\"test-token\""))
+        assertTrue(script.contains("\"institution\":\"institution_test\""))
+        assertFalse(script.contains("\"connectionId\""))
+    }
+
+    @Test
+    fun loadEvent_keepsQuotesInValuesFromBreakingTheScript() {
+        val webView = loadedClient(
+            QuilttConnectorConnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+                institution = "O'Brien \"Federal\"",
+            )
+        )
+
+        assertTrue(lastScript(webView).contains("\"institution\":\"O'Brien \\\"Federal\\\"\""))
+    }
+
+    @Test
+    fun authenticate_beforeLoad_sendsNothingUntilTheConnectorLoads() {
+        val webView = QuilttConnectorWebView(RuntimeEnvironment.getApplication())
+        webView.load(
+            token = null,
+            config = QuilttConnectorConnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+            ),
+        )
+
+        webView.authenticate("late-token")
+        assertNull(shadowOf(webView).lastEvaluatedJavascript)
+
+        sendLoad(webView)
+        assertTrue(lastScript(webView).contains("\"token\":\"late-token\""))
+    }
+
+    @Test
+    fun authenticate_afterLoad_sendsTheNewToken() {
+        val webView = loadedClient(token = null)
+
+        webView.authenticate("late-token")
+
+        assertTrue(lastScript(webView).contains("\"token\":\"late-token\""))
+    }
+
+    @Test
+    fun authenticate_withNullAfterAToken_signsTheConnectorOut() {
+        val webView = loadedClient(
+            QuilttConnectorReconnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+                connectionId = "connection_reconnect",
+            )
+        )
+
+        webView.authenticate(null)
+
+        val script = lastScript(webView)
+        assertTrue(script.contains("\"token\":null"))
+        assertTrue(script.contains("\"connectionId\":\"connection_reconnect\""))
+    }
+
+    @Test
+    fun signOut_survivesANewDocument() {
+        val webView = loadedClient()
+
+        // The next document may resume the session the last one was handed.
+        webView.load(
+            token = null,
+            config = QuilttConnectorConnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+            ),
+        )
+        sendLoad(webView)
+
+        assertTrue(lastScript(webView).contains("\"token\":null"))
+    }
+
+    @Test
+    fun authenticate_fromABackgroundThread_deliversOnTheUiThread() {
+        val webView = loadedClient(token = null)
+        val sent = lastScript(webView)
+
+        val worker = Thread { webView.authenticate("late-token") }
+        worker.start()
+        worker.join()
+
+        // WebView only accepts calls on its UI thread.
+        assertEquals(sent, lastScript(webView))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(lastScript(webView).contains("\"token\":\"late-token\""))
+    }
+
+    @Test
+    fun authenticate_queuedFromABackgroundThread_doesNotUndoALaterCall() {
+        val webView = loadedClient()
+
+        val worker = Thread { webView.authenticate("old-token") }
+        worker.start()
+        worker.join()
+        // A sign-out on the UI thread runs before the queued background update.
+        webView.authenticate(null)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(lastScript(webView).contains("\"token\":null"))
+    }
+
+    @Test
+    fun pageStarted_holdsChangesUntilTheNewDocumentLoads() {
+        val webView = loadedClient()
+        val sent = lastScript(webView)
+
+        // The new document may not be listening yet, so a message now could be missed.
+        shadowOf(webView).webViewClient.onPageStarted(
+            webView,
+            "https://test-connector.quiltt.app/",
+            null,
+        )
+        webView.authenticate("next-token")
+        assertEquals(sent, lastScript(webView))
+
+        sendLoad(webView)
+        assertTrue(lastScript(webView).contains("\"token\":\"next-token\""))
+    }
+
+    // MARK: - Options Script
+
+    // Runs the generated scripts in fake pages, so the origin and repeat checks are
+    // exercised rather than only matched as text.
+    private class FakePage(private val cx: JsContext, origin: String) {
+        private val scope: Scriptable = cx.initStandardObjects()
+
+        init {
+            cx.evaluateString(
+                scope,
+                "var posted = []; var window = { location: { origin: ${JSONObject.quote(origin)} }, " +
+                    "postMessage: function (message) { posted.push(JSON.stringify(message)); } };",
+                "page",
+                1,
+                null,
+            )
+        }
+
+        fun run(script: String) {
+            cx.evaluateString(scope, script, "options", 1, null)
+        }
+
+        val posted: List<JSONObject>
+            get() {
+                val json = JsContext.toString(
+                    cx.evaluateString(scope, "JSON.stringify(posted)", "posted", 1, null)
+                )
+                val array = JSONArray(json)
+                return (0 until array.length()).map { JSONObject(array.getString(it)) }
+            }
+    }
+
+    private fun <T> withPages(block: (newPage: (String) -> FakePage) -> T): T {
+        val cx = JsContext.enter()
+        try {
+            cx.languageVersion = JsContext.VERSION_ES6
+            return block { origin -> FakePage(cx, origin) }
+        } finally {
+            JsContext.exit()
+        }
+    }
+
+    private val connectorOrigin = "https://test-connector.quiltt.app"
+
+    @Test
+    fun optionsScript_postsOnlyToTheConnectorOrigin() = withPages { newPage ->
+        val script = lastScript(loadedClient())
+
+        val connector = newPage(connectorOrigin).apply { run(script) }
+        val foreign = newPage("https://bank.example").apply { run(script) }
+
+        assertEquals(listOf("test-token"), connector.posted.map { it.getString("token") })
+        assertTrue(foreign.posted.isEmpty())
+    }
+
+    @Test
+    fun optionsScript_postsTheSameOptionsOncePerPage() = withPages { newPage ->
+        val script = lastScript(loadedClient())
+        val page = newPage(connectorOrigin)
+
+        page.run(script)
+        page.run(script)
+
+        assertEquals(1, page.posted.size)
+    }
+
+    @Test
+    fun optionsScript_postsChangedTokensAndSignOut() = withPages { newPage ->
+        val webView = loadedClient()
+        val first = lastScript(webView)
+        webView.authenticate("next-token")
+        val second = lastScript(webView)
+        webView.authenticate(null)
+        val signOut = lastScript(webView)
+
+        val page = newPage(connectorOrigin)
+        listOf(first, second, signOut).forEach(page::run)
+
+        val posted = page.posted
+        assertEquals(3, posted.size)
+        assertEquals("test-token", posted[0].getString("token"))
+        assertEquals("next-token", posted[1].getString("token"))
+        assertTrue(posted[2].has("token") && posted[2].isNull("token"))
+    }
+
+    @Test
+    fun authenticate_withNullBeforeAnyToken_signsOutTheConnectorsOwnSession() {
+        val webView = loadedClient(token = null)
+        assertFalse(lastScript(webView).contains("\"token\""))
+
+        // The user signed in through the Connector itself, then the app signed out.
+        webView.authenticate(null)
+
+        assertTrue(lastScript(webView).contains("\"token\":null"))
+    }
+
+    @Test
+    fun authenticate_withNullBeforeConnect_signsOutOnLoad() {
+        val webView = QuilttConnectorWebView(RuntimeEnvironment.getApplication())
+        webView.authenticate(null)
+
+        webView.load(
+            token = null,
+            config = QuilttConnectorConnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+            ),
+        )
+        sendLoad(webView)
+
+        assertTrue(lastScript(webView).contains("\"token\":null"))
+    }
+
+    @Test
+    fun optionsScript_repeatsAnExplicitSignOut() = withPages { newPage ->
+        val webView = loadedClient()
+        webView.authenticate(null)
+        val first = lastScript(webView)
+        webView.authenticate(null)
+        val second = lastScript(webView)
+
+        val page = newPage(connectorOrigin)
+        page.run(first)
+        page.run(second)
+
+        // The user may have signed in through the Connector in between.
+        assertEquals(2, page.posted.size)
+    }
+
+    @Test
+    fun optionsScript_aFreshPageGetsTheOptionsAgain() = withPages { newPage ->
+        val script = lastScript(loadedClient())
+
+        val before = newPage(connectorOrigin).apply { run(script) }
+        val after = newPage(connectorOrigin).apply { run(script) }
+
+        assertEquals(1, before.posted.size)
+        assertEquals(1, after.posted.size)
+    }
+
+    @Test
+    fun load_putsNeitherTokenNorReconnectIdInTheUrl() {
+        val webView = QuilttConnectorWebView(RuntimeEnvironment.getApplication())
+
+        webView.load(
+            token = "test-token",
+            config = QuilttConnectorReconnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "https://example.com/callback",
+                connectionId = "connection_reconnect",
+            ),
+        )
+
+        val loaded = Uri.parse(shadowOf(webView).lastLoadedUrl)
+        assertEquals("https://example.com/callback", loaded.getQueryParameter("app_launcher_url"))
+        assertFalse(loaded.toString().contains("test-token"))
+        assertFalse(loaded.toString().contains("connection_reconnect"))
+    }
+
     // MARK: - Navigation Interception
 
     private fun newClient(
@@ -208,20 +550,22 @@ class QuilttConnectorWebViewTest {
         assertEquals(ConnectorSDKEventType.Load, event)
 
         val script = shadowOf(webView).lastEvaluatedJavascript
-        assertTrue(script.contains("window.postMessage(compactedOptions)"))
-        assertTrue(script.contains("token: 'test-token'"))
-        assertTrue(script.contains("connectorId: 'test-connector'"))
+        assertTrue(script.contains("window.postMessage(options)"))
+        assertTrue(script.contains("\"type\":\"Options\""))
+        assertTrue(script.contains("\"token\":\"test-token\""))
+        assertTrue(script.contains("\"connectorId\":\"test-connector\""))
     }
 
     @Test
-    fun shouldOverrideUrlLoading_loadEvent_withoutTokenInjectsNullLiteral() {
+    fun shouldOverrideUrlLoading_loadEvent_withoutTokenLeavesTheConnectorToSignIn() {
         val context = RuntimeEnvironment.getApplication()
         val webView = QuilttConnectorWebView(context)
         val client = newClient(context, webView, token = null)
 
         client.shouldOverrideUrlLoading(webView, testWebResourceRequest("quilttconnector://Load"))
 
-        assertTrue(shadowOf(webView).lastEvaluatedJavascript.contains("token: 'null'"))
+        // Absent, not null: null would sign out a session the Connector resumed itself.
+        assertFalse(shadowOf(webView).lastEvaluatedJavascript.contains("\"token\""))
     }
 
     @Test
