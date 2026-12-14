@@ -361,6 +361,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     // Readiness of the previous document, kept while a navigation is in flight so
     // a failed navigation can restore updates to the page still on screen.
     const optionsReadyBeforeNavigationRef = useRef<boolean | null>(null)
+    // Whether the in-flight document's trusted Load already made it ready, so the
+    // commit that follows keeps that readiness.
+    const trustedLoadInFlightRef = useRef(false)
     // A handshake that arrived while the sender could not be confirmed yet.
     const pendingLoadMetadataRef = useRef<ConnectorSDKCallbackMetadata | null>(null)
     // The document the WebView has committed to. Android reports only the
@@ -621,6 +624,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     }, [])
 
     const restoreOptionsReadiness = useCallback(() => {
+      trustedLoadInFlightRef.current = false
       if (optionsReadyBeforeNavigationRef.current === null) return
       optionsReadyRef.current = optionsReadyBeforeNavigationRef.current
       optionsReadyBeforeNavigationRef.current = null
@@ -632,6 +636,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       if (optionsReadyBeforeNavigationRef.current === null) {
         optionsReadyBeforeNavigationRef.current = optionsReadyRef.current
       }
+      trustedLoadInFlightRef.current = false
       navigationInFlightRef.current = true
       pendingLoadMetadataRef.current = null
       // A new document may not be listening yet, and the options script would record a
@@ -650,8 +655,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
         // Only a completed load replaces the committed document; a failed
         // provisional load leaves the previous page on screen.
         if (event && !('description' in event.nativeEvent)) {
-          optionsReadyRef.current = false
+          const readyFromTrustedLoad = trustedLoadInFlightRef.current
+          trustedLoadInFlightRef.current = false
           optionsReadyBeforeNavigationRef.current = null
+          if (!readyFromTrustedLoad) optionsReadyRef.current = false
           rememberDocument(event.nativeEvent.url)
 
           const pending = pendingLoadMetadataRef.current
@@ -763,6 +770,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       loadedRef.current = false
       optionsReadyRef.current = false
       optionsReadyBeforeNavigationRef.current = null
+      trustedLoadInFlightRef.current = false
       setStartupResolved(false)
       setStartupFailure(null)
       setWebViewKey((key) => key + 1)
@@ -915,6 +923,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
               setStartupFailure(null)
               initInjectedJavaScriptRef.current()
               optionsReadyRef.current = true
+              if (navigationInFlightRef.current) trustedLoadInFlightRef.current = true
               onEvent?.(ConnectorSDKEventType.Load, metadata)
               onLoad?.(metadata)
               break
@@ -1114,6 +1123,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       loadedRef.current = false
       optionsReadyRef.current = false
       optionsReadyBeforeNavigationRef.current = null
+      trustedLoadInFlightRef.current = false
       failureNotifiedRef.current = false
       exitNotifiedRef.current = false
       navigationInFlightRef.current = false

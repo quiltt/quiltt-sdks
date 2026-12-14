@@ -2327,6 +2327,45 @@ describe('QuilttConnector', () => {
         ).toEqual([expect.objectContaining({ token: 'token_before_frame' })])
       })
 
+      it('keeps sending updates when a trusted Load is followed by its commit', async () => {
+        const onLoad = vi.fn()
+        const view = render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
+        await waitForWebView()
+        const injectJavaScript = setWebViewRef()
+
+        act(() => {
+          capturedWebViewProps.onLoadStart({ nativeEvent: { url: CONNECTOR_DOCUMENT_URL } })
+        })
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest({
+            url: 'quilttconnector://Load?connectorId=test-connector',
+            isTopFrame: true,
+            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
+          })
+        })
+        await waitFor(() => expect(onLoad).toHaveBeenCalled())
+
+        act(() => {
+          capturedWebViewProps.onLoadEnd({
+            nativeEvent: {
+              url: CONNECTOR_DOCUMENT_URL,
+              loading: false,
+              title: '',
+              canGoBack: false,
+              canGoForward: false,
+              lockIdentifier: 0,
+            },
+          })
+        })
+
+        sessionMocks.current = null
+        view.rerender(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
+
+        expect(
+          runOptionsScript(optionsScripts(injectJavaScript).at(-1) as string, CONNECTOR_ORIGIN)
+        ).toEqual([expect.objectContaining({ token: null })])
+      })
+
       it('keeps sending updates after a failed navigation', async () => {
         const { deliver, rerender } = await loadConnector()
         deliver()
