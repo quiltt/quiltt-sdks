@@ -44,10 +44,42 @@ All 8 packages are bumped at the same time and released on one shared version,
 so they always match across every platform:
 
 | Type | When | Example |
-|------|------|---------|
-| `patch` | Bug fixes, minor updates, non-breaking improvements | `1.0.0 → 1.0.1` |
-| `minor` | New features, backwards-compatible changes | `1.0.0 → 1.1.0` |
-| `major` | Breaking changes | `1.0.0 → 2.0.0` |
+| --- | --- | --- |
+| `patch` | The behaviour was wrong and is now right — bug fixes, doc corrections, non-breaking improvements | `1.0.0 → 1.0.1` |
+| `minor` | New features, backwards-compatible behaviour changes, and deprecating a public API that still works | `1.0.0 → 1.1.0` |
+| `major` | Breaking changes, including removing a deprecated public API | `1.0.0 → 2.0.0` |
+
+### Choosing Between Patch and Minor
+
+Ask **was the old behaviour a bug?** Yes — the fix is a `patch`. No, the old
+behaviour worked as documented and the change is deliberate — it is a `minor`,
+because a reader needs to know the outcome changed on purpose, which a patch
+number does not signal.
+
+### Deprecations
+
+A deprecation is two releases, and the repo enforces the split:
+
+1. **Deprecate** — `minor`. Mark the symbol with `@deprecated` JSDoc and say what
+   replaces it. The API still works.
+2. **Remove** — `major`. Delete the deprecated code in the same PR.
+
+`scripts/check-deprecations.ts` reads `.changeset/*.md`, and when any fragment
+declares a `major` bump it walks `packages/**/*.{ts,tsx,vue}` for leftover
+`@deprecated` tags and `console.warn` deprecation messages. One leftover fails
+the PR. The scan covers the whole tree, not the packages you listed, so a
+lingering deprecation anywhere blocks every major until it is removed or the
+major is deferred.
+
+`check-deprecations.yml` runs this on any PR touching `.changeset/**` or
+`packages/*/src/**`. Verify locally before pushing:
+
+```bash
+pnpm check:deprecations
+```
+
+If a deprecated API cannot be removed yet, this is not the release to go major:
+keep the fragment below `major` and defer the removal to a future major.
 
 ### One Bump Type per Fragment
 
@@ -72,6 +104,9 @@ bump type and uses it on every package it lists. Never mix them:
 Changesets resolves a fixed group to its highest declared bump, so a lower one
 does not hold a package back — it only makes that package's changelog claim a
 release that never happened.
+
+Two fragments in one PR may declare different types — the rule is one type per
+fragment, not one per PR, and the group resolves to the highest.
 
 ---
 
@@ -191,9 +226,30 @@ the implementation details.
 
 ### Structure
 
-One or two paragraphs. Start with the most important thing the change does.
-Include specific API names, component names, hook names, and types where
-relevant.
+Lead with the outcome in one sentence, then one bullet per distinct change:
+
+```markdown
+A session can now be compared before and after an async step, so work that
+resumes after an `await` can tell whether the session moved on while it waited.
+
+- **Added** — `SessionController` and `createSessionController` pair a session
+  slot with the setter that writes it, so async work cannot read one session
+  and write another.
+- **Fixed** — a subscription authenticates with the session its request used,
+  rather than the shared session store.
+```
+
+- The lead sentence is the change in one line: what a reader sees if they read
+  nothing else.
+- Each bullet is one change. The type marker says *what* changed; the sentence
+  says what it means for the integrator.
+- Use the six types only: `**Added**`, `**Changed**`, `**Deprecated**`,
+  `**Removed**`, `**Fixed**`, `**Security**`. A swap is `**Removed**` plus
+  `**Added**`, not a type of its own.
+- A single change needs no bullets. Prose of one or two paragraphs is the whole
+  entry.
+- If a bullet needs a paragraph, the detail belongs in the PR. Keep the bullet
+  to what changed and who it affects.
 
 ### Style Rules
 
@@ -201,7 +257,27 @@ relevant.
 - **Be specific**: name the package, component, hook, or type affected
 - **Describe behaviour, not implementation**: "Fix `fetchWithRetry` returning `undefined` on empty responses" not "Update error handling in fetchWithRetry to check response body length"
 - **No trailing period** on single-sentence summaries
-- **Reference breaking changes clearly**: prefix with `**Breaking**`
+- **Reference breaking changes clearly**: put `**Breaking:**` — with the colon —
+  in front of the sentence that carries the break, and name the surface that
+  breaks plus what to do instead. The exact token matters: `**Breaking**:` and
+  `**Breaking**` are not the same string to a reader or a script.
+- **Do not write what the generator writes**: no `## x.y.z` heading, no date, no
+  PR or ticket number, no `Thanks @…`. `@changesets/changelog-github` adds the
+  version heading and the PR, commit, and author links when the release is cut.
+
+### Vague Summaries
+
+A summary that could describe any release is not a summary. Say what changed
+and who notices:
+
+```markdown
+<!-- Don't -->
+Fix various issues with session handling and improve error handling.
+
+<!-- Do -->
+Fix `useSession` adopting a token the server has already rejected, which
+brought back a session the user had signed out of in another tab.
+```
 
 ### Examples
 
@@ -222,7 +298,7 @@ Add `useAccountBalance` hook to `@quiltt/react` for real-time balance updates. R
 **Major — breaking change:**
 
 ```markdown
-**Breaking** Remove deprecated `authenticate` prop from `QuilttProvider`. Use the `token` prop with `useQuilttSession().importSession()` instead.
+**Breaking:** Remove the deprecated `authenticate` prop from `QuilttProvider`. Pass `token` and call `useQuilttSession().importSession()` instead.
 ```
 
 ### What to Omit
@@ -232,6 +308,13 @@ Add `useAccountBalance` hook to `@quiltt/react` for real-time balance updates. R
 - Vague entries like "Misc cleanups", "Bug fixes", "Minor improvements"
 - Internal-only refactors, test additions, or CI changes that don't affect the public API or observable behaviour
 - Implementation details that don't affect what the developer experiences
+
+### Security-Relevant Fixes
+
+The source and the diff are public, so a summary cannot hide a fix — it can only
+decide how much help it gives. Keep it to what a user must know: what
+misbehaved, and what to upgrade to. Leave exploit mechanics and reproduction
+steps out; those belong in the advisory or the PR.
 
 ### One Change per Changeset
 
@@ -259,10 +342,21 @@ into the release changelog.
 6. Commit the generated `.changeset/*.md` file with your code changes
 7. Push and open a PR
 
+### Check Before You Push
+
+- The summary names the package, hook, component, or type that changed.
+- The lead sentence says what a developer can now do, or what no longer breaks.
+- No heading, date, PR number, or `Thanks @…` — the generator adds them.
+- Every listed package declares the same bump type, and only packages whose
+  behaviour changed are listed.
+- A breaking change is marked `**Breaking:**`, spelled exactly.
+- A `major` fragment passes `pnpm check:deprecations`.
+
 ---
 
 ## References
 
 - [RELEASING.md](../../../RELEASING.md) — full release process
 - [CONTRIBUTING.md](../../../CONTRIBUTING.md) — contribution workflow
+- [`.github/workflows/check-deprecations.yml`](../../../.github/workflows/check-deprecations.yml) — fails a major bump while `@deprecated` code remains
 - [Changesets documentation](https://github.com/changesets/changesets)

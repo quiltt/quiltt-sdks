@@ -102,7 +102,6 @@
   "dependencies": {
     "@apollo/client": "catalog:",
     "@rails/actioncable": "^8.1.300",
-    "braces": "^3.0.3",
     "cross-fetch": "^4.1.0",
     "graphql": "^16.13.0",
     "rxjs": "^7.8.2"
@@ -110,7 +109,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/rails__actioncable": "8.0.3",
-    "@types/react": "catalog:",
     "bunchee": "catalog:",
     "rimraf": "catalog:",
     "typescript": "catalog:typescript6",
