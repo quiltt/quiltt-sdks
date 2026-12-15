@@ -172,6 +172,19 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
         return true
     }
 
+    private fun exitError(uri: Uri): ConnectorSDKCallbackError? {
+        // A startup `reason` wins over `errorCode`.
+        val code = listOf("reason", "errorCode")
+            .firstNotNullOfOrNull { uri.getQueryParameter(it)?.takeIf { value -> value.isNotEmpty() } }
+            ?: return null
+        val message = when (code) {
+            "feature_not_enabled" -> "The requested institution requires a feature that is not enabled."
+            "institution_unresolvable" -> "The requested institution could not be found."
+            else -> "The Connector could not open the requested institution."
+        }
+        return ConnectorSDKCallbackError(code, message)
+    }
+
     private fun handleQuilttEvent(url: Uri) {
         val urlComponents = Uri.parse(url.toString())
         val connectorId = params.config.connectorId
@@ -181,6 +194,7 @@ class QuilttConnectorWebViewClient(private val params: QuilttConnectorWebViewCli
             connectorId = connectorId,
             profileId = profileId,
             connectionId = connectionId,
+            error = if (url.host == "ExitError") exitError(urlComponents) else null,
         )
         Log.d(TAG, "handleQuilttEvent: $url")
         when (url.host) {

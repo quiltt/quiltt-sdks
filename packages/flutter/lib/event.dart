@@ -46,6 +46,33 @@ enum ConnectorSDKEventType {
   }
 }
 
+/// Why an `ExitError` happened.
+///
+/// [code] is passed through as the Connector sent it, so it can be a code this
+/// SDK version does not know, such as `feature_not_enabled`.
+class ConnectorSDKCallbackError {
+  /// Machine-readable failure class.
+  final String code;
+
+  /// Human-readable failure description.
+  final String message;
+
+  /// Creates a [ConnectorSDKCallbackError] instance.
+  const ConnectorSDKCallbackError({required this.code, required this.message});
+
+  /// Builds an error from a Connector [code], with a matching message.
+  factory ConnectorSDKCallbackError.fromCode(String code) {
+    final message = switch (code) {
+      'feature_not_enabled' =>
+        'The requested institution requires a feature that is not enabled.',
+      'institution_unresolvable' =>
+        'The requested institution could not be found.',
+      _ => 'The Connector could not open the requested institution.',
+    };
+    return ConnectorSDKCallbackError(code: code, message: message);
+  }
+}
+
 /// Metadata included with every Connector SDK callback event.
 class ConnectorSDKCallbackMetadata {
   /// The ID of the connector that triggered the event.
@@ -57,11 +84,15 @@ class ConnectorSDKCallbackMetadata {
   /// The profile ID associated with the event, if available.
   String? profileId;
 
+  /// Why the Connector exited with an error, if it reported a reason.
+  ConnectorSDKCallbackError? error;
+
   /// Creates a [ConnectorSDKCallbackMetadata] instance.
   ConnectorSDKCallbackMetadata({
     required this.connectorId,
     this.connectionId,
     this.profileId,
+    this.error,
   });
 }
 

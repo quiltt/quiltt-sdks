@@ -197,6 +197,25 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         }
     }
 
+    private static func exitError(from components: URLComponents?) -> ConnectorSDKCallbackError? {
+        let items = components?.queryItems
+        let value = { (name: String) -> String? in
+            items?.first(where: { $0.name == name })?.value.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        // A startup `reason` wins over `errorCode`.
+        guard let code = value("reason") ?? value("errorCode") else { return nil }
+        let message: String
+        switch code {
+        case "feature_not_enabled":
+            message = "The requested institution requires a feature that is not enabled."
+        case "institution_unresolvable":
+            message = "The requested institution could not be found."
+        default:
+            message = "The Connector could not open the requested institution."
+        }
+        return ConnectorSDKCallbackError(code: code, message: message)
+    }
+
     private func handleQuilttEvent(_ url: URL) {
         let urlComponents = URLComponents(string: url.absoluteString)
         let connectorId = config?.connectorId
@@ -204,7 +223,8 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         let connectionId = urlComponents?.queryItems?.first(where: { $0.name == "connectionId" })?
             .value
         let metaData = ConnectorSDKCallbackMetadata(
-            connectorId: connectorId!, profileId: profileId, connectionId: connectionId)
+            connectorId: connectorId!, profileId: profileId, connectionId: connectionId,
+            error: url.host == "ExitError" ? Self.exitError(from: urlComponents) : nil)
         print("handleQuilttEvent \(url)")
         switch url.host {
         case "Load":

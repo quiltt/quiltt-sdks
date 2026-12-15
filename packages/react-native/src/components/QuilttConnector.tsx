@@ -78,6 +78,17 @@ const startupErrorMessage = (code: ConnectorSDKStartupErrorCode): string => {
   }
 }
 
+const exitErrorMessage = (code: string): string => {
+  switch (code) {
+    case 'feature_not_enabled':
+      return 'The requested institution requires a feature that is not enabled.'
+    case 'institution_unresolvable':
+      return 'The requested institution could not be found.'
+    default:
+      return 'The Connector could not open the requested institution.'
+  }
+}
+
 /**
  * Runs before the document's own scripts. It reports a failed module graph
  * element (the entry, a static chunk, or a modulepreload dependency) to the
@@ -198,7 +209,13 @@ const parseMetadata = (url: URL, connectorId: string): ConnectorSDKCallbackMetad
   // The Connector page attaches a reason when it synthesizes an ExitError for
   // a startup failure. Older pages do not, so `error` stays absent.
   const reason = url.searchParams.get('reason')
-  if (reason) {
+  // `errorCode` is separate from `reason`: it says why the Connector could not
+  // open the institution, and unknown codes pass through unchanged. A startup
+  // `reason` wins when both are present.
+  const errorCode = url.searchParams.get('errorCode')
+  if (!reason && errorCode) {
+    metadata.error = { code: errorCode, message: exitErrorMessage(errorCode) }
+  } else if (reason) {
     const code = isStartupErrorCode(reason) ? reason : 'webview_failed'
     // Any page in the WebView can navigate to a `quilttconnector://` URL, so
     // this parameter is attacker-controlled. Keep it only when it names a real

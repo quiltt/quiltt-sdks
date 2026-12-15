@@ -86,6 +86,54 @@ final class QuilttConnectorWebViewNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testDecidePolicy_exitError_withoutCode_hasNoError() {
+        let webView = QuilttConnectorWebview()
+        var errorMetadata: ConnectorSDKCallbackMetadata?
+        webView.load(config: config, onExitError: { errorMetadata = $0 })
+
+        _ = decidedPolicy(for: webView, url: "quilttconnector://ExitError")
+
+        XCTAssertNil(errorMetadata?.error)
+    }
+
+    @MainActor
+    func testDecidePolicy_exitError_parsesErrorCode() {
+        let webView = QuilttConnectorWebview()
+        var errorMetadata: ConnectorSDKCallbackMetadata?
+        webView.load(config: config, onExitError: { errorMetadata = $0 })
+
+        _ = decidedPolicy(
+            for: webView, url: "quilttconnector://ExitError?errorCode=feature_not_enabled")
+
+        XCTAssertEqual(errorMetadata?.error?.code, "feature_not_enabled")
+        XCTAssertFalse(errorMetadata?.error?.message.isEmpty ?? true)
+    }
+
+    @MainActor
+    func testDecidePolicy_exitError_preservesUnknownErrorCode() {
+        let webView = QuilttConnectorWebview()
+        var errorMetadata: ConnectorSDKCallbackMetadata?
+        webView.load(config: config, onExitError: { errorMetadata = $0 })
+
+        _ = decidedPolicy(for: webView, url: "quilttconnector://ExitError?errorCode=future_code")
+
+        XCTAssertEqual(errorMetadata?.error?.code, "future_code")
+    }
+
+    @MainActor
+    func testDecidePolicy_exitError_reasonWinsOverErrorCode() {
+        let webView = QuilttConnectorWebview()
+        var errorMetadata: ConnectorSDKCallbackMetadata?
+        webView.load(config: config, onExitError: { errorMetadata = $0 })
+
+        _ = decidedPolicy(
+            for: webView,
+            url: "quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled")
+
+        XCTAssertEqual(errorMetadata?.error?.code, "startup_timeout")
+    }
+
+    @MainActor
     func testDecidePolicy_navigateEvent_isCancelled() {
         let webView = QuilttConnectorWebview()
         webView.load(config: config)

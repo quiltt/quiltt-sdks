@@ -321,6 +321,7 @@ class QuilttConnectorWeb extends QuilttPlatformInterface {
   ) {
     String? connectionId;
     String? profileId;
+    ConnectorSDKCallbackError? error;
 
     if (jsMetadata != null) {
       connectionId = _jsStringOrNull(
@@ -329,12 +330,27 @@ class QuilttConnectorWeb extends QuilttPlatformInterface {
       profileId = _jsStringOrNull(
         jsMetadata.getProperty<JSAny?>('profileId'.toJS),
       );
+      final jsError = jsMetadata.getProperty<JSAny?>('error'.toJS);
+      if (jsError != null && jsError.isA<JSObject>()) {
+        final code = _jsStringOrNull(
+          (jsError as JSObject).getProperty<JSAny?>('code'.toJS),
+        );
+        if (code != null && code.isNotEmpty) {
+          error = ConnectorSDKCallbackError(
+            code: code,
+            message:
+                _jsStringOrNull(jsError.getProperty<JSAny?>('message'.toJS)) ??
+                ConnectorSDKCallbackError.fromCode(code).message,
+          );
+        }
+      }
     }
 
     return ConnectorSDKCallbackMetadata(
       connectorId: connectorId,
       connectionId: connectionId,
       profileId: profileId,
+      error: error,
     );
   }
 

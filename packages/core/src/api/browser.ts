@@ -117,13 +117,29 @@ export type ConnectorSDKStartupErrorCode =
   | 'startup_timeout'
 
 /**
+ * Why the Connector could not open the institution it was given.
+ *
+ * - `feature_not_enabled`: the requested institution needs a feature that is
+ *   not enabled for the integrator.
+ * - `institution_unresolvable`: the institution could not be resolved.
+ */
+export type ConnectorSDKExitErrorCode = 'feature_not_enabled' | 'institution_unresolvable'
+
+/**
+ * Every code an `ExitError` can carry. The Connector may add codes after an
+ * SDK ships, so unknown strings are preserved as-is rather than coerced.
+ */
+// biome-ignore lint/complexity/noBannedTypes: `string & {}` keeps literal autocomplete while accepting unknown codes
+export type ConnectorSDKErrorCode = ConnectorSDKStartupErrorCode | ConnectorSDKExitErrorCode | (string & {})
+
+/**
  * Structured reason attached to an `ExitError` when the Connector failed to
- * start. Older clients ignore it; new clients can use `code` to tell an
+ * start or could not open the institution. Older clients ignore it; new clients can use `code` to tell an
  * unrecoverable asset failure apart from a transient timeout.
  */
 export type ConnectorSDKCallbackError = {
   /** Machine-readable failure class */
-  code: ConnectorSDKStartupErrorCode
+  code: ConnectorSDKErrorCode
   /** Human-readable failure description */
   message: string
   /** HTTP status when the failure came from a response */

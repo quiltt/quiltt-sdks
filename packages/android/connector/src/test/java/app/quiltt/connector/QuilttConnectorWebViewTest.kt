@@ -556,6 +556,45 @@ class QuilttConnectorWebViewTest {
         assertTrue(script.contains("\"connectorId\":\"test-connector\""))
     }
 
+    private fun exitErrorMetadata(url: String): ConnectorSDKCallbackMetadata? {
+        val context = RuntimeEnvironment.getApplication()
+        val webView = QuilttConnectorWebView(context)
+        var metadata: ConnectorSDKCallbackMetadata? = null
+        val client = newClient(context, webView, onExitError = { metadata = it })
+
+        client.shouldOverrideUrlLoading(webView, testWebResourceRequest(url))
+        return metadata
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_withoutCodeHasNoError() {
+        assertNull(exitErrorMetadata("quilttconnector://ExitError")?.error)
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_parsesErrorCode() {
+        val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=feature_not_enabled")?.error
+
+        assertEquals("feature_not_enabled", error?.code)
+        assertTrue(error?.message?.isNotEmpty() == true)
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_preservesUnknownErrorCode() {
+        val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=future_code")?.error
+
+        assertEquals("future_code", error?.code)
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_reasonWinsOverErrorCode() {
+        val error = exitErrorMetadata(
+            "quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled"
+        )?.error
+
+        assertEquals("startup_timeout", error?.code)
+    }
+
     @Test
     fun shouldOverrideUrlLoading_loadEvent_withoutTokenLeavesTheConnectorToSignIn() {
         val context = RuntimeEnvironment.getApplication()

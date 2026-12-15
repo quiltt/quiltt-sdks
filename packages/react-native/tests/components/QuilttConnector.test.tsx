@@ -1565,6 +1565,43 @@ describe('QuilttConnector', () => {
       expect(onExitError).toHaveBeenCalledWith(expectedMetadata)
     })
 
+    it.each([
+      ['feature_not_enabled', 'feature_not_enabled'],
+      ['future_code', 'future_code'],
+    ])('surfaces ExitError errorCode %s as metadata.error', async (errorCode, expected) => {
+      const onExitError = vi.fn()
+      render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+
+      await waitForWebView()
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: `quilttconnector://ExitError?errorCode=${errorCode}`,
+        })
+      })
+
+      expect(onExitError).toHaveBeenCalledWith(
+        expect.objectContaining({ error: expect.objectContaining({ code: expected }) })
+      )
+    })
+
+    it('prefers a startup reason over errorCode', async () => {
+      const onExitError = vi.fn()
+      render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+
+      await waitForWebView()
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest({
+          url: 'quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled',
+        })
+      })
+
+      expect(onExitError).toHaveBeenCalledWith(
+        expect.objectContaining({ error: expect.objectContaining({ code: 'startup_timeout' }) })
+      )
+    })
+
     it('turns a platform-sent asset ExitError into a terminal failure with metadata', async () => {
       const onEvent = vi.fn()
       const onExit = vi.fn()

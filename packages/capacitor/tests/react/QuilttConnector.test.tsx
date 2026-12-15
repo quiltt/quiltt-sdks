@@ -242,6 +242,28 @@ describe('QuilttConnector (capacitor)', () => {
     expect(pluginMocks.openUrl).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['errorCode', { errorCode: 'feature_not_enabled' }, 'feature_not_enabled'],
+    ['an unknown errorCode', { errorCode: 'future_code' }, 'future_code'],
+    ['an error object', { error: { code: 'startup_timeout', message: 'Timed out' } }, 'startup_timeout'],
+  ])('surfaces %s from ExitError as metadata.error', (_name, extra, code) => {
+    primePluginMocks()
+    const onExitError = vi.fn()
+
+    render(<QuilttConnector connectorId="connector_test" onExitError={onExitError} />)
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://connector_test.quiltt.app',
+        data: { source: 'quiltt', type: 'ExitError', ...extra },
+      })
+    )
+
+    expect(onExitError).toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.objectContaining({ code }) })
+    )
+  })
+
   it('routes connector lifecycle events to callback props with metadata', () => {
     primePluginMocks()
 
