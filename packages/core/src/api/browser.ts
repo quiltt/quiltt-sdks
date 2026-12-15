@@ -145,10 +145,25 @@ export type ConnectorSDKCallbackMetadata = {
   profileId?: string
   /** The ID of the Connection that was created or reconnected */
   connectionId?: string
-  /** The Connector Session Object */
+  /**
+   * The Connector Session Object. Sent only when exit metadata is enabled for
+   * the Environment.
+   */
   connectorSession?: {
     id: string
   }
+  /**
+   * The name of the Institution the end-user selected, on exit events. Sent
+   * only when exit metadata is enabled for the Environment, and not yet
+   * reported by the React Native or Capacitor SDKs.
+   */
+  institutionName?: string
+  /**
+   * The text the end-user searched for Institutions with, on exit events. Sent
+   * only when exit metadata is enabled for the Environment, and not yet
+   * reported by the React Native or Capacitor SDKs.
+   */
+  institutionSearchTerm?: string
   /**
    * Present when the Connector failed to start. Only set on `ExitError`
    * events (and the `onExitError` callback).
