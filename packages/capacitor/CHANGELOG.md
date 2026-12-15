@@ -1,5 +1,19 @@
 # @quiltt/capacitor
 
+## 6.3.3
+
+### Patch Changes
+
+- [#623](https://github.com/quiltt/quiltt-sdks/pull/623) [`7c32bb9`](https://github.com/quiltt/quiltt-sdks/commit/7c32bb9f17cc7bffe5fb3763dabc40e878c0d35c) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Fix the Capacitor `QuilttConnector` ignoring `token`, `connectionId`, and `institution` in the React and Vue components. The Connector reads these from an `Options` message, not from the iframe URL, so the components now send all three once it loads, as the other SDKs do: the session authenticates the Connector, Connect starts on the requested institution, and Reconnect starts for the given Connection
+
+- [#635](https://github.com/quiltt/quiltt-sdks/pull/635) [`394eac8`](https://github.com/quiltt/quiltt-sdks/commit/394eac893020db893f7decc2046b29d126f693f1) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Keep the Capacitor `QuilttConnector` in step with the session after the Connector loads, in the React and Vue components. A token that arrives or changes later now reaches the Connector, ending the session signs the Connector out, and a new `connectionId` or `institution` applies without reloading it. The session token no longer appears in the iframe URL, and each component ignores messages from other Connector frames on the page
+
+- [#626](https://github.com/quiltt/quiltt-sdks/pull/626) [`4973841`](https://github.com/quiltt/quiltt-sdks/commit/4973841e3f6389d3a298fb4a7367c281d8bf385c) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Tidy the declared dependencies across the JS SDKs. `@quiltt/core` drops the unused `braces` dependency and `@types/react` devDependency, and `@quiltt/vue` drops the unused `@vueuse/core` dependency and `@wry/equality` peer. `@quiltt/react` drops its unused `react-dom` peer and declares Apollo's required `graphql` and `rxjs` peers to match `@quiltt/vue`, and `@quiltt/capacitor` drops its unused optional `react-dom` peer. In `@quiltt/react-native`, error reporting now loads Honeybadger lazily and only when `HONEYBADGER_API_KEY_REACT_NATIVE` is configured, so apps that do not report errors no longer initialize it.
+
+- Updated dependencies [[`8b8ca40`](https://github.com/quiltt/quiltt-sdks/commit/8b8ca409a3b0fda46897b2d1ddbed7141b4fa417), [`fc3d816`](https://github.com/quiltt/quiltt-sdks/commit/fc3d8165c8a9b51ea7bb54b61b6d721485d42d4c), [`4973841`](https://github.com/quiltt/quiltt-sdks/commit/4973841e3f6389d3a298fb4a7367c281d8bf385c), [`399d4fc`](https://github.com/quiltt/quiltt-sdks/commit/399d4fc2bee75c7508b687c6d84e19c037a2cab0), [`bb3e086`](https://github.com/quiltt/quiltt-sdks/commit/bb3e086f5bcd0fa09bc90ef340285e5b43b96208), [`4973841`](https://github.com/quiltt/quiltt-sdks/commit/4973841e3f6389d3a298fb4a7367c281d8bf385c)]:
+  - @quiltt/vue@6.3.3
+  - @quiltt/react@6.3.3
+
 ## 6.3.2
 
 ### Patch Changes

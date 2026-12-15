@@ -1,5 +1,30 @@
 # @quiltt/core
 
+## 6.3.3
+
+### Patch Changes
+
+- [#626](https://github.com/quiltt/quiltt-sdks/pull/626) [`4973841`](https://github.com/quiltt/quiltt-sdks/commit/4973841e3f6389d3a298fb4a7367c281d8bf385c) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Breaking change carried in a patch release, with migration: `@quiltt/core` no longer re-exports Apollo's React hooks.
+
+  `useQuery`, `useMutation`, and `useSubscription` are gone from `@quiltt/core`, `@quiltt/core/api`, and `@quiltt/core/api/graphql`. Import them from `@quiltt/react`, which re-exports the same functions from `@apollo/client/react`:
+
+  ```ts
+  // before
+  import { useQuery } from "@quiltt/core";
+  // after
+  import { useQuery } from "@quiltt/react";
+  ```
+
+  Exporting those hooks forced core to load `@apollo/client/react`, and therefore `react`, at module load. That made `import '@quiltt/core'` fail with `Cannot find package 'react'` in any app without React installed, which left `@quiltt/vue` unusable. The exports were never documented, could not be used outside React, and duplicated what `@quiltt/react` already provides.
+
+  The public `Observer` type now uses a plain callback instead of React's `Dispatch`/`SetStateAction`, which keeps React types out of core's type declarations.
+
+- [#627](https://github.com/quiltt/quiltt-sdks/pull/627) [`bb3e086`](https://github.com/quiltt/quiltt-sdks/commit/bb3e086f5bcd0fa09bc90ef340285e5b43b96208) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Export `MIN_INSTITUTION_SEARCH_TERM_LENGTH` from `@quiltt/core` as the single source of truth for the institutions search minimum, so the API clients, the React and Vue `useQuilttInstitutions` hooks, and the Connector share one value.
+
+  Fix `useQuilttInstitutions` to start searching at that three-character minimum. Two-character terms previously issued a search request, so the API's rejection surfaced through `onError` while the user was still typing. Rejecting a shorter term also resets the stored search term, so retyping the previous term starts a new search instead of leaving `isSearching` stuck.
+
+- [#626](https://github.com/quiltt/quiltt-sdks/pull/626) [`4973841`](https://github.com/quiltt/quiltt-sdks/commit/4973841e3f6389d3a298fb4a7367c281d8bf385c) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Tidy the declared dependencies across the JS SDKs. `@quiltt/core` drops the unused `braces` dependency and `@types/react` devDependency, and `@quiltt/vue` drops the unused `@vueuse/core` dependency and `@wry/equality` peer. `@quiltt/react` drops its unused `react-dom` peer and declares Apollo's required `graphql` and `rxjs` peers to match `@quiltt/vue`, and `@quiltt/capacitor` drops its unused optional `react-dom` peer. In `@quiltt/react-native`, error reporting now loads Honeybadger lazily and only when `HONEYBADGER_API_KEY_REACT_NATIVE` is configured, so apps that do not report errors no longer initialize it.
+
 ## 6.3.2
 
 ### Patch Changes

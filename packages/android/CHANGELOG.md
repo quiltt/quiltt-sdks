@@ -1,5 +1,11 @@
 # @quiltt/android
 
+## 6.3.3
+
+### Patch Changes
+
+- [#637](https://github.com/quiltt/quiltt-sdks/pull/637) [`b53ea4a`](https://github.com/quiltt/quiltt-sdks/commit/b53ea4ab0e60bc5ca5e75a43579b977269eded91) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Hand session changes to the open Android Connector. `QuilttConnector.authenticate` now updates a Connector that is already loaded, and passing `null` signs it out, including a session the user started inside the Connector and after the Connector reloads. Values with quotes no longer break the options script, and a repeat `Load` in the same page no longer fails to deliver the options
+
 ## 6.3.2
 
 ## 6.3.1

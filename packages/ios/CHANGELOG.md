@@ -1,5 +1,11 @@
 # @quiltt/ios
 
+## 6.3.3
+
+### Patch Changes
+
+- [#639](https://github.com/quiltt/quiltt-sdks/pull/639) [`5cd3614`](https://github.com/quiltt/quiltt-sdks/commit/5cd3614a9ba6b6e3898f207e00f9a150e5384bb5) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Hand session changes to the open iOS Connector. `QuilttConnector.authenticate(token:)` now takes an optional token and updates a Connector that is already loaded, and passing `nil` signs it out, including a session the user started inside the Connector and after the Connector reloads. The options script now posts only to the Connector origin, quotes in values no longer break it, and a repeat `Load` in the same page no longer fails to deliver the options
+
 ## 6.3.2
 
 ## 6.3.1
