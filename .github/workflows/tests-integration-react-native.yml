@@ -375,10 +375,12 @@ jobs:
         uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34
-          target: default
+          # The AOSP (default) image ships a frozen WebView; the Connector runs in
+          # the same Google WebView the other Android integration jobs use.
+          target: google_apis
           arch: x86_64
           profile: pixel_7_pro
-          avd-name: Pixel_API_34_AOSP
+          avd-name: Pixel_API_34_Google_APIs
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
@@ -407,8 +409,9 @@ jobs:
 
             adb install -r -g -t android/app/build/outputs/apk/debug/app-debug.apk
 
-            maestro test maestro/connector-flow.yaml
-            maestro test maestro/oauth-callback-flow.yaml
+            adb shell dumpsys webviewupdate | grep -i "current webview package" || true
+            maestro test maestro/connector-flow.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
+            maestro test maestro/oauth-callback-flow.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
 
@@ -426,6 +429,7 @@ jobs:
           name: android_maestro_artifacts_${{ github.sha }}
           path: |
             ./examples/react-native-expo/artifacts
+            ~/.maestro/tests
           retention-days: 3
           if-no-files-found: warn
           compression-level: 6
