@@ -96,6 +96,9 @@ describe('QuilttConnector', () => {
 
   const FAILING_ASSET_URL = 'https://cdn.quiltt.io/vite/assets/ScreenInspector--LK1I1V8.js'
   const CONNECTOR_DOCUMENT_URL = 'https://test-connector.quiltt.app/?mode=webview'
+
+  // iOS reports a top-frame request's own URL as `mainDocumentURL`.
+  const iosRequest = (url: string) => ({ url, isTopFrame: true, mainDocumentURL: url })
   const CONNECTOR_HTML = `<!doctype html><html><head>
     <link rel="modulepreload" href="${FAILING_ASSET_URL}">
     <script type="module" src="https://cdn.quiltt.io/vite/connector/application.js"></script>
@@ -1619,19 +1622,32 @@ describe('QuilttConnector', () => {
       expect(metadata.error.url).toBeUndefined()
     })
 
-    it('ignores a bridge event sent by a page that is not the Connector', async () => {
+    it('ignores an iOS bridge event while a page that is not the Connector is on screen', async () => {
       const onExitError = vi.fn()
       render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
 
       await waitForWebView()
 
-      // iOS reports the document that initiated the navigation.
       act(() => {
-        capturedWebViewProps.onShouldStartLoadWithRequest({
-          url: 'quilttconnector://ExitError?reason=asset_load_failed',
-          isTopFrame: true,
-          mainDocumentURL: 'https://plaid.example/oauth',
+        capturedWebViewProps.onLoadStart({ nativeEvent: { url: 'https://plaid.example/oauth' } })
+      })
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: 'https://plaid.example/oauth',
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
         })
+      })
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest(
+          iosRequest('quilttconnector://ExitError?reason=asset_load_failed')
+        )
       })
 
       await new Promise((resolve) => setTimeout(resolve, 50))
@@ -1692,6 +1708,66 @@ describe('QuilttConnector', () => {
         capturedWebViewProps.onShouldStartLoadWithRequest({
           url: 'quilttconnector://ExitSuccess?connectionId=abc',
         })
+      })
+
+      await waitFor(() =>
+        expect(onExitSuccess).toHaveBeenCalledWith({
+          connectorId: 'test-connector',
+          connectionId: 'abc',
+        })
+      )
+    })
+
+    it('accepts iOS bridge events from the Connector', async () => {
+      const onLoad = vi.fn()
+      const onExitAbort = vi.fn()
+      render(<QuilttConnector {...defaultProps} onLoad={onLoad} onExitAbort={onExitAbort} />)
+
+      await waitForWebView()
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest(iosRequest('quilttconnector://Load'))
+      })
+      await waitFor(() =>
+        expect(onLoad).toHaveBeenCalledWith(
+          expect.objectContaining({ connectorId: 'test-connector' })
+        )
+      )
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest(iosRequest('quilttconnector://ExitAbort'))
+      })
+      await waitFor(() =>
+        expect(onExitAbort).toHaveBeenCalledWith({ connectorId: 'test-connector' })
+      )
+    })
+
+    it('accepts an iOS ExitSuccess once the Connector document has committed', async () => {
+      const onExitSuccess = vi.fn()
+      render(<QuilttConnector {...defaultProps} onExitSuccess={onExitSuccess} />)
+
+      await waitForWebView()
+
+      act(() => {
+        capturedWebViewProps.onLoadStart({ nativeEvent: { url: CONNECTOR_DOCUMENT_URL } })
+      })
+      act(() => {
+        capturedWebViewProps.onLoadEnd({
+          nativeEvent: {
+            url: CONNECTOR_DOCUMENT_URL,
+            loading: false,
+            title: '',
+            canGoBack: false,
+            canGoForward: false,
+            lockIdentifier: 0,
+          },
+        })
+      })
+
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest(
+          iosRequest('quilttconnector://ExitSuccess?connectionId=abc')
+        )
       })
 
       await waitFor(() =>
@@ -2058,11 +2134,9 @@ describe('QuilttConnector', () => {
 
         if (handshake === 'trusted') {
           act(() => {
-            capturedWebViewProps.onShouldStartLoadWithRequest({
-              url: 'quilttconnector://Load?connectorId=test-connector',
-              isTopFrame: true,
-              mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
-            })
+            capturedWebViewProps.onShouldStartLoadWithRequest(
+              iosRequest('quilttconnector://Load?connectorId=test-connector')
+            )
           })
         } else {
           // Android names no sender, so a Load during the navigation waits for the commit.
@@ -2159,11 +2233,9 @@ describe('QuilttConnector', () => {
 
         // A repeat Load in the same document would otherwise remount the Connector.
         act(() => {
-          capturedWebViewProps.onShouldStartLoadWithRequest({
-            url: 'quilttconnector://Load?connectorId=test-connector',
-            isTopFrame: true,
-            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
-          })
+          capturedWebViewProps.onShouldStartLoadWithRequest(
+            iosRequest('quilttconnector://Load?connectorId=test-connector')
+          )
         })
         await waitFor(() => expect(optionsScripts(injectJavaScript).length).toBe(2))
 
@@ -2284,11 +2356,9 @@ describe('QuilttConnector', () => {
         expect(optionsScripts(injectJavaScript)).toHaveLength(sent)
 
         act(() => {
-          capturedWebViewProps.onShouldStartLoadWithRequest({
-            url: 'quilttconnector://Load?connectorId=test-connector',
-            isTopFrame: true,
-            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
-          })
+          capturedWebViewProps.onShouldStartLoadWithRequest(
+            iosRequest('quilttconnector://Load?connectorId=test-connector')
+          )
         })
         await waitFor(() => expect(optionsScripts(injectJavaScript).length).toBe(sent + 1))
         expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: 'rotated_token' }))
@@ -2307,11 +2377,9 @@ describe('QuilttConnector', () => {
         const injectJavaScript = setWebViewRef()
 
         act(() => {
-          capturedWebViewProps.onShouldStartLoadWithRequest({
-            url: 'quilttconnector://Load?connectorId=test-connector',
-            isTopFrame: true,
-            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
-          })
+          capturedWebViewProps.onShouldStartLoadWithRequest(
+            iosRequest('quilttconnector://Load?connectorId=test-connector')
+          )
         })
 
         sessionMocks.current = { token: 'token_before_frame' }
@@ -2328,20 +2396,28 @@ describe('QuilttConnector', () => {
       })
 
       it('keeps sending updates when a trusted Load is followed by its commit', async () => {
+        const frames: FrameRequestCallback[] = []
+        vi.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => {
+          frames.push(callback)
+          return frames.length
+        })
+
         const onLoad = vi.fn()
         const view = render(<QuilttConnector {...defaultProps} onLoad={onLoad} />)
         await waitForWebView()
         const injectJavaScript = setWebViewRef()
 
+        // Trusted on arrival; the next navigation starts before its frame runs.
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest(
+            iosRequest('quilttconnector://Load?connectorId=test-connector')
+          )
+        })
         act(() => {
           capturedWebViewProps.onLoadStart({ nativeEvent: { url: CONNECTOR_DOCUMENT_URL } })
         })
         act(() => {
-          capturedWebViewProps.onShouldStartLoadWithRequest({
-            url: 'quilttconnector://Load?connectorId=test-connector',
-            isTopFrame: true,
-            mainDocumentURL: `${CONNECTOR_ORIGIN}/`,
-          })
+          for (const frame of frames) frame(0)
         })
         await waitFor(() => expect(onLoad).toHaveBeenCalled())
 
