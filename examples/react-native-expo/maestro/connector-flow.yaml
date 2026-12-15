@@ -55,3 +55,35 @@ appId: com.example
 
 - assertVisible:
     text: .*quiltt-connector-root.*
+
+# The Load handshake must reach the app's onEvent, not only render the page.
+# Maestro bills wait time since the last interaction (launchApp), so this also
+# covers boot, preflight and the WebView load on a slow emulator.
+- extendedWaitUntil:
+    visible:
+      text: "Connector events: loaded.*"
+    timeout: 120000
+
+# Anchor Maestro's wait budget here; otherwise the 25s below is reduced by the
+# time already spent since launchApp and does not outlast the startup timeout.
+- waitForAnimationToEnd
+
+# Outlast the SDK's startup timeout: a Load the SDK dropped would surface here
+# as an ExitError over a working Connector.
+- extendedWaitUntil:
+    visible:
+      text: ".*exited\\.errored.*"
+    timeout: 25000
+    optional: true
+- assertNotVisible:
+    text: ".*exited\\.errored.*"
+- assertNotVisible:
+    text: ".*did not finish loading.*"
+
+# The Connector's own Exit must reach onExitAbort.
+- tapOn:
+    text: Exit
+- extendedWaitUntil:
+    visible:
+      text: "Connector events: loaded, exited\\.aborted"
+    timeout: 15000

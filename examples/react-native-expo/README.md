@@ -80,8 +80,9 @@ End-to-end UI tests use [Maestro](https://maestro.mobile.dev), a black-box,
 accessibility-driven tool that runs the same flows on both iOS and Android with
 no in-app test instrumentation. Flows are plain YAML under `maestro/`:
 
-- `connector-flow.yaml` — launch the app and drive the Quiltt connector
-  (email/passcode entry) to a ready state.
+- `connector-flow.yaml` — launch the app, drive the Quiltt connector
+  (email/passcode entry) to a ready state, and confirm its Load and Exit events
+  reach the app without a startup timeout.
 - `oauth-callback-flow.yaml` — launch the app, simulate an OAuth callback
   redirect, and confirm the connector reaches a ready state.
 

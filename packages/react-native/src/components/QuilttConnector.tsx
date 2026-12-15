@@ -355,7 +355,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const handedTokenRef = useRef(false)
     const failureNotifiedRef = useRef(false)
     const exitNotifiedRef = useRef(false)
-    // Android reports only the navigation target, so while a navigation is in
+    // The bridge reports only the navigation target, so while a navigation is in
     // flight the page on screen may still be the previous (off-origin) one.
     const navigationInFlightRef = useRef(false)
     // Readiness of the previous document, kept while a navigation is in flight so
@@ -366,10 +366,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     const trustedLoadInFlightRef = useRef(false)
     // A handshake that arrived while the sender could not be confirmed yet.
     const pendingLoadMetadataRef = useRef<ConnectorSDKCallbackMetadata | null>(null)
-    // The document the WebView has committed to. Android reports only the
-    // navigation target on the bridge, never the document that initiated it, so
-    // this is the only way to tell the Connector apart from the third-party
-    // pages the WebView also hosts during OAuth.
+    // The document the WebView has committed to. The bridge reports only the
+    // navigation target, never the document that initiated it, so this is the
+    // only way to tell the Connector apart from the third-party pages the
+    // WebView also hosts during OAuth.
     const committedDocumentUrlRef = useRef<string | null>(null)
 
     const effectiveAppLauncherUrl = appLauncherUrl ?? ''
@@ -466,12 +466,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           }
         }
 
-        // iOS names the document that initiated the navigation.
-        if (request.mainDocumentURL) return isConnector(request.mainDocumentURL)
-
-        // Elsewhere only the target is reported, so fall back to the document
-        // that committed — but never while a navigation is in flight: the page
-        // still on screen may be a different one.
+        // iOS's `mainDocumentURL` is no sender signal: for a top-frame request it
+        // is the event URL itself. On both platforms, trust the document that
+        // committed, but never while a navigation is in flight: the page still on
+        // screen may be a different one.
         if (navigationInFlightRef.current) return false
 
         return isConnector(committedDocumentUrlRef.current)
