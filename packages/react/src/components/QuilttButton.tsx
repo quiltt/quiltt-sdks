@@ -27,6 +27,11 @@ type BaseQuilttButtonProps<T extends ElementType> = {
    * This URL should be a Universal Link (iOS) or App Link (Android) that redirects back to your app.
    */
   appLauncherUrl?: string
+  /**
+   * The nonce for the script tag that loads the Connector SDK, for pages with a
+   * nonce-based Content Security Policy.
+   */
+  nonce?: string
 
   /**
    * Forces complete remount when connectionId changes.
@@ -65,6 +70,7 @@ export const QuilttButton = <T extends ElementType = 'button'>({
   institution,
   themeMode,
   appLauncherUrl,
+  nonce,
   forceRemountOnConnectionChange = false,
   onEvent,
   onOpen,
@@ -97,7 +103,7 @@ export const QuilttButton = <T extends ElementType = 'button'>({
     institution,
     themeMode,
     appLauncherUrl,
-    nonce: props?.nonce, // Pass nonce for script loading if needed
+    nonce,
     onEvent,
     onOpen,
     onLoad,
