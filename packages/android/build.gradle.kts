@@ -23,7 +23,9 @@ subprojects {
                 "org.ow2.asm:asm-util:9.11",
                 "com.google.protobuf:protobuf-java:3.25.5",
                 "org.bouncycastle:bcprov-jdk18on:1.87",
-                "org.conscrypt:conscrypt-openjdk-uber:2.10.0",
+                // Don't force conscrypt-openjdk-uber: Robolectric 4.12.2 pins
+                // 2.5.2 and its TLS fetch of `android-all-instrumented` fails
+                // with 2.10.0 on Linux. Test-only; bump together with Robolectric.
                 "io.netty:netty-buffer:4.1.142.Final",
                 "io.netty:netty-codec:4.1.142.Final",
                 "io.netty:netty-codec-http:4.1.142.Final",
