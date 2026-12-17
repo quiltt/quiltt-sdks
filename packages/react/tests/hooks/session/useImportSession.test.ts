@@ -374,12 +374,14 @@ describe('useImportSession', () => {
       const { result } = renderHook(() =>
         useImportSession(mockAuth as unknown as AuthAPI, undefined, mockSetSession)
       )
+      const onSkipped = vi.fn()
 
       const imported = await act(async () => {
-        return await result.current(testJWT.token)
+        return await result.current(testJWT.token, { onSkipped })
       })
 
       expect(imported).toBe(false)
+      expect(onSkipped).not.toHaveBeenCalled()
       expect(mockAuth.ping).toHaveBeenCalledWith(testJWT.token)
       // The rejected token was never stored, so there is no session to end. Clearing the empty slot
       // would still record a sign-out, which cancels an import that is waiting on another token.
@@ -740,12 +742,14 @@ describe('useImportSession', () => {
       })
 
       const { result } = renderImport()
+      const onSkipped = vi.fn()
 
-      const imported = await act(async () => result.current(rotatedToken))
+      const imported = await act(async () => result.current(rotatedToken, { onSkipped }))
 
       expect(imported).toBe(false)
       expect(mockSetSession).not.toHaveBeenCalled()
       expect(GlobalStorage.get(SESSION_STORAGE_KEY)).toBeNull()
+      expect(onSkipped).toHaveBeenCalledTimes(1)
     })
 
     it('does not adopt the token when a different session signed in during the ping', async () => {
@@ -757,11 +761,63 @@ describe('useImportSession', () => {
       })
 
       const { result } = renderImport()
+      const onSkipped = vi.fn()
 
-      const imported = await act(async () => result.current(rotatedToken))
+      const imported = await act(async () => result.current(rotatedToken, { onSkipped }))
 
       expect(imported).toBe(false)
       expect(mockSetSession).not.toHaveBeenCalled()
+      expect(onSkipped).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('when the check is superseded', () => {
+    it('does not adopt the token when isCurrent returns false', async () => {
+      const testJWT = createTestJWT({ token: 'superseded.valid.jwt.token' })
+      GlobalStorage.set(SESSION_STORAGE_KEY, null)
+      vi.mocked(JsonWebTokenParse).mockReturnValue(testJWT)
+      mockAuth.ping.mockResolvedValue({ status: 200, data: { token: testJWT.token } })
+      const onSkipped = vi.fn()
+
+      const { result } = renderHook(() =>
+        useImportSession(mockAuth as unknown as AuthAPI, undefined, mockSetSession)
+      )
+
+      const imported = await act(async () =>
+        result.current(testJWT.token, { isCurrent: () => false, onSkipped })
+      )
+
+      expect(imported).toBe(false)
+      expect(mockSetSession).not.toHaveBeenCalled()
+      expect(GlobalStorage.get(SESSION_STORAGE_KEY)).toBeNull()
+      expect(onSkipped).not.toHaveBeenCalled()
+    })
+
+    it('does not clear the session or latch a rejection when isCurrent returns false', async () => {
+      const testJWT = createTestJWT({ token: 'superseded.rejected.jwt.token' })
+      GlobalStorage.set(SESSION_STORAGE_KEY, testJWT.token)
+      vi.mocked(JsonWebTokenParse).mockReturnValue(testJWT)
+      mockAuth.ping.mockResolvedValue({ status: 401, data: {} })
+
+      const { result } = renderHook(() =>
+        useImportSession(mockAuth as unknown as AuthAPI, undefined, mockSetSession)
+      )
+
+      const imported = await act(async () =>
+        result.current(testJWT.token, { isCurrent: () => false })
+      )
+
+      expect(imported).toBe(false)
+      expect(mockSetSession).not.toHaveBeenCalled()
+      expect(GlobalStorage.get(SESSION_STORAGE_KEY)).toBe(testJWT.token)
+
+      // The superseded 401 did not latch the token, so a later check asks the API again.
+      mockAuth.ping.mockResolvedValue({ status: 200, data: { token: testJWT.token } })
+      const importedLater = await act(async () => result.current(testJWT.token))
+
+      expect(importedLater).toBe(true)
+      expect(mockAuth.ping).toHaveBeenCalledTimes(2)
+      GlobalStorage.set(SESSION_STORAGE_KEY, null)
     })
   })
 

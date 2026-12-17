@@ -46,6 +46,11 @@
       "require": "./dist/contexts/index.cjs",
       "import": "./dist/contexts/index.js"
     },
+    "./internal": {
+      "types": "./dist/internal/index.d.ts",
+      "require": "./dist/internal/index.cjs",
+      "import": "./dist/internal/index.js"
+    },
     "./utils": {
       "types": "./dist/utils/index.d.ts",
       "require": "./dist/utils/index.cjs",
