@@ -112,6 +112,22 @@ final class QuilttConnectorWebViewNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testDecidePolicy_exitError_mapsInstitutionUnresolvableMessage() {
+        let webView = QuilttConnectorWebview()
+        var errorMetadata: ConnectorSDKCallbackMetadata?
+        webView.load(config: config, onExitError: { errorMetadata = $0 })
+
+        _ = decidedPolicy(
+            for: webView,
+            url: "quilttconnector://ExitError?errorCode=institution_unresolvable")
+
+        XCTAssertEqual(errorMetadata?.error?.code, "institution_unresolvable")
+        XCTAssertEqual(
+            errorMetadata?.error?.message,
+            "The requested institution could not be found.")
+    }
+
+    @MainActor
     func testDecidePolicy_exitError_preservesUnknownErrorCode() {
         let webView = QuilttConnectorWebview()
         var errorMetadata: ConnectorSDKCallbackMetadata?

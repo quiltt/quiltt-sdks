@@ -580,6 +580,14 @@ class QuilttConnectorWebViewTest {
     }
 
     @Test
+    fun shouldOverrideUrlLoading_exitError_mapsInstitutionUnresolvableMessage() {
+        val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=institution_unresolvable")?.error
+
+        assertEquals("institution_unresolvable", error?.code)
+        assertEquals("The requested institution could not be found.", error?.message)
+    }
+
+    @Test
     fun shouldOverrideUrlLoading_exitError_preservesUnknownErrorCode() {
         val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=future_code")?.error
 

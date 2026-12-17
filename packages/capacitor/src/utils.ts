@@ -14,10 +14,6 @@ export const isWebUrl = (value: string): boolean => {
   }
 }
 
-/**
- * Reads why an `ExitError` happened from a Connector message: either a
- * ready-made `error` object or a bare `errorCode`. Unknown codes pass through.
- */
 const exitErrorMessage = (code: string): string => {
   switch (code) {
     case 'feature_not_enabled':
@@ -37,6 +33,10 @@ const exitErrorMessage = (code: string): string => {
   }
 }
 
+/**
+ * Reads why an `ExitError` happened from a Connector message: either a
+ * ready-made `error` object or a bare `errorCode`. Unknown codes pass through.
+ */
 export const exitErrorFromMessage = (data: {
   error?: { code?: unknown; message?: unknown } | null
   errorCode?: unknown

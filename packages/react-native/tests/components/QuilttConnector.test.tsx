@@ -1566,24 +1566,38 @@ describe('QuilttConnector', () => {
     })
 
     it.each([
-      ['feature_not_enabled', 'feature_not_enabled'],
-      ['future_code', 'future_code'],
-    ])('surfaces ExitError errorCode %s as metadata.error', async (errorCode, expected) => {
-      const onExitError = vi.fn()
-      render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
+      [
+        'feature_not_enabled',
+        'feature_not_enabled',
+        'The requested institution requires a feature that is not enabled.',
+      ],
+      [
+        'institution_unresolvable',
+        'institution_unresolvable',
+        'The requested institution could not be found.',
+      ],
+      ['future_code', 'future_code', 'The Connector could not open the requested institution.'],
+    ])(
+      'surfaces ExitError errorCode %s as metadata.error',
+      async (errorCode, expected, message) => {
+        const onExitError = vi.fn()
+        render(<QuilttConnector {...defaultProps} onExitError={onExitError} />)
 
-      await waitForWebView()
+        await waitForWebView()
 
-      act(() => {
-        capturedWebViewProps.onShouldStartLoadWithRequest({
-          url: `quilttconnector://ExitError?errorCode=${errorCode}`,
+        act(() => {
+          capturedWebViewProps.onShouldStartLoadWithRequest({
+            url: `quilttconnector://ExitError?errorCode=${errorCode}`,
+          })
         })
-      })
 
-      expect(onExitError).toHaveBeenCalledWith(
-        expect.objectContaining({ error: expect.objectContaining({ code: expected }) })
-      )
-    })
+        await waitFor(() =>
+          expect(onExitError).toHaveBeenCalledWith(
+            expect.objectContaining({ error: expect.objectContaining({ code: expected, message }) })
+          )
+        )
+      }
+    )
 
     it('prefers a startup reason over errorCode', async () => {
       const onExitError = vi.fn()
@@ -1597,8 +1611,15 @@ describe('QuilttConnector', () => {
         })
       })
 
-      expect(onExitError).toHaveBeenCalledWith(
-        expect.objectContaining({ error: expect.objectContaining({ code: 'startup_timeout' }) })
+      await waitFor(() =>
+        expect(onExitError).toHaveBeenCalledWith(
+          expect.objectContaining({
+            error: expect.objectContaining({
+              code: 'startup_timeout',
+              message: 'The Connector did not finish loading.',
+            }),
+          })
+        )
       )
     })
 
