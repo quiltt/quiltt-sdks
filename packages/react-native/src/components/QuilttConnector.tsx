@@ -15,7 +15,12 @@ import type {
   ConnectorSDKCallbacks,
   ConnectorSDKStartupErrorCode,
 } from '@quiltt/react'
-import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/react'
+import {
+  ConnectorSDKEventType,
+  getConnectorSDKErrorMessage,
+  isTrustedQuilttUrl,
+  useQuilttSession,
+} from '@quiltt/react'
 import { URL } from 'react-native-url-polyfill' // https://github.com/facebook/react-native/issues/16434
 import { WebView } from 'react-native-webview'
 import type {
@@ -64,30 +69,6 @@ const STARTUP_ERROR_CODES: ConnectorSDKStartupErrorCode[] = [
 
 const isStartupErrorCode = (value: string): value is ConnectorSDKStartupErrorCode =>
   (STARTUP_ERROR_CODES as string[]).includes(value)
-
-const startupErrorMessage = (code: ConnectorSDKStartupErrorCode): string => {
-  switch (code) {
-    case 'asset_load_failed':
-      return 'A required Connector asset could not be loaded.'
-    case 'startup_timeout':
-      return 'The Connector did not finish loading.'
-    case 'webview_failed':
-      return 'The Connector could not be displayed.'
-    default:
-      return 'The Connector could not be reached.'
-  }
-}
-
-const exitErrorMessage = (code: string): string => {
-  switch (code) {
-    case 'feature_not_enabled':
-      return 'The requested institution requires a feature that is not enabled.'
-    case 'institution_unresolvable':
-      return 'The requested institution could not be found.'
-    default:
-      return 'The Connector could not open the requested institution.'
-  }
-}
 
 /**
  * Runs before the document's own scripts. It reports a failed module graph
@@ -214,7 +195,7 @@ const parseMetadata = (url: URL, connectorId: string): ConnectorSDKCallbackMetad
   // `reason` wins when both are present.
   const errorCode = url.searchParams.get('errorCode')
   if (!reason && errorCode) {
-    metadata.error = { code: errorCode, message: exitErrorMessage(errorCode) }
+    metadata.error = { code: errorCode, message: getConnectorSDKErrorMessage(errorCode) }
   } else if (reason) {
     const code = isStartupErrorCode(reason) ? reason : 'webview_failed'
     // Any page in the WebView can navigate to a `quilttconnector://` URL, so
@@ -223,7 +204,7 @@ const parseMetadata = (url: URL, connectorId: string): ConnectorSDKCallbackMetad
     const errorUrl = url.searchParams.get('url')
     metadata.error = {
       code,
-      message: startupErrorMessage(code),
+      message: getConnectorSDKErrorMessage(code),
       url: errorUrl && isTrustedQuilttUrl(errorUrl) ? errorUrl : undefined,
     }
   }

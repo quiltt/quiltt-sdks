@@ -123,14 +123,35 @@ export type ConnectorSDKStartupErrorCode =
  *   not enabled for the integrator.
  * - `institution_unresolvable`: the institution could not be resolved.
  */
-export type ConnectorSDKExitErrorCode = 'feature_not_enabled' | 'institution_unresolvable'
+export type ConnectorSDKInstitutionErrorCode = 'feature_not_enabled' | 'institution_unresolvable'
 
 /**
  * Every code an `ExitError` can carry. The Connector may add codes after an
  * SDK ships, so unknown strings are preserved as-is rather than coerced.
  */
-// biome-ignore lint/complexity/noBannedTypes: `string & {}` keeps literal autocomplete while accepting unknown codes
-export type ConnectorSDKErrorCode = ConnectorSDKStartupErrorCode | ConnectorSDKExitErrorCode | (string & {})
+export type ConnectorSDKCallbackErrorCode =
+  | ConnectorSDKStartupErrorCode
+  | ConnectorSDKInstitutionErrorCode
+  | (string & {})
+
+const CONNECTOR_SDK_ERROR_MESSAGES: Record<string, string> = {
+  feature_not_enabled: 'The requested institution requires a feature that is not enabled.',
+  institution_unresolvable: 'The requested institution could not be found.',
+  preflight_failed: 'The Connector could not be reached.',
+  asset_load_failed: 'A required Connector asset could not be loaded.',
+  webview_failed: 'The Connector could not be displayed.',
+  startup_timeout: 'The Connector did not finish loading.',
+}
+
+const DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE =
+  'The Connector could not open the requested institution.'
+
+/**
+ * Human-readable message for an `ExitError` code. Unknown codes get a generic
+ * message until an SDK release adds one.
+ */
+export const getConnectorSDKErrorMessage = (code: ConnectorSDKCallbackErrorCode): string =>
+  CONNECTOR_SDK_ERROR_MESSAGES[code] ?? DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE
 
 /**
  * Structured reason attached to an `ExitError` when the Connector failed to
@@ -139,7 +160,7 @@ export type ConnectorSDKErrorCode = ConnectorSDKStartupErrorCode | ConnectorSDKE
  */
 export type ConnectorSDKCallbackError = {
   /** Machine-readable failure class */
-  code: ConnectorSDKErrorCode
+  code: ConnectorSDKCallbackErrorCode
   /** Human-readable failure description */
   message: string
   /** HTTP status when the failure came from a response */
@@ -166,8 +187,8 @@ export type ConnectorSDKCallbackMetadata = {
     id: string
   }
   /**
-   * Present when the Connector failed to start. Only set on `ExitError`
-   * events (and the `onExitError` callback).
+   * Present on `ExitError` when the Connector reports a reason, such as a
+   * startup failure or an institution it could not open.
    */
   error?: ConnectorSDKCallbackError
 }

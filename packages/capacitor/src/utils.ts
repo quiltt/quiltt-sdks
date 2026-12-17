@@ -1,3 +1,5 @@
+import { getConnectorSDKErrorMessage } from '@quiltt/core'
+
 /**
  * Whether `value` is an http(s) URL.
  *
@@ -11,25 +13,6 @@ export const isWebUrl = (value: string): boolean => {
     return protocol === 'https:' || protocol === 'http:'
   } catch {
     return false
-  }
-}
-
-const exitErrorMessage = (code: string): string => {
-  switch (code) {
-    case 'feature_not_enabled':
-      return 'The requested institution requires a feature that is not enabled.'
-    case 'institution_unresolvable':
-      return 'The requested institution could not be found.'
-    case 'preflight_failed':
-      return 'The Connector could not be reached.'
-    case 'asset_load_failed':
-      return 'A required Connector asset could not be loaded.'
-    case 'webview_failed':
-      return 'The Connector could not be displayed.'
-    case 'startup_timeout':
-      return 'The Connector did not finish loading.'
-    default:
-      return 'The Connector could not open the requested institution.'
   }
 }
 
@@ -52,7 +35,7 @@ export const exitErrorFromMessage = (data: {
   const message =
     typeof data.error?.message === 'string' && data.error.message
       ? data.error.message
-      : exitErrorMessage(code)
+      : getConnectorSDKErrorMessage(code)
 
   return { code, message }
 }
