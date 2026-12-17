@@ -117,13 +117,26 @@ export type ConnectorSDKStartupErrorCode =
   | 'startup_timeout'
 
 /**
+ * Why the Connector could not be given a session.
+ *
+ * - `session_unavailable`: the host app's Session token could not be verified
+ *   before the Connector started, or the React Native SDK has no usable session
+ *   for it.
+ */
+export type ConnectorSDKSessionErrorCode = 'session_unavailable'
+
+export type ConnectorSDKCallbackErrorCode =
+  | ConnectorSDKStartupErrorCode
+  | ConnectorSDKSessionErrorCode
+
+/**
  * Structured reason attached to an `ExitError` when the Connector failed to
  * start. Older clients ignore it; new clients can use `code` to tell an
  * unrecoverable asset failure apart from a transient timeout.
  */
 export type ConnectorSDKCallbackError = {
   /** Machine-readable failure class */
-  code: ConnectorSDKStartupErrorCode
+  code: ConnectorSDKCallbackErrorCode
   /** Human-readable failure description */
   message: string
   /** HTTP status when the failure came from a response */
