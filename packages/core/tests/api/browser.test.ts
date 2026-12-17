@@ -14,9 +14,12 @@ describe('getConnectorSDKErrorMessage', () => {
     expect(getConnectorSDKErrorMessage(code)).toBe(message)
   })
 
-  it('falls back to the institution message for unknown codes', () => {
-    expect(getConnectorSDKErrorMessage('future_code')).toBe(
-      'The Connector could not open the requested institution.'
-    )
-  })
+  it.each(['future_code', 'constructor', 'toString', '__proto__'])(
+    'falls back to the institution message for unknown code %s',
+    (code) => {
+      expect(getConnectorSDKErrorMessage(code)).toBe(
+        'The Connector could not open the requested institution.'
+      )
+    }
+  )
 })

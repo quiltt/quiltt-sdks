@@ -134,14 +134,14 @@ export type ConnectorSDKCallbackErrorCode =
   | ConnectorSDKInstitutionErrorCode
   | (string & {})
 
-const CONNECTOR_SDK_ERROR_MESSAGES: Record<string, string> = {
-  feature_not_enabled: 'The requested institution requires a feature that is not enabled.',
-  institution_unresolvable: 'The requested institution could not be found.',
-  preflight_failed: 'The Connector could not be reached.',
-  asset_load_failed: 'A required Connector asset could not be loaded.',
-  webview_failed: 'The Connector could not be displayed.',
-  startup_timeout: 'The Connector did not finish loading.',
-}
+const CONNECTOR_SDK_ERROR_MESSAGES = new Map<string, string>([
+  ['feature_not_enabled', 'The requested institution requires a feature that is not enabled.'],
+  ['institution_unresolvable', 'The requested institution could not be found.'],
+  ['preflight_failed', 'The Connector could not be reached.'],
+  ['asset_load_failed', 'A required Connector asset could not be loaded.'],
+  ['webview_failed', 'The Connector could not be displayed.'],
+  ['startup_timeout', 'The Connector did not finish loading.'],
+])
 
 const DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE =
   'The Connector could not open the requested institution.'
@@ -151,7 +151,7 @@ const DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE =
  * message until an SDK release adds one.
  */
 export const getConnectorSDKErrorMessage = (code: ConnectorSDKCallbackErrorCode): string =>
-  CONNECTOR_SDK_ERROR_MESSAGES[code] ?? DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE
+  CONNECTOR_SDK_ERROR_MESSAGES.get(code) ?? DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE
 
 /**
  * Structured reason attached to an `ExitError` when the Connector failed to
