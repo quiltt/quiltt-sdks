@@ -370,6 +370,7 @@ jobs:
           EXPO_PUBLIC_QUILTT_AUTH_TOKEN: ""
           EXPO_PUBLIC_CONNECTOR_ID: 1h6bz4vo9z
           EXPO_PUBLIC_INSTITUTION_SEARCH_TERM: test
+          EXPO_PUBLIC_QUILTT_E2E: "true"
 
       - name: Run Maestro flows (Android)
         uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
@@ -412,6 +413,7 @@ jobs:
             adb shell dumpsys webviewupdate | grep -i "current webview package" || true
             maestro test maestro/connector-flow.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
             maestro test maestro/oauth-callback-flow.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
+            maestro test maestro/provider-token-validation.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
 
@@ -542,6 +544,7 @@ jobs:
           EXPO_PUBLIC_QUILTT_AUTH_TOKEN: ""
           EXPO_PUBLIC_CONNECTOR_ID: 1h6bz4vo9z
           EXPO_PUBLIC_INSTITUTION_SEARCH_TERM: test
+          EXPO_PUBLIC_QUILTT_E2E: "true"
 
       - name: Run Maestro flows (iOS)
         run: |
@@ -556,6 +559,7 @@ jobs:
 
           run_maestro_flow maestro/connector-flow.yaml
           run_maestro_flow maestro/oauth-callback-flow.yaml
+          run_maestro_flow maestro/provider-token-validation.yaml
         working-directory: ./examples/react-native-expo
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000

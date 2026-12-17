@@ -15,6 +15,7 @@
     "build:android": "cd android && ./gradlew :app:assembleDebug",
     "test:maestro:connector": "maestro test maestro/connector-flow.yaml",
     "test:maestro:oauth": "maestro test maestro/oauth-callback-flow.yaml",
+    "test:maestro:provider-token": "maestro test maestro/provider-token-validation.yaml",
     "test:maestro": "maestro test maestro",
     "lint": "TIMING=1 biome check src/ --fix",
     "typecheck": "node node_modules/typescript-7/bin/tsc --project tsconfig.json --noEmit"
