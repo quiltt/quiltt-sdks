@@ -15,7 +15,7 @@ import type {
   ConnectorSDKCallbacks,
   ConnectorSDKStartupErrorCode,
 } from '@quiltt/react'
-import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/react'
+import { ConnectorSDKEventType, isTrustedQuilttUrl } from '@quiltt/react'
 import { URL } from 'react-native-url-polyfill' // https://github.com/facebook/react-native/issues/16434
 import { WebView } from 'react-native-webview'
 import type {
@@ -26,6 +26,7 @@ import type {
   WebViewNavigationEvent,
 } from 'react-native-webview/lib/WebViewTypes'
 
+import { useProviderSession } from '@/hooks/useProviderSession'
 import {
   ErrorReporter,
   getSDKAgent,
@@ -333,7 +334,14 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     ref
   ) => {
     const webViewRef = useRef<WebView>(null)
-    const { session } = useQuilttSession()
+    const failureNotifiedRef = useRef(false)
+    const exitNotifiedRef = useRef(false)
+    const { providerToken, sessionToken, sessionReady, sessionFailure } = useProviderSession({
+      connectorId,
+      failureNotifiedRef,
+      exitNotifiedRef,
+      onEvent,
+    })
     const [preFlightCheck, setPreFlightCheck] = useState<PreFlightCheck>({ checked: false })
     const [errorReporter, setErrorReporter] = useState<ErrorReporter | null>(null)
     const [sdkAgent, setSDKAgent] = useState<string>('')
@@ -353,8 +361,6 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     // Outlives documents: once handed a token, the Connector may resume that session on
     // its own, so a later document without a session still has to sign it out.
     const handedTokenRef = useRef(false)
-    const failureNotifiedRef = useRef(false)
-    const exitNotifiedRef = useRef(false)
     // The bridge reports only the navigation target, so while a navigation is in
     // flight the page on screen may still be the previous (off-origin) one.
     const navigationInFlightRef = useRef(false)
@@ -545,9 +551,22 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
 
       // The Connector replaces token, connectionId and institution on every Options
       // message. A token that goes away is sent as null, which signs the Connector out;
-      // an absent one leaves the Connector's own sign-in alone. JSON keeps any quote in
-      // a value from breaking out of the script, and drops the keys that are unset.
-      const token = session?.token ?? (handedTokenRef.current ? null : undefined)
+      // an absent one leaves the Connector's own sign-in alone. While a provider token
+      // is being validated, a previous session is never sent: the Connector is signed
+      // out if it already holds one, and nothing is sent before the first handoff. A
+      // ready session is the provider token or one the app set after it validated.
+      let token: string | null | undefined
+      if (providerToken) {
+        if (sessionReady && sessionToken) {
+          token = sessionToken
+        } else if (handedTokenRef.current) {
+          token = null
+        } else {
+          return
+        }
+      } else {
+        token = sessionToken ?? (handedTokenRef.current ? null : undefined)
+      }
       if (token) handedTokenRef.current = true
       const options = JSON.stringify({
         source: 'quiltt',
@@ -574,7 +593,15 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
   window.postMessage(options);
 })();`
       webViewRef.current?.injectJavaScript(script)
-    }, [connectionId, connectorId, connectorOrigin, institution, session?.token])
+    }, [
+      connectionId,
+      connectorId,
+      connectorOrigin,
+      institution,
+      providerToken,
+      sessionReady,
+      sessionToken,
+    ])
 
     // The Load callback runs in a queued frame, so it calls the latest sender
     // rather than the one captured when the handshake arrived.
@@ -1122,8 +1149,13 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       optionsReadyRef.current = false
       optionsReadyBeforeNavigationRef.current = null
       trustedLoadInFlightRef.current = false
-      failureNotifiedRef.current = false
-      exitNotifiedRef.current = false
+      // A session failure can be reported before the URL is known, so the first
+      // URL resolution must not clear the guards it set: a later preflight
+      // result would notify the same startup a second time.
+      if (!sessionFailure) {
+        failureNotifiedRef.current = false
+        exitNotifiedRef.current = false
+      }
       navigationInFlightRef.current = false
       pendingLoadMetadataRef.current = null
       // The WebView remounts on a new `source`, which is the only document it
@@ -1139,13 +1171,14 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       // An unusable connector ID resolves to no URL: that verdict is queued by
       // the connectorId effect, which does not run again, so keep it.
       setPreFlightCheck((current) => (connectorUrl && current.error ? { checked: false } : current))
-    }, [clearStartupTimer, connectorUrl])
+    }, [clearStartupTimer, connectorUrl, sessionFailure])
 
     // Readiness watchdog: a page that never sends Load must not leave the user
     // on a native loading screen forever. The deadline belongs to the startup
     // attempt, so callback identity is deliberately absent from the
     // dependencies.
     useEffect(() => {
+      if (!sessionReady) return
       if (!preFlightCheck.checked || preFlightCheck.error || !connectorUrl || !errorReporter) return
       if (startupResolved || startupFailure || loadedRef.current) return
 
@@ -1173,19 +1206,24 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       errorReporter,
       preFlightCheck.checked,
       preFlightCheck.error,
+      sessionReady,
       startupFailure,
       startupResolved,
       startupTimeoutMs,
     ])
 
     const activeFailure =
-      startupFailure ?? (preflightFailure ? { failure: preflightFailure, overlay: false } : null)
+      (sessionFailure ? { failure: sessionFailure, overlay: startupResolved } : null) ??
+      startupFailure ??
+      (preflightFailure ? { failure: preflightFailure, overlay: false } : null)
     const failureCode = activeFailure?.failure.code
     const canRetry = failureCode === 'asset_load_failed'
     const errorTitle =
       failureCode === 'startup_timeout'
         ? 'The Connector is taking too long to load.'
-        : 'Unable to load the Connector.'
+        : failureCode === 'session_unavailable'
+          ? 'Unable to verify your session.'
+          : 'Unable to load the Connector.'
 
     // Error first: an unusable connector ID leaves `connectorUrl` null, which
     // the loading guard below would otherwise treat as "still loading".
@@ -1199,6 +1237,10 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
           cta={canRetry ? handleRetry : () => handleExit(activeFailure.failure)}
         />
       )
+    }
+
+    if (!startupResolved && !sessionReady) {
+      return <LoadingScreen testId="loading-screen" />
     }
 
     if (!preFlightCheck.checked || !connectorUrl) {
