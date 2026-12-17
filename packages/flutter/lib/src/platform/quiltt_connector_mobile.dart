@@ -184,11 +184,26 @@ class _WebViewPage {
     );
   }
 
+  /// A startup `reason` wins over `errorCode`.
+  ConnectorSDKCallbackError? _exitError(Uri uri) {
+    if (uri.host.toLowerCase() != 'exiterror') return null;
+    final code =
+        [
+          uri.queryParameters['reason'],
+          uri.queryParameters['errorCode'],
+        ].firstWhere(
+          (value) => value != null && value.isNotEmpty,
+          orElse: () => null,
+        );
+    return code == null ? null : ConnectorSDKCallbackError.fromCode(code);
+  }
+
   Future<void> _handleQuilttConnectorEvent(Uri uri) async {
     ConnectorSDKCallbackMetadata eventMetadata = ConnectorSDKCallbackMetadata(
       connectorId: config.connectorId,
       connectionId: uri.queryParameters['connectionId'],
       profileId: uri.queryParameters['profileId'],
+      error: _exitError(uri),
     );
 
     // Android's URI parser lowercases the host; normalise for safety.

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiltt_connector/configuration.dart';
+import 'package:quiltt_connector/event.dart';
 import 'package:quiltt_connector/quiltt_connector.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
@@ -30,6 +31,7 @@ void main() {
     QuilttConnector connector, {
     QuilttConnectorConfiguration? configuration,
     bool reconnect = false,
+    void Function(ConnectorSDKOnExitErrorCallback)? onExitError,
   }) async {
     final target = configuration ?? config;
     await tester.pumpWidget(
@@ -37,8 +39,8 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => reconnect
-                ? connector.reconnect(context, target)
-                : connector.connect(context, target),
+                ? connector.reconnect(context, target, onExitError: onExitError)
+                : connector.connect(context, target, onExitError: onExitError),
             child: const Text('Open'),
           ),
         ),
@@ -155,6 +157,58 @@ void main() {
     await platform.controller.send('quilttconnector://Load');
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('ExitError metadata', () {
+    Future<ConnectorSDKCallbackError?> errorFor(
+      WidgetTester tester,
+      String url,
+    ) async {
+      ConnectorSDKCallbackError? error;
+      final connector = QuilttConnector()..authenticate('test-token');
+      await open(
+        tester,
+        connector,
+        onExitError: (event) => error = event.eventMetadata.error,
+      );
+      await platform.controller.send('quilttconnector://Load');
+      await platform.controller.send(url);
+      await tester.pumpAndSettle();
+      return error;
+    }
+
+    testWidgets('has no error without a code', (tester) async {
+      expect(await errorFor(tester, 'quilttconnector://ExitError'), isNull);
+    });
+
+    testWidgets('parses errorCode', (tester) async {
+      final error = await errorFor(
+        tester,
+        'quilttconnector://ExitError?errorCode=feature_not_enabled',
+      );
+      expect(error?.code, 'feature_not_enabled');
+      expect(
+        error?.message,
+        'The requested institution requires a feature that is not enabled.',
+      );
+    });
+
+    testWidgets('preserves an unknown errorCode', (tester) async {
+      final error = await errorFor(
+        tester,
+        'quilttconnector://ExitError?errorCode=future_code',
+      );
+      expect(error?.code, 'future_code');
+    });
+
+    testWidgets('prefers reason over errorCode', (tester) async {
+      final error = await errorFor(
+        tester,
+        'quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled',
+      );
+      expect(error?.code, 'startup_timeout');
+      expect(error?.message, 'The Connector did not finish loading.');
+    });
   });
 
   testWidgets('an exit event closes the Connector and unloads options', (

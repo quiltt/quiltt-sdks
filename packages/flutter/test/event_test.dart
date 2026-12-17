@@ -10,14 +10,8 @@ void main() {
         ConnectorSDKEventType.exitSuccessful.value,
         equals('exited.successful'),
       );
-      expect(
-        ConnectorSDKEventType.exitAborted.value,
-        equals('exited.aborted'),
-      );
-      expect(
-        ConnectorSDKEventType.exitErrored.value,
-        equals('exited.errored'),
-      );
+      expect(ConnectorSDKEventType.exitAborted.value, equals('exited.aborted'));
+      expect(ConnectorSDKEventType.exitErrored.value, equals('exited.errored'));
     });
 
     test('fromUrlHost maps lowercase mobile hosts to enum', () {
@@ -83,6 +77,47 @@ void main() {
       expect(ConnectorSDKEventType.fromValue('exitsuccess'), isNull);
       expect(ConnectorSDKEventType.fromValue('ExitSuccess'), isNull);
       expect(ConnectorSDKEventType.fromValue(''), isNull);
+    });
+  });
+
+  group('ConnectorSDKCallbackError', () {
+    test('fromCode maps exit and startup codes to messages', () {
+      expect(
+        ConnectorSDKCallbackError.fromCode('feature_not_enabled').message,
+        equals(
+          'The requested institution requires a feature that is not enabled.',
+        ),
+      );
+      expect(
+        ConnectorSDKCallbackError.fromCode('institution_unresolvable').message,
+        equals('The requested institution could not be found.'),
+      );
+      expect(
+        ConnectorSDKCallbackError.fromCode('preflight_failed').message,
+        equals('The Connector could not be reached.'),
+      );
+      expect(
+        ConnectorSDKCallbackError.fromCode('asset_load_failed').message,
+        equals('A required Connector asset could not be loaded.'),
+      );
+      expect(
+        ConnectorSDKCallbackError.fromCode('webview_failed').message,
+        equals('The Connector could not be displayed.'),
+      );
+      expect(
+        ConnectorSDKCallbackError.fromCode('startup_timeout').message,
+        equals('The Connector did not finish loading.'),
+      );
+    });
+
+    test('fromCode preserves unknown codes with the fallback message', () {
+      final error = ConnectorSDKCallbackError.fromCode('future_code');
+
+      expect(error.code, equals('future_code'));
+      expect(
+        error.message,
+        equals('The Connector could not open the requested institution.'),
+      );
     });
   });
 
