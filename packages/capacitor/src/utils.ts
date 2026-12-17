@@ -18,6 +18,25 @@ export const isWebUrl = (value: string): boolean => {
  * Reads why an `ExitError` happened from a Connector message: either a
  * ready-made `error` object or a bare `errorCode`. Unknown codes pass through.
  */
+const exitErrorMessage = (code: string): string => {
+  switch (code) {
+    case 'feature_not_enabled':
+      return 'The requested institution requires a feature that is not enabled.'
+    case 'institution_unresolvable':
+      return 'The requested institution could not be found.'
+    case 'preflight_failed':
+      return 'The Connector could not be reached.'
+    case 'asset_load_failed':
+      return 'A required Connector asset could not be loaded.'
+    case 'webview_failed':
+      return 'The Connector could not be displayed.'
+    case 'startup_timeout':
+      return 'The Connector did not finish loading.'
+    default:
+      return 'The Connector could not open the requested institution.'
+  }
+}
+
 export const exitErrorFromMessage = (data: {
   error?: { code?: unknown; message?: unknown } | null
   errorCode?: unknown
@@ -33,11 +52,7 @@ export const exitErrorFromMessage = (data: {
   const message =
     typeof data.error?.message === 'string' && data.error.message
       ? data.error.message
-      : code === 'feature_not_enabled'
-        ? 'The requested institution requires a feature that is not enabled.'
-        : code === 'institution_unresolvable'
-          ? 'The requested institution could not be found.'
-          : 'The Connector could not open the requested institution.'
+      : exitErrorMessage(code)
 
   return { code, message }
 }

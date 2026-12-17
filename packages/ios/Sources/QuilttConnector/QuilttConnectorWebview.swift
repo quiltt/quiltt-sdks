@@ -210,6 +210,14 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
             message = "The requested institution requires a feature that is not enabled."
         case "institution_unresolvable":
             message = "The requested institution could not be found."
+        case "preflight_failed":
+            message = "The Connector could not be reached."
+        case "asset_load_failed":
+            message = "A required Connector asset could not be loaded."
+        case "webview_failed":
+            message = "The Connector could not be displayed."
+        case "startup_timeout":
+            message = "The Connector did not finish loading."
         default:
             message = "The Connector could not open the requested institution."
         }

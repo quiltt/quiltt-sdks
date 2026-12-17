@@ -106,7 +106,9 @@ final class QuilttConnectorWebViewNavigationTests: XCTestCase {
             for: webView, url: "quilttconnector://ExitError?errorCode=feature_not_enabled")
 
         XCTAssertEqual(errorMetadata?.error?.code, "feature_not_enabled")
-        XCTAssertFalse(errorMetadata?.error?.message.isEmpty ?? true)
+        XCTAssertEqual(
+            errorMetadata?.error?.message,
+            "The requested institution requires a feature that is not enabled.")
     }
 
     @MainActor
@@ -121,6 +123,28 @@ final class QuilttConnectorWebViewNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testDecidePolicy_exitError_mapsStartupReasonMessages() {
+        let cases = [
+            ("preflight_failed", "The Connector could not be reached."),
+            ("asset_load_failed", "A required Connector asset could not be loaded."),
+            ("webview_failed", "The Connector could not be displayed."),
+            ("startup_timeout", "The Connector did not finish loading."),
+        ]
+
+        for (reason, expectedMessage) in cases {
+            let webView = QuilttConnectorWebview()
+            var errorMetadata: ConnectorSDKCallbackMetadata?
+            webView.load(config: config, onExitError: { errorMetadata = $0 })
+
+            _ = decidedPolicy(
+                for: webView, url: "quilttconnector://ExitError?reason=\(reason)")
+
+            XCTAssertEqual(errorMetadata?.error?.code, reason)
+            XCTAssertEqual(errorMetadata?.error?.message, expectedMessage)
+        }
+    }
+
+    @MainActor
     func testDecidePolicy_exitError_reasonWinsOverErrorCode() {
         let webView = QuilttConnectorWebview()
         var errorMetadata: ConnectorSDKCallbackMetadata?
@@ -131,6 +155,7 @@ final class QuilttConnectorWebViewNavigationTests: XCTestCase {
             url: "quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled")
 
         XCTAssertEqual(errorMetadata?.error?.code, "startup_timeout")
+        XCTAssertEqual(errorMetadata?.error?.message, "The Connector did not finish loading.")
     }
 
     @MainActor

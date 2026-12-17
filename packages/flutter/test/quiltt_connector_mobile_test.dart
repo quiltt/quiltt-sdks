@@ -187,7 +187,10 @@ void main() {
         'quilttconnector://ExitError?errorCode=feature_not_enabled',
       );
       expect(error?.code, 'feature_not_enabled');
-      expect(error?.message, isNotEmpty);
+      expect(
+        error?.message,
+        'The requested institution requires a feature that is not enabled.',
+      );
     });
 
     testWidgets('preserves an unknown errorCode', (tester) async {
@@ -204,6 +207,7 @@ void main() {
         'quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled',
       );
       expect(error?.code, 'startup_timeout');
+      expect(error?.message, 'The Connector did not finish loading.');
     });
   });
 

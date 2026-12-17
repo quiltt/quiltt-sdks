@@ -576,7 +576,7 @@ class QuilttConnectorWebViewTest {
         val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=feature_not_enabled")?.error
 
         assertEquals("feature_not_enabled", error?.code)
-        assertTrue(error?.message?.isNotEmpty() == true)
+        assertEquals("The requested institution requires a feature that is not enabled.", error?.message)
     }
 
     @Test
@@ -587,12 +587,30 @@ class QuilttConnectorWebViewTest {
     }
 
     @Test
+    fun shouldOverrideUrlLoading_exitError_mapsStartupReasonMessages() {
+        val cases = mapOf(
+            "preflight_failed" to "The Connector could not be reached.",
+            "asset_load_failed" to "A required Connector asset could not be loaded.",
+            "webview_failed" to "The Connector could not be displayed.",
+            "startup_timeout" to "The Connector did not finish loading.",
+        )
+
+        for ((reason, expectedMessage) in cases) {
+            val error = exitErrorMetadata("quilttconnector://ExitError?reason=$reason")?.error
+
+            assertEquals(reason, error?.code)
+            assertEquals(expectedMessage, error?.message)
+        }
+    }
+
+    @Test
     fun shouldOverrideUrlLoading_exitError_reasonWinsOverErrorCode() {
         val error = exitErrorMetadata(
             "quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled"
         )?.error
 
         assertEquals("startup_timeout", error?.code)
+        assertEquals("The Connector did not finish loading.", error?.message)
     }
 
     @Test
