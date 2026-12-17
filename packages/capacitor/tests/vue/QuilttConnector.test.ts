@@ -460,6 +460,39 @@ describe('QuilttConnector (capacitor vue)', () => {
     expect(pluginMocks.openUrl).toHaveBeenCalledWith({ url: 'https://bank.example.com' })
   })
 
+  it('surfaces ExitError metadata error from the Connector message', async () => {
+    primePluginMocks()
+
+    const wrapper = mount(QuilttConnector, {
+      props: { connectorId: 'connector_test' },
+    })
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://connector_test.quiltt.app',
+        data: {
+          source: 'quiltt',
+          type: 'ExitError',
+          error: { code: 'feature_not_enabled' },
+        },
+      })
+    )
+
+    await nextTick()
+
+    expect(wrapper.emitted('exit-error')).toEqual([
+      [
+        {
+          connectorId: 'connector_test',
+          error: {
+            code: 'feature_not_enabled',
+            message: 'The requested institution requires a feature that is not enabled.',
+          },
+        },
+      ],
+    ])
+  })
+
   it('shows the load timeout error when the connector never loads', async () => {
     primePluginMocks()
 

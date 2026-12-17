@@ -586,6 +586,9 @@ importers:
 
   packages/capacitor:
     dependencies:
+      '@quiltt/core':
+        specifier: workspace:*
+        version: link:../core
       '@quiltt/react':
         specifier: workspace:*
         version: link:../react

@@ -67,6 +67,7 @@
     "verify:web": "npm run build"
   },
   "dependencies": {
+    "@quiltt/core": "workspace:*",
     "@quiltt/react": "workspace:*",
     "@quiltt/vue": "workspace:*"
   },

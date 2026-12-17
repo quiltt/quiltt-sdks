@@ -242,6 +242,73 @@ describe('QuilttConnector (capacitor)', () => {
     expect(pluginMocks.openUrl).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    [
+      'errorCode feature_not_enabled',
+      { errorCode: 'feature_not_enabled' },
+      'feature_not_enabled',
+      'The requested institution requires a feature that is not enabled.',
+    ],
+    [
+      'errorCode institution_unresolvable',
+      { errorCode: 'institution_unresolvable' },
+      'institution_unresolvable',
+      'The requested institution could not be found.',
+    ],
+    [
+      'an unknown errorCode',
+      { errorCode: 'future_code' },
+      'future_code',
+      'The Connector could not open the requested institution.',
+    ],
+    [
+      'error object preflight_failed',
+      { error: { code: 'preflight_failed' } },
+      'preflight_failed',
+      'The Connector could not be reached.',
+    ],
+    [
+      'error object asset_load_failed',
+      { error: { code: 'asset_load_failed' } },
+      'asset_load_failed',
+      'A required Connector asset could not be loaded.',
+    ],
+    [
+      'error object webview_failed',
+      { error: { code: 'webview_failed' } },
+      'webview_failed',
+      'The Connector could not be displayed.',
+    ],
+    [
+      'error object startup_timeout',
+      { error: { code: 'startup_timeout' } },
+      'startup_timeout',
+      'The Connector did not finish loading.',
+    ],
+    [
+      'a supplied error message',
+      { error: { code: 'startup_timeout', message: 'Timed out' } },
+      'startup_timeout',
+      'Timed out',
+    ],
+  ])('surfaces %s from ExitError as metadata.error', (_name, extra, code, message) => {
+    primePluginMocks()
+    const onExitError = vi.fn()
+
+    render(<QuilttConnector connectorId="connector_test" onExitError={onExitError} />)
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://connector_test.quiltt.app',
+        data: { source: 'quiltt', type: 'ExitError', ...extra },
+      })
+    )
+
+    expect(onExitError).toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.objectContaining({ code, message }) })
+    )
+  })
+
   it('routes connector lifecycle events to callback props with metadata', () => {
     primePluginMocks()
 
