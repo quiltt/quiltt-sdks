@@ -12,7 +12,7 @@ import type { ConnectorSDKCallbackMetadata, ConnectorSDKCallbacks } from '@quilt
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/react'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
-import { isWebUrl } from '../../utils'
+import { exitErrorFromMessage, isWebUrl } from '../../utils'
 
 export type QuilttConnectorHandle = {
   /**
@@ -329,6 +329,10 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
             break
 
           case 'ExitError':
+            {
+              const error = exitErrorFromMessage(data)
+              if (error) metadata.error = error
+            }
             onEvent?.(ConnectorSDKEventType.ExitError, metadata)
             onExit?.(ConnectorSDKEventType.ExitError, metadata)
             onExitError?.(metadata)

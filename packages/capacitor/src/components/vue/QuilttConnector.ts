@@ -35,7 +35,7 @@ import type { ConnectorSDKCallbackMetadata } from '@quiltt/vue'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/vue'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
-import { isWebUrl } from '../../utils'
+import { exitErrorFromMessage, isWebUrl } from '../../utils'
 
 const decodeIfEncoded = (value: string): string => {
   try {
@@ -320,6 +320,10 @@ export const QuilttConnector = defineComponent({
           break
 
         case 'ExitError':
+          {
+            const error = exitErrorFromMessage(data)
+            if (error) metadata.error = error
+          }
           emit('event', ConnectorSDKEventType.ExitError, metadata)
           emit('exit', ConnectorSDKEventType.ExitError, metadata)
           emit('exit-error', metadata)

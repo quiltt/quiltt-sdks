@@ -556,6 +556,71 @@ class QuilttConnectorWebViewTest {
         assertTrue(script.contains("\"connectorId\":\"test-connector\""))
     }
 
+    private fun exitErrorMetadata(url: String): ConnectorSDKCallbackMetadata? {
+        val context = RuntimeEnvironment.getApplication()
+        val webView = QuilttConnectorWebView(context)
+        var metadata: ConnectorSDKCallbackMetadata? = null
+        val client = newClient(context, webView, onExitError = { metadata = it })
+
+        client.shouldOverrideUrlLoading(webView, testWebResourceRequest(url))
+        return metadata
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_withoutCodeHasNoError() {
+        assertNull(exitErrorMetadata("quilttconnector://ExitError")?.error)
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_parsesErrorCode() {
+        val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=feature_not_enabled")?.error
+
+        assertEquals("feature_not_enabled", error?.code)
+        assertEquals("The requested institution requires a feature that is not enabled.", error?.message)
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_mapsInstitutionUnresolvableMessage() {
+        val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=institution_unresolvable")?.error
+
+        assertEquals("institution_unresolvable", error?.code)
+        assertEquals("The requested institution could not be found.", error?.message)
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_preservesUnknownErrorCode() {
+        val error = exitErrorMetadata("quilttconnector://ExitError?errorCode=future_code")?.error
+
+        assertEquals("future_code", error?.code)
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_mapsStartupReasonMessages() {
+        val cases = mapOf(
+            "preflight_failed" to "The Connector could not be reached.",
+            "asset_load_failed" to "A required Connector asset could not be loaded.",
+            "webview_failed" to "The Connector could not be displayed.",
+            "startup_timeout" to "The Connector did not finish loading.",
+        )
+
+        for ((reason, expectedMessage) in cases) {
+            val error = exitErrorMetadata("quilttconnector://ExitError?reason=$reason")?.error
+
+            assertEquals(reason, error?.code)
+            assertEquals(expectedMessage, error?.message)
+        }
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_exitError_reasonWinsOverErrorCode() {
+        val error = exitErrorMetadata(
+            "quilttconnector://ExitError?reason=startup_timeout&errorCode=feature_not_enabled"
+        )?.error
+
+        assertEquals("startup_timeout", error?.code)
+        assertEquals("The Connector did not finish loading.", error?.message)
+    }
+
     @Test
     fun shouldOverrideUrlLoading_loadEvent_withoutTokenLeavesTheConnectorToSignIn() {
         val context = RuntimeEnvironment.getApplication()
