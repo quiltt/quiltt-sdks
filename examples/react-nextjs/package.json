@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@quiltt/react": "workspace:*",
-    "next": "16.4.5",
+    "next": "16.5.2",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
