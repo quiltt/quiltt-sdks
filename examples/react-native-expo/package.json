@@ -14,6 +14,7 @@
     "build:ios": "xcodebuild -workspace ios/reactnativeexpo.xcworkspace -scheme reactnativeexpo -configuration Debug -sdk iphonesimulator -derivedDataPath ios/build SWIFT_VERSION=5.0 -quiet COMPILER_INDEX_STORE_ENABLE=NO",
     "build:android": "cd android && ./gradlew :app:assembleDebug",
     "test:maestro:connector": "maestro test maestro/connector-flow.yaml",
+    "test:maestro:connector-provider-token": "maestro test maestro/connector-provider-token.yaml",
     "test:maestro:oauth": "maestro test maestro/oauth-callback-flow.yaml",
     "test:maestro:provider-token": "maestro test maestro/provider-token-validation.yaml",
     "test:maestro": "maestro test maestro",

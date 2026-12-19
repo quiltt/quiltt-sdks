@@ -549,14 +549,15 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       // The Connector replaces token, connectionId and institution on every Options
       // message. A token that goes away is sent as null, which signs the Connector out;
       // an absent one leaves the Connector's own sign-in alone. While a provider token
-      // is being validated, a previous session is never sent: the Connector is signed
-      // out if it already holds one, and nothing is sent before the first handoff. A
-      // ready session is the provider token or one the app set after it validated.
+      // is being validated, a previous session is never sent: a loaded Connector is
+      // signed out, including one that signed in on its own, and nothing is sent before
+      // it has loaded. A ready session is the provider token or one the app set after
+      // it validated.
       let token: string | null | undefined
       if (providerToken) {
         if (sessionReady && sessionToken) {
           token = sessionToken
-        } else if (handedTokenRef.current) {
+        } else if (handedTokenRef.current || loadedRef.current || optionsReadyRef.current) {
           token = null
         } else {
           return

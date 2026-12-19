@@ -414,6 +414,7 @@ jobs:
             maestro test maestro/connector-flow.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
             maestro test maestro/oauth-callback-flow.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
             maestro test maestro/provider-token-validation.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
+            maestro test maestro/connector-provider-token.yaml || { bash scripts/android-diagnostics.sh; exit 1; }
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
 
@@ -560,6 +561,7 @@ jobs:
           run_maestro_flow maestro/connector-flow.yaml
           run_maestro_flow maestro/oauth-callback-flow.yaml
           run_maestro_flow maestro/provider-token-validation.yaml
+          run_maestro_flow maestro/connector-provider-token.yaml
         working-directory: ./examples/react-native-expo
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000

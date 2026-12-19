@@ -31,7 +31,7 @@ export default function RootLayout() {
    */
   const url = Linking.useURL()
   const pathname = usePathname()
-  const isProviderTokenHarness = pathname === '/provider-token-e2e'
+  const isTokenHarness = pathname === '/provider-token-e2e' || pathname === '/connector-session-e2e'
 
   useEffect(() => {
     // Inspect callback URLs received by the app while debugging OAuth redirects.
@@ -57,11 +57,12 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <QuilttProvider
         clientId={QUILTT_CLIENT_ID!}
-        token={isProviderTokenHarness ? undefined : QUILTT_AUTH_TOKEN!}
+        token={isTokenHarness ? undefined : QUILTT_AUTH_TOKEN!}
       >
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="provider-token-e2e" options={{ headerShown: false }} />
+          <Stack.Screen name="connector-session-e2e" options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" />
         </Stack>
         <StatusBar style="auto" />

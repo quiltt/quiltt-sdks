@@ -3522,5 +3522,44 @@ describe('QuilttConnector', () => {
         ])
       )
     })
+
+    it('signs out a Connector that signed in on its own while a new provider token validates', async () => {
+      sessionMocks.current = null
+      authStateMocks.current = { status: 'none' }
+
+      const view = render(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+      sendTrustedLoad()
+      await waitFor(() => expect(optionsScripts(injectJavaScript)).toHaveLength(1))
+
+      const posted: Array<Record<string, unknown>> = []
+      const document = vm.createContext({
+        window: {
+          location: { origin: CONNECTOR_ORIGIN },
+          postMessage: (options: Record<string, unknown>) => posted.push(options),
+        },
+      })
+      const deliver = () => {
+        for (const script of optionsScripts(injectJavaScript)) vm.runInContext(script, document)
+        return posted
+      }
+      expect(deliver()[0]).not.toHaveProperty('token')
+
+      authStateMocks.current = { token: 'token-b', status: 'pending' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+
+      expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
+
+      sessionMocks.current = { token: 'token-b' }
+      authStateMocks.current = { token: 'token-b', status: 'validated' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+
+      await waitFor(() =>
+        expect(runOptionsScript(optionsScripts(injectJavaScript).at(-1) as string)).toEqual([
+          expect.objectContaining({ token: 'token-b' }),
+        ])
+      )
+    })
   })
 })

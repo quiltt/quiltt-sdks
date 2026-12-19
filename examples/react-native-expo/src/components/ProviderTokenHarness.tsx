@@ -5,6 +5,7 @@ import { QuilttProvider, useQuilttSession } from '@quiltt/react-native'
 
 import {
   getPendingProviderTokenLabels,
+  providerTokenLabel,
   releaseProviderTokenPing,
   subscribeProviderTokenPending,
   TOKEN_A,
@@ -14,16 +15,13 @@ import {
 const QUILTT_CLIENT_ID = process.env.EXPO_PUBLIC_QUILTT_CLIENT_ID
 const E2E_ENABLED = process.env.EXPO_PUBLIC_QUILTT_E2E === 'true'
 
-const tokenLabel = (token: string | undefined) =>
-  token === TOKEN_A ? 'A' : token === TOKEN_B ? 'B' : token ? 'other' : 'none'
-
 const HarnessStatus = ({ providerToken }: { providerToken?: string }) => {
   const { session } = useQuilttSession()
 
   return (
     <View>
-      <Text testID="provider-token-label">Provider token: {tokenLabel(providerToken)}</Text>
-      <Text testID="session-token-label">Session token: {tokenLabel(session?.token)}</Text>
+      <Text testID="provider-token-label">Provider token: {providerTokenLabel(providerToken)}</Text>
+      <Text testID="session-token-label">Session token: {providerTokenLabel(session?.token)}</Text>
     </View>
   )
 }

@@ -51,6 +51,9 @@ const makeToken = (label: string) => {
 export const TOKEN_A = makeToken('token-a')
 export const TOKEN_B = makeToken('token-b')
 
+export const providerTokenLabel = (token: string | undefined) =>
+  token === TOKEN_A ? 'A' : token === TOKEN_B ? 'B' : token ? 'other' : 'none'
+
 const pending = new Map<string, (response: Response) => void>()
 const listeners = new Set<() => void>()
 let installed = false
