@@ -85,6 +85,13 @@ no in-app test instrumentation. Flows are plain YAML under `maestro/`:
   reach the app without a startup timeout.
 - `oauth-callback-flow.yaml` — launch the app, simulate an OAuth callback
   redirect, and confirm the connector reaches a ready state.
+- `provider-token-validation.yaml` — drive the provider-token harness
+  ([`EXPO_PUBLIC_QUILTT_E2E=true`](#provider-token-harnesses)) and confirm a
+  superseded token check cannot write the previous account's session while the
+  next token validates.
+- `connector-provider-token.yaml` — sign in through the Connector itself, then
+  start an unvalidated provider token and confirm the Connector is signed out
+  while the check is pending instead of keeping the previous account.
 
 Install the Maestro CLI first:
 
@@ -111,11 +118,39 @@ Run the OAuth callback handoff simulation:
 pnpm run test:maestro:oauth
 ```
 
+Run the provider-token validation flow (start Metro with
+`EXPO_PUBLIC_QUILTT_E2E=true`):
+
+```bash
+pnpm run test:maestro:provider-token
+```
+
+Run the Connector provider-token flow (also needs Metro with
+`EXPO_PUBLIC_QUILTT_E2E=true`):
+
+```bash
+pnpm run test:maestro:connector-provider-token
+```
+
 Run all Maestro flows in the folder:
 
 ```bash
 pnpm run test:maestro
 ```
+
+### Provider token harnesses
+
+Both provider-token flows open harness routes that are available when Metro
+starts with `EXPO_PUBLIC_QUILTT_E2E=true`:
+
+- `provider-token-validation.yaml` opens `myapp://provider-token-e2e`. It
+  renders two fixture provider tokens whose session-introspection requests are
+  held until the flow releases them, so the flow can answer an older token's
+  check after a newer token's check has started.
+- `connector-provider-token.yaml` opens `myapp://connector-session-e2e`. It
+  renders the Connector with no SDK session so the user signs in through the
+  Connector, then holds a provider token's check to confirm the Connector signs
+  out while the check is pending.
 
 ## Notes
 

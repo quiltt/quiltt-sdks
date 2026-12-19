@@ -1,0 +1,99 @@
+appId: com.example
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+
+- runFlow:
+    when:
+      visible: .*isn't responding.*
+    commands:
+      - tapOn:
+          text: Wait
+          optional: true
+
+- runFlow:
+    when:
+      visible: .*isn't responding.*
+    commands:
+      - tapOn:
+          text: Close app
+          optional: true
+      - launchApp:
+          stopApp: true
+
+- openLink: myapp://connector-session-e2e
+- runFlow:
+    when:
+      visible: .*Open in.*
+    commands:
+      - tapOn: Open
+- runFlow:
+    when:
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible:
+      text: .*Connector session harness.*
+    timeout: 120000
+
+# The Connector starts without an SDK session and signs the user in on its own.
+- extendedWaitUntil:
+    visible:
+      text: .*(What's your email\?|Let.s Go|Log in at).*
+    timeout: 120000
+
+- runFlow:
+    when:
+      visible:
+        text: .*What's your email\?.*
+    commands:
+      - tapOn:
+          text: .*What's your email\?.*
+          retryTapIfNoChange: true
+      - inputText: technology@quiltt.io
+      - tapOn:
+          text: .*(Continue|Next).*
+
+- runFlow:
+    when:
+      visible:
+        text: .*Enter your (passcode|code).*
+    commands:
+      - inputText: 000000
+      - tapOn:
+          text: .*(Continue|Next).*
+
+- extendedWaitUntil:
+    visible:
+      text: .*(Let.s Go|Log in at).*
+    timeout: 60000
+- assertVisible:
+    text: "Session token: none"
+
+# A new provider token is being validated. The Connector must be signed out
+# while the check is pending, not left in the previous account.
+- tapOn:
+    text: Start token A
+- extendedWaitUntil:
+    visible:
+      text: "Provider token: A"
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      text: "Held: A"
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      text: .*What's your email\?.*
+    timeout: 30000
+- assertVisible:
+    text: "Session token: none"
+
+- tapOn:
+    text: Release token A
+- extendedWaitUntil:
+    visible:
+      text: "Session token: A"
+    timeout: 15000

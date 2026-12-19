@@ -175,6 +175,11 @@ describe('@quiltt/react exports', () => {
       expect(ReactExports).not.toHaveProperty('isDeepEqual')
     })
 
+    it('does NOT export SDK internals from the main entry point', () => {
+      expect(ReactExports).not.toHaveProperty('useQuilttAuthState')
+      expect(ReactExports).not.toHaveProperty('QuilttAuthState')
+    })
+
     it('exports utils via subpath import', async () => {
       // Utils should still be available via subpath import
       const utils = await import('@quiltt/react/utils')

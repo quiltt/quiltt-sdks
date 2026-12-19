@@ -7,7 +7,21 @@ import type { SetSession } from '@/hooks/useSession'
 
 import { isSlotSetter } from './slotSetter'
 
-export type ImportSession = (token: string) => Promise<boolean>
+export type ImportSessionOptions = {
+  /**
+   * Called when the token was not adopted because the session slot moved on while it was being
+   * checked, rather than because the token was rejected. The call still resolves `false`.
+   */
+  onSkipped?: () => void
+  /**
+   * Checked after the token is checked with the API and before its result touches the session
+   * slot. Return `false` when the check has been superseded, so it does not adopt, clear, or
+   * remember a rejection for a token its caller no longer wants.
+   */
+  isCurrent?: () => boolean
+}
+
+export type ImportSession = (token: string, options?: ImportSessionOptions) => Promise<boolean>
 
 // A token the server rejected with 401 is dead for the lifetime of that token,
 // not the lifetime of a hook. `QuilttAuthProvider` remounts (route changes,
@@ -73,7 +87,7 @@ export const useImportSession: UseImportSession = (
   // `rejectedTokens` above) so a provider remount cannot re-ping a dead token.
 
   const importSession = useCallback<ImportSession>(
-    async (token) => {
+    async (token, options) => {
       // Is there a token?
       if (!token) return !!session
 
@@ -104,6 +118,10 @@ export const useImportSession: UseImportSession = (
 
       // Is this token active?
       const response = await auth.ping(token)
+      // A superseded check must leave the session slot alone: adopting here would write a
+      // token the caller has already replaced, and a rejection would act on a token that is
+      // no longer supplied.
+      if (options?.isCurrent && !options.isCurrent()) return false
       switch (response.status) {
         case 200:
           // Another import of this token may have been rejected while this request was in flight. The
@@ -113,7 +131,10 @@ export const useImportSession: UseImportSession = (
           // Reported as not imported when the slot moved on, since the token was not adopted. The
           // setter runs inside `adopt`, so it is called exactly once either way.
           if (sessionSlot && sessionAtCall) {
-            if (!sessionSlot.adopt(token, sessionAtCall)) return false
+            if (!sessionSlot.adopt(token, sessionAtCall)) {
+              options?.onSkipped?.()
+              return false
+            }
           } else {
             // No slot to read back, so the setter is handed the token and the import reports it as
             // accepted: that is all this hook can know about where a caller's own setter put it.

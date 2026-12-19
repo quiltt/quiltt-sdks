@@ -166,6 +166,11 @@ describe('@quiltt/react-native exports', () => {
       expect(ReactNativeExports).not.toHaveProperty('getPlatformInfo')
     })
 
+    it('does NOT export SDK internals', () => {
+      expect(ReactNativeExports).not.toHaveProperty('useQuilttAuthState')
+      expect(ReactNativeExports).not.toHaveProperty('QuilttAuthState')
+    })
+
     it('exports utils via subpath import', async () => {
       // Utils should still be available via subpath import
       const utils = await import('@quiltt/react-native/utils')

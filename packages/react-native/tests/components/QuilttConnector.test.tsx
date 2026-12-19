@@ -41,6 +41,15 @@ vi.mock('react-native-webview', () => ({
 
 const sessionMocks = vi.hoisted(() => ({
   current: { token: 'test-token' } as { token: string } | null,
+  restored: undefined as boolean | undefined,
+}))
+
+const authStateMocks = vi.hoisted(() => ({
+  current: { status: 'none' } as {
+    token?: string
+    status: 'none' | 'pending' | 'validated' | 'rejected' | 'failed' | 'skipped'
+    sessionReplaced?: true
+  },
 }))
 
 // Mock Quiltt React
@@ -48,9 +57,13 @@ vi.mock('@quiltt/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@quiltt/react')>()
   return {
     ...actual,
-    useQuilttSession: () => ({ session: sessionMocks.current }),
+    useQuilttSession: () => ({ session: sessionMocks.current, restored: sessionMocks.restored }),
   }
 })
+
+vi.mock('@quiltt/react/internal', () => ({
+  useQuilttAuthState: () => authStateMocks.current,
+}))
 
 // Helper to create a mock Response
 const createMockResponse = (status: number, body: any): Response => {
@@ -85,6 +98,9 @@ describe('QuilttConnector', () => {
     vi.spyOn(Linking, 'openURL').mockImplementation(() => Promise.resolve(true))
     capturedWebViewProps = null
     capturedWebViewRef = null
+    sessionMocks.current = { token: 'test-token' }
+    sessionMocks.restored = undefined
+    authStateMocks.current = { status: 'none' }
 
     // Mock successful fetch for all tests by default
     fetchSpy.mockResolvedValue(createMockResponse(200, { ok: true }))
@@ -3162,6 +3178,387 @@ describe('QuilttConnector', () => {
             message: 'Invalid connector ID. Unable to load the Quiltt Connector.',
           }),
         })
+      )
+    })
+  })
+
+  describe('Provider session validation', () => {
+    beforeEach(() => {
+      Platform.OS = 'ios'
+      mockConnectorDocument()
+    })
+
+    const waitForWebView = () =>
+      waitFor(() => {
+        expect(capturedWebViewProps).toBeTruthy()
+      })
+
+    const setWebViewRef = () => {
+      const injectJavaScript = vi.fn()
+      if (capturedWebViewRef && typeof capturedWebViewRef === 'object') {
+        ;(capturedWebViewRef as any).current = { injectJavaScript }
+      }
+      return injectJavaScript
+    }
+
+    const CONNECTOR_ORIGIN = 'https://test-connector.quiltt.app'
+
+    const optionsScripts = (injectJavaScript: ReturnType<typeof vi.fn>) =>
+      injectJavaScript.mock.calls
+        .map(([script]) => script as string)
+        .filter((script) => script.includes('"type":"Options"'))
+
+    const runOptionsScript = (script: string) => {
+      const posted: Array<Record<string, unknown>> = []
+      const context = vm.createContext({
+        window: {
+          location: { origin: CONNECTOR_ORIGIN },
+          postMessage: (options: Record<string, unknown>) => posted.push(options),
+        },
+      })
+      vm.runInContext(script, context)
+      return posted
+    }
+
+    const sendTrustedLoad = () => {
+      act(() => {
+        capturedWebViewProps.onShouldStartLoadWithRequest(
+          iosRequest('quilttconnector://Load?connectorId=test-connector')
+        )
+      })
+    }
+
+    it('holds the WebView while a provider token validates instead of using a stale session', async () => {
+      sessionMocks.current = { token: 'stale-token' }
+      authStateMocks.current = { token: 'provider-token', status: 'pending' }
+
+      const view = render(<QuilttConnector {...defaultProps} />)
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+      expect(capturedWebViewProps).toBeNull()
+
+      sessionMocks.current = { token: 'provider-token' }
+      authStateMocks.current = { token: 'provider-token', status: 'validated' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+      sendTrustedLoad()
+
+      await waitFor(() => expect(optionsScripts(injectJavaScript)).toHaveLength(1))
+      expect(runOptionsScript(optionsScripts(injectJavaScript)[0])).toEqual([
+        expect.objectContaining({ source: 'quiltt', type: 'Options', token: 'provider-token' }),
+      ])
+    })
+
+    it('hands over a session the app set after the provider token validated', async () => {
+      sessionMocks.current = { token: 'replacement-token' }
+      authStateMocks.current = {
+        token: 'provider-token',
+        status: 'validated',
+        sessionReplaced: true,
+      }
+
+      render(<QuilttConnector {...defaultProps} />)
+
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+      sendTrustedLoad()
+
+      await waitFor(() => expect(optionsScripts(injectJavaScript)).toHaveLength(1))
+      expect(runOptionsScript(optionsScripts(injectJavaScript)[0])).toEqual([
+        expect.objectContaining({ source: 'quiltt', type: 'Options', token: 'replacement-token' }),
+      ])
+    })
+
+    it('hands over a session that replaced the provider token while it was being checked', async () => {
+      sessionMocks.current = { token: 'replacement-token' }
+      authStateMocks.current = { token: 'provider-token', status: 'skipped' }
+
+      render(<QuilttConnector {...defaultProps} />)
+
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+      sendTrustedLoad()
+
+      await waitFor(() => expect(optionsScripts(injectJavaScript)).toHaveLength(1))
+      expect(runOptionsScript(optionsScripts(injectJavaScript)[0])).toEqual([
+        expect.objectContaining({ source: 'quiltt', type: 'Options', token: 'replacement-token' }),
+      ])
+    })
+
+    it('waits for validation even when the stored session already matches the provider token', async () => {
+      sessionMocks.current = { token: 'provider-token' }
+      authStateMocks.current = { token: 'provider-token', status: 'pending' }
+
+      const view = render(<QuilttConnector {...defaultProps} />)
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+      expect(capturedWebViewProps).toBeNull()
+
+      authStateMocks.current = { token: 'provider-token', status: 'validated' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+    })
+
+    it('waits for storage before mounting when no provider token is set', async () => {
+      sessionMocks.current = null
+      sessionMocks.restored = false
+      authStateMocks.current = { status: 'none' }
+
+      const view = render(<QuilttConnector {...defaultProps} />)
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+      expect(capturedWebViewProps).toBeNull()
+
+      sessionMocks.restored = true
+      view.rerender(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+    })
+
+    it('reports a rejected provider token as session_unavailable, exiting when Exit is pressed', async () => {
+      sessionMocks.current = { token: 'stale-token' }
+      authStateMocks.current = { token: 'provider-token', status: 'rejected' }
+      const onEvent = vi.fn()
+      const onExit = vi.fn()
+      const onExitError = vi.fn()
+
+      const { getByText } = render(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onExit={onExit}
+          onExitError={onExitError}
+        />
+      )
+
+      const expectedError = expect.objectContaining({
+        connectorId: 'test-connector',
+        error: expect.objectContaining({ code: 'session_unavailable' }),
+      })
+      await waitFor(() =>
+        expect(onEvent).toHaveBeenCalledWith(ConnectorSDKEventType.ExitError, expectedError)
+      )
+      expect(onExit).not.toHaveBeenCalled()
+      expect(onExitError).not.toHaveBeenCalled()
+      expect(capturedWebViewProps).toBeNull()
+
+      fireEvent.press(getByText('Exit'))
+
+      expect(onExit).toHaveBeenCalledWith(ConnectorSDKEventType.ExitError, expectedError)
+      expect(onExitError).toHaveBeenCalledWith(expectedError)
+    })
+
+    it('reports session_unavailable when validation fails transiently', async () => {
+      sessionMocks.current = null
+      authStateMocks.current = { token: 'provider-token', status: 'failed' }
+      const onEvent = vi.fn()
+      const onExitError = vi.fn()
+
+      const { getByText } = render(
+        <QuilttConnector {...defaultProps} onEvent={onEvent} onExitError={onExitError} />
+      )
+
+      await waitFor(() => expect(onEvent).toHaveBeenCalled())
+      fireEvent.press(getByText('Exit'))
+
+      expect(onExitError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'session_unavailable' }),
+        })
+      )
+      expect(capturedWebViewProps).toBeNull()
+    })
+
+    it('notifies the host once when a rejected token and a preflight failure share a startup', async () => {
+      mockConnectorDocument(FAILING_ASSET_URL)
+      sessionMocks.current = null
+      authStateMocks.current = { token: 'provider-token', status: 'pending' }
+      const onEvent = vi.fn()
+      const onExit = vi.fn()
+      const onExitError = vi.fn()
+
+      const view = render(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onExit={onExit}
+          onExitError={onExitError}
+        />
+      )
+
+      await waitFor(() => expect(onExitError).toHaveBeenCalledTimes(1))
+
+      authStateMocks.current = { token: 'provider-token', status: 'rejected' }
+      view.rerender(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onExit={onExit}
+          onExitError={onExitError}
+        />
+      )
+
+      await waitFor(() => expect(view.getByText('Unable to verify your session.')).toBeTruthy())
+      expect(onEvent).toHaveBeenCalledTimes(1)
+      expect(onExit).toHaveBeenCalledTimes(1)
+      expect(onExitError).toHaveBeenCalledTimes(1)
+    })
+
+    it('notifies the host once when a preflight failure follows a rejected token', async () => {
+      mockConnectorDocument(FAILING_ASSET_URL)
+      sessionMocks.current = null
+      authStateMocks.current = { token: 'provider-token', status: 'rejected' }
+      const onEvent = vi.fn()
+      const onExit = vi.fn()
+      const onExitError = vi.fn()
+
+      const { getByText } = render(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onExit={onExit}
+          onExitError={onExitError}
+        />
+      )
+
+      await waitFor(() => expect(onEvent).toHaveBeenCalledTimes(1))
+
+      // Preflight still runs while the token is rejected; its asset failure must not
+      // notify the same startup a second time.
+      await waitFor(() =>
+        expect(fetchSpy).toHaveBeenCalledWith(
+          FAILING_ASSET_URL,
+          expect.objectContaining({ method: 'HEAD' })
+        )
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(getByText('Unable to verify your session.')).toBeTruthy()
+      expect(onEvent).toHaveBeenCalledTimes(1)
+      expect(onExit).not.toHaveBeenCalled()
+      expect(onExitError).not.toHaveBeenCalled()
+
+      fireEvent.press(getByText('Exit'))
+
+      expect(onExit).toHaveBeenCalledTimes(1)
+      expect(onExitError).toHaveBeenCalledTimes(1)
+    })
+
+    it('notifies the host once however often Exit is pressed on the session failure screen', async () => {
+      sessionMocks.current = null
+      authStateMocks.current = { token: 'provider-token', status: 'rejected' }
+      const onEvent = vi.fn()
+      const onExit = vi.fn()
+      const onExitError = vi.fn()
+      const { getByText } = render(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onExit={onExit}
+          onExitError={onExitError}
+        />
+      )
+
+      await waitFor(() => expect(onEvent).toHaveBeenCalledTimes(1))
+      fireEvent.press(getByText('Exit'))
+      fireEvent.press(getByText('Exit'))
+
+      expect(onExit).toHaveBeenCalledTimes(1)
+      expect(onExitError).toHaveBeenCalledTimes(1)
+    })
+
+    it('recovers and mounts once the provider token validates', async () => {
+      sessionMocks.current = null
+      authStateMocks.current = { token: 'token-a', status: 'rejected' }
+      const { rerender } = render(<QuilttConnector {...defaultProps} />)
+
+      await waitFor(() => expect(capturedWebViewProps).toBeNull())
+
+      authStateMocks.current = { token: 'token-b', status: 'pending' }
+      rerender(<QuilttConnector {...defaultProps} />)
+      expect(capturedWebViewProps).toBeNull()
+
+      sessionMocks.current = { token: 'token-b' }
+      authStateMocks.current = { token: 'token-b', status: 'validated' }
+      rerender(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+    })
+
+    it('signs a loaded Connector out while a new provider token validates', async () => {
+      sessionMocks.current = { token: 'token-a' }
+      authStateMocks.current = { token: 'token-a', status: 'validated' }
+
+      const view = render(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+      sendTrustedLoad()
+      await waitFor(() => expect(optionsScripts(injectJavaScript)).toHaveLength(1))
+
+      const posted: Array<Record<string, unknown>> = []
+      const document = vm.createContext({
+        window: {
+          location: { origin: CONNECTOR_ORIGIN },
+          postMessage: (options: Record<string, unknown>) => posted.push(options),
+        },
+      })
+      const deliver = () => {
+        for (const script of optionsScripts(injectJavaScript)) vm.runInContext(script, document)
+        return posted
+      }
+      expect(deliver()).toEqual([expect.objectContaining({ type: 'Options', token: 'token-a' })])
+
+      sessionMocks.current = { token: 'token-a' }
+      authStateMocks.current = { token: 'token-b', status: 'pending' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+
+      expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
+
+      sessionMocks.current = { token: 'token-b' }
+      authStateMocks.current = { token: 'token-b', status: 'validated' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+
+      await waitFor(() =>
+        expect(runOptionsScript(optionsScripts(injectJavaScript).at(-1) as string)).toEqual([
+          expect.objectContaining({ token: 'token-b' }),
+        ])
+      )
+    })
+
+    it('signs out a Connector that signed in on its own while a new provider token validates', async () => {
+      sessionMocks.current = null
+      authStateMocks.current = { status: 'none' }
+
+      const view = render(<QuilttConnector {...defaultProps} />)
+      await waitForWebView()
+      const injectJavaScript = setWebViewRef()
+      sendTrustedLoad()
+      await waitFor(() => expect(optionsScripts(injectJavaScript)).toHaveLength(1))
+
+      const posted: Array<Record<string, unknown>> = []
+      const document = vm.createContext({
+        window: {
+          location: { origin: CONNECTOR_ORIGIN },
+          postMessage: (options: Record<string, unknown>) => posted.push(options),
+        },
+      })
+      const deliver = () => {
+        for (const script of optionsScripts(injectJavaScript)) vm.runInContext(script, document)
+        return posted
+      }
+      expect(deliver()[0]).not.toHaveProperty('token')
+
+      authStateMocks.current = { token: 'token-b', status: 'pending' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+
+      expect(deliver().at(-1)).toEqual(expect.objectContaining({ token: null }))
+
+      sessionMocks.current = { token: 'token-b' }
+      authStateMocks.current = { token: 'token-b', status: 'validated' }
+      view.rerender(<QuilttConnector {...defaultProps} />)
+
+      await waitFor(() =>
+        expect(runOptionsScript(optionsScripts(injectJavaScript).at(-1) as string)).toEqual([
+          expect.objectContaining({ token: 'token-b' }),
+        ])
       )
     })
   })

@@ -1,6 +1,9 @@
+// Must load before `@quiltt/react-native`: the REST helper captures `fetch` when it is evaluated.
+import '@/e2e/providerTokenFetchInterceptor'
+
 import { useEffect } from 'react'
 import { useFonts } from 'expo-font'
-import { Stack } from 'expo-router'
+import { Stack, usePathname } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 
@@ -27,6 +30,8 @@ export default function RootLayout() {
    * <QuilttConnector appLauncherUrl="https://example.com/callback" />
    */
   const url = Linking.useURL()
+  const pathname = usePathname()
+  const isTokenHarness = pathname === '/provider-token-e2e' || pathname === '/connector-session-e2e'
 
   useEffect(() => {
     // Inspect callback URLs received by the app while debugging OAuth redirects.
@@ -50,9 +55,14 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <QuilttProvider clientId={QUILTT_CLIENT_ID!} token={QUILTT_AUTH_TOKEN!}>
+      <QuilttProvider
+        clientId={QUILTT_CLIENT_ID!}
+        token={isTokenHarness ? undefined : QUILTT_AUTH_TOKEN!}
+      >
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="provider-token-e2e" options={{ headerShown: false }} />
+          <Stack.Screen name="connector-session-e2e" options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" />
         </Stack>
         <StatusBar style="auto" />

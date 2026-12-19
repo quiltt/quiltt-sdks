@@ -1,3 +1,6 @@
+// Must load before `@quiltt/react-native`: the REST helper captures `fetch` when it is evaluated.
+import '@/e2e/providerTokenFetchInterceptor'
+
 import { useEffect, useRef, useState } from 'react'
 import { Linking, Platform, StyleSheet } from 'react-native'
 
