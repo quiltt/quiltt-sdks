@@ -1,5 +1,11 @@
 # @quiltt/core
 
+## 6.4.0
+
+### Patch Changes
+
+- [#653](https://github.com/quiltt/quiltt-sdks/pull/653) [`d58a36a`](https://github.com/quiltt/quiltt-sdks/commit/d58a36a747b2aa2c209d948a012dc9fc60f11489) Thanks [@zubairaziz](https://github.com/zubairaziz)! - Surface why the Connector could not open an institution in `onExitError` metadata on mobile. `metadata.error` now carries `{ code, message }` from the Connector's `errorCode` (`feature_not_enabled`, `institution_unresolvable`), keeps codes it does not know, defers to a startup `reason` when both are present, and maps startup reasons to timeout and load-failure messages. `ConnectorSDKCallbackError.code` in `@quiltt/core` now accepts these codes and any other string, and `getConnectorSDKErrorMessage` maps an error code to its message.
+
 ## 6.3.3
 
 ### Patch Changes
