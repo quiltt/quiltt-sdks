@@ -1,6 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import { getConnectorSDKErrorMessage } from '@/api/browser'
+import { type ConnectorSDKCallbackMetadata, getConnectorSDKErrorMessage } from '@/api/browser'
+
+describe('ConnectorSDKCallbackMetadata', () => {
+  it('types the Institution fields the Connector sends on exit', () => {
+    expectTypeOf<ConnectorSDKCallbackMetadata>()
+      .toHaveProperty('institutionName')
+      .toEqualTypeOf<string | undefined>()
+    expectTypeOf<ConnectorSDKCallbackMetadata>()
+      .toHaveProperty('institutionSearchTerm')
+      .toEqualTypeOf<string | undefined>()
+  })
+
+  it('does not expose accountId', () => {
+    expectTypeOf<ConnectorSDKCallbackMetadata>().not.toHaveProperty('accountId')
+  })
+})
 
 describe('getConnectorSDKErrorMessage', () => {
   it.each([
