@@ -249,4 +249,18 @@ describe('QuilttButton', () => {
 
     expect(container.querySelector('button')).not.toBe(first)
   })
+
+  it('passes nonce to useQuilttConnector without rendering it on the element', () => {
+    const { getByRole } = render(
+      <QuilttButton connectorId="mockConnectorId" nonce="test-nonce">
+        Test Button
+      </QuilttButton>
+    )
+
+    expect(useQuilttConnector).toHaveBeenCalledWith(
+      'mockConnectorId',
+      expect.objectContaining({ nonce: 'test-nonce' })
+    )
+    expect(getByRole('button').hasAttribute('nonce')).toBe(false)
+  })
 })

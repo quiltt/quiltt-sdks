@@ -27,6 +27,11 @@ type QuilttContainerProps<T extends ElementType> = PropsWithChildren<
      */
     appLauncherUrl?: string
     institution?: string // For Connect Mode
+    /**
+     * The nonce for the script tag that loads the Connector SDK, for pages with a
+     * nonce-based Content Security Policy.
+     */
+    nonce?: string
 
     /**
      * Forces complete remount when connectionId changes.
@@ -52,6 +57,7 @@ export const QuilttContainer = <T extends ElementType = 'div'>({
   themeMode,
   appLauncherUrl,
   institution,
+  nonce,
   forceRemountOnConnectionChange = false,
   onEvent,
   onLoad,
@@ -80,7 +86,7 @@ export const QuilttContainer = <T extends ElementType = 'div'>({
     themeMode,
     appLauncherUrl,
     institution,
-    nonce: props?.nonce, // Pass nonce for script loading if needed
+    nonce,
     onEvent,
     onLoad,
     onExit,

@@ -60,6 +60,14 @@ export const QuilttContainer = defineComponent({
       type: String as PropType<string | undefined>,
       default: undefined,
     },
+    /**
+     * The nonce for the script tag that loads the Connector SDK, for pages with a
+     * nonce-based Content Security Policy.
+     */
+    nonce: {
+      type: String as PropType<string | undefined>,
+      default: undefined,
+    },
     /** Render as a different element */
     as: {
       type: String,
@@ -109,6 +117,7 @@ export const QuilttContainer = defineComponent({
       institution: () => props.institution,
       themeMode: () => props.themeMode,
       appLauncherUrl: () => props.appLauncherUrl,
+      nonce: props.nonce,
       onEvent: vProps?.onEvent
         ? (type: ConnectorSDKEventType, metadata: ConnectorSDKCallbackMetadata) =>
             emit('event', type, metadata)
