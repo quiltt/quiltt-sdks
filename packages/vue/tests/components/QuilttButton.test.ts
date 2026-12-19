@@ -307,4 +307,29 @@ describe('QuilttButton', () => {
 
     app.unmount()
   })
+
+  it('passes nonce to useQuilttConnector without rendering it on the element', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+
+    const app = createApp({
+      render: () =>
+        h(QuilttButton, {
+          connectorId: 'connector_test',
+          nonce: 'test-nonce',
+        }),
+    })
+
+    app.mount(root)
+
+    const [, options] = mocks.useQuilttConnectorMock.mock.calls[0] as [
+      () => string,
+      Record<string, unknown>,
+    ]
+
+    expect(options.nonce).toBe('test-nonce')
+    expect(root.querySelector('.quiltt-button')?.hasAttribute('nonce')).toBe(false)
+
+    app.unmount()
+  })
 })

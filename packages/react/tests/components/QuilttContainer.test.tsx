@@ -289,4 +289,18 @@ describe('QuilttContainer', () => {
 
     expect(container.firstElementChild).not.toBe(first)
   })
+
+  it('passes nonce to useQuilttConnector without rendering it on the element', () => {
+    const { container } = render(
+      <QuilttContainer connectorId="mockConnectorId" nonce="test-nonce">
+        Container Content
+      </QuilttContainer>
+    )
+
+    expect(useQuilttConnector).toHaveBeenCalledWith(
+      'mockConnectorId',
+      expect.objectContaining({ nonce: 'test-nonce' })
+    )
+    expect(container.querySelector('[quiltt-container]')?.hasAttribute('nonce')).toBe(false)
+  })
 })
