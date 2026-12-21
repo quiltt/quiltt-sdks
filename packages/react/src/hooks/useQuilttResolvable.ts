@@ -27,6 +27,12 @@ export type UseQuilttResolvable = (
   error: string | null
 }
 
+/**
+ * Checks whether an institution is resolvable for a Connector.
+ *
+ * @param connectorId - The Connector ID used for the resolvable check.
+ * @param onErrorCallback - Optional callback invoked with a message when a check fails.
+ */
 export const useQuilttResolvable: UseQuilttResolvable = (connectorId, onErrorCallback) => {
   const { headers } = useQuilttSettings()
   const sdkAgent = useMemo(() => getSDKAgent(version), [])

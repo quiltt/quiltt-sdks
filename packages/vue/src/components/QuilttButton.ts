@@ -1,5 +1,11 @@
+import { computed, defineComponent, getCurrentInstance, h, type PropType } from 'vue'
+
+import type { ConnectorSDKCallbackMetadata, ConnectorSDKEventType } from '@quiltt/core'
+
+import { useQuilttConnector } from '../composables/useQuilttConnector'
+
 /**
- * QuilttButton - Button component that opens Quiltt Connector modal
+ * Button component that opens the Quiltt Connector modal.
  *
  * Wraps a button (or custom element) that opens the Quiltt Connector
  * in a modal overlay when clicked.
@@ -18,13 +24,6 @@
  * </QuilttButton>
  * ```
  */
-
-import { computed, defineComponent, getCurrentInstance, h, type PropType } from 'vue'
-
-import type { ConnectorSDKCallbackMetadata, ConnectorSDKEventType } from '@quiltt/core'
-
-import { useQuilttConnector } from '../composables/useQuilttConnector'
-
 export const QuilttButton = defineComponent({
   name: 'QuilttButton',
 
@@ -77,7 +76,7 @@ export const QuilttButton = defineComponent({
     /**
      * Forces complete remount when connectionId changes.
      * Useful as a fallback for ensuring clean state.
-     * @default false
+     * @defaultValue false
      */
     forceRemountOnConnectionChange: {
       type: Boolean,

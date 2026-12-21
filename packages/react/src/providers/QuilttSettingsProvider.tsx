@@ -18,6 +18,9 @@ export type QuilttSettingsProviderProps = PropsWithChildren & {
   headers?: Record<string, string>
 }
 
+/**
+ * Provides Quiltt client settings to descendants.
+ */
 export const QuilttSettingsProvider: FC<QuilttSettingsProviderProps> = ({
   clientId,
   headers,

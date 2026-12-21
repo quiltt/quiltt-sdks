@@ -28,11 +28,21 @@ export type UseQuilttSession = (environmentId?: string) => {
   /**
    * Whether `session` has been read from the browser's storage yet. `false` only before the first
    * client commit, where a server render could not read storage and an empty `session` does not mean
-   * signed out. @see useStorage
+   * signed out. {@link useStorage}
    */
   restored: boolean
 }
 
+/**
+ * Reads and controls the current Quiltt session.
+ *
+ * @remarks
+ * The returned actions import, identify, authenticate, revoke, and forget the session, and
+ * `restored` reports whether the session has been read from browser storage yet.
+ *
+ * @param environmentId - Optional environment ID used to restrict imported sessions to that
+ *   environment.
+ */
 export const useQuilttSession: UseQuilttSession = (environmentId) => {
   const { clientId, headers } = useQuilttSettings()
   const [session, setSession, controller, restored] = useSession()
@@ -49,7 +59,7 @@ export const useQuilttSession: UseQuilttSession = (environmentId) => {
 
   /**
    * Forget current session.
-   * @param token specific token to forget, to help guard against async processes clearing the wrong session
+   * @param token - Specific token to forget, to help guard against async processes clearing the wrong session
    */
   const forgetSession = useCallback(
     async (token?: string) => {

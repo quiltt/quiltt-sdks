@@ -17,6 +17,9 @@ type UseRevokeSession = (
   controller?: SessionController
 ) => RevokeSession
 
+/**
+ * Creates the `revokeSession` callback that revokes the current session on the server and clears it.
+ */
 export const useRevokeSession: UseRevokeSession = (auth, session, setSession, controller) => {
   // The slot whose session this ends. A caller can hand in the controller from `useSession`, or pass
   // that setter alone: it reports the slot it writes, so the same guard can be built from it. Only a

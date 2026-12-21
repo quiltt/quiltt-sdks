@@ -1,25 +1,3 @@
-/**
- * QuilttConnector - Vue component for Quiltt Connector in Capacitor apps
- *
- * Embeds the Quiltt Connector in an iframe and handles OAuth flows via
- * Capacitor native plugins. Mirrors the React QuilttConnector component
- * for feature parity in Vue/Capacitor applications.
- *
- * @example
- * ```vue
- * <script setup>
- * import { QuilttConnector } from '@quiltt/capacitor/vue'
- * </script>
- *
- * <template>
- *   <QuilttConnector
- *     connector-id="<CONNECTOR_ID>"
- *     @exit-success="handleSuccess"
- *   />
- * </template>
- * ```
- */
-
 import {
   computed,
   defineComponent,
@@ -72,6 +50,27 @@ type ConnectorOptions = {
 const sameOptions = (a: ConnectorOptions, b: ConnectorOptions) =>
   a.token === b.token && a.connectionId === b.connectionId && a.institution === b.institution
 
+/**
+ * Vue component for Quiltt Connector in Capacitor apps.
+ *
+ * Embeds the Quiltt Connector in an iframe and handles OAuth flows via
+ * Capacitor native plugins. Mirrors the React QuilttConnector component
+ * for feature parity in Vue/Capacitor applications.
+ *
+ * @example
+ * ```vue
+ * <script setup>
+ * import { QuilttConnector } from '@quiltt/capacitor/vue'
+ * </script>
+ *
+ * <template>
+ *   <QuilttConnector
+ *     connector-id="<CONNECTOR_ID>"
+ *     @exit-success="handleSuccess"
+ *   />
+ * </template>
+ * ```
+ */
 export const QuilttConnector = defineComponent({
   name: 'QuilttConnector',
 

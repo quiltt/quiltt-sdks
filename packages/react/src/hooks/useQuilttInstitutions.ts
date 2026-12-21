@@ -22,6 +22,12 @@ export type UseQuilttInstitutions = (
   setSearchTerm: (term: string) => void
 }
 
+/**
+ * Searches institutions for a Connector, with debounced input.
+ *
+ * @param connectorId - The Connector ID used for institution searches.
+ * @param onErrorCallback - Optional callback invoked with a message when a search fails.
+ */
 export const useQuilttInstitutions: UseQuilttInstitutions = (connectorId, onErrorCallback) => {
   const { headers } = useQuilttSettings()
   const sdkAgent = useMemo(() => getSDKAgent(version), [])

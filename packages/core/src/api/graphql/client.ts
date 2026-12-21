@@ -21,13 +21,16 @@ export type QuilttClientOptions = Omit<ApolloClient.Options, 'link'> & {
   /**
    * Where the auth link reads the session token it authenticates with. Defaults to the shared
    * `GlobalStorage` slot, which is what a browser uses; a server render passes its request-local
-   * session, because the shared slot cannot hold one session per request. @see SessionTokenSource
+   * session, because the shared slot cannot hold one session per request. {@link SessionTokenSource}
    */
   sessionToken?: SessionTokenSource
   /** Platform-specific version link (required) */
   versionLink: ApolloLink
 }
 
+/**
+ * Apollo client configured with the Quiltt link chain.
+ */
 export class QuilttClient extends ApolloClient {
   constructor(options: QuilttClientOptions) {
     const finalOptions = {

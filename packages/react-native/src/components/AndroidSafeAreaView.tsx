@@ -7,6 +7,7 @@ type AndroidSafeAreaViewProps = PropsWithChildren & {
   testId?: string
 }
 
+/** Safe area wrapper with Android status bar padding. */
 export const AndroidSafeAreaView = ({ testId, children }: AndroidSafeAreaViewProps) => (
   <SafeAreaView testID={testId} style={styles.AndroidSafeArea}>
     {children}

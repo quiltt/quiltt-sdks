@@ -5,6 +5,12 @@ import { GlobalStorage } from '@quiltt/core'
 
 import { isBrowser } from '../utils'
 
+/**
+ * Two-way binding to a value in Quiltt's shared storage.
+ *
+ * @param key - Storage key.
+ * @param initialState - Value used when the key has not been written.
+ */
 export const useStorage = <T>(key: string, initialState?: Maybe<T>) => {
   // A server shares one process-wide store across every request it renders, so reading it there would
   // hand this request whatever another request happened to write, and writing it would hand this

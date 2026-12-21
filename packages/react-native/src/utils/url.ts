@@ -1,6 +1,6 @@
 /**
  * Checks if a string appears to be already URL encoded
- * @param str The string to check
+ * @param str - The string to check
  * @returns boolean indicating if the string appears to be URL encoded
  */
 export const isEncoded = (str: string): boolean => {
@@ -16,7 +16,7 @@ export const isEncoded = (str: string): boolean => {
 
 /**
  * Smart URL encoder that ensures a string is encoded exactly once
- * @param str The string to encode
+ * @param str - The string to encode
  * @returns A properly URL encoded string
  */
 export const smartEncodeURIComponent = (str: string): string => {
@@ -36,8 +36,8 @@ export const smartEncodeURIComponent = (str: string): string => {
 
 /**
  * Creates a URL with proper parameter encoding
- * @param baseUrl The base URL string
- * @param params Object containing key-value pairs to be added as search params
+ * @param baseUrl - The base URL string
+ * @param params - Object containing key-value pairs to be added as search params
  * @returns A properly formatted URL string
  */
 export const createUrlWithParams = (baseUrl: string, params: Record<string, string>): string => {

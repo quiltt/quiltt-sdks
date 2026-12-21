@@ -13,7 +13,7 @@ export const SESSION_STORAGE_KEY = 'session'
 export interface SessionSnapshot {
   /** The token stored in the slot, or `null` when it holds none. */
   token: Maybe<string>
-  /** How many times the slot has been cleared. @see markSessionCleared */
+  /** How many times the slot has been cleared. {@link markSessionCleared} */
   revision: number
 }
 
@@ -81,7 +81,7 @@ const readToken = (key: string): Maybe<string> => GlobalStorage.get(key) ?? null
 export interface SessionSlot {
   /** The token the slot holds, or `null` when it holds none. */
   read: () => Maybe<string>
-  /** How many times this slot has been cleared. @see markSessionCleared */
+  /** How many times this slot has been cleared. {@link markSessionCleared} */
   clearCount: () => number
 }
 
@@ -96,7 +96,7 @@ const globalSlot = (storageKey: string): SessionSlot => ({
  *
  * The default is the `GlobalStorage` slot, which a browser shares across tabs. A server render has no
  * shared slot — one process serves every request, each with its own session — so it reads that
- * request's session instead. @see SessionSlot
+ * request's session instead. {@link SessionSlot}
  */
 export interface SessionTokenSource {
   /** The token to authenticate with, or `null` when there is none. */
@@ -121,7 +121,7 @@ export const sharedSessionTokenSource: SessionTokenSource = {
   clear: () => GlobalStorage.set(SESSION_STORAGE_KEY, null),
 }
 
-/** Binds a session slot to the setter that writes it. @see SessionController */
+/** Binds a session slot to the setter that writes it. {@link SessionController} */
 export const createSessionController = (
   set: SetToken,
   storageKey: string = SESSION_STORAGE_KEY,

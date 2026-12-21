@@ -22,6 +22,9 @@ export type AuthenticateSession = (
 
 type UseAuthenticateSession = (auth: AuthAPI, setSession: SetSession) => AuthenticateSession
 
+/**
+ * Creates the `authenticateSession` callback that exchanges a passcode for a session token.
+ */
 export const useAuthenticateSession: UseAuthenticateSession = (auth, setSession) => {
   const authenticateSession: AuthenticateSession = useCallback(
     async (payload, callbacks) => {

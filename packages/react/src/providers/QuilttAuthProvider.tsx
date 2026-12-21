@@ -38,7 +38,7 @@ export type QuilttAuthProviderProps = PropsWithChildren & {
  * A `token` passed in is validated against the API and adopted into the session in an effect, so
  * children render immediately — the session arrives a render later. The store is reset when the
  * session changes, and when a reused client's cache belongs to a different session, but not for the
- * session a mount starts with: that is a restore, not a sign-in. @see useSession
+ * session a mount starts with: that is a restore, not a sign-in. {@link useSession}
  */
 export const QuilttAuthProvider: FC<QuilttAuthProviderProps> = ({
   graphqlClient,

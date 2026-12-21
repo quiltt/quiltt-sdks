@@ -56,7 +56,11 @@ type UseImportSession = (
 ) => ImportSession
 
 /**
- * Optionally Accepts environmentId to validate session is from with your desired environment
+ * Creates the `importSession` callback that validates a session token with the API and adopts it
+ * into the current session slot.
+ *
+ * @param environmentId - Optional environment ID; when supplied, tokens from other environments
+ *   are rejected.
  */
 export const useImportSession: UseImportSession = (
   auth,

@@ -62,7 +62,7 @@ const ALLOWED_URL_CHARACTERS = /^[\x21-\x5b\x5d-\x7e]+$/
  * Control characters and spaces are already refused for the whole value, so only
  * the printable code points appear here.
  *
- * @see https://url.spec.whatwg.org/#forbidden-host-code-point
+ * @see {@link https://url.spec.whatwg.org/#forbidden-host-code-point}
  */
 const FORBIDDEN_HOST_CHARACTERS = /[#%/:<>?@[\]^|\\]/
 
@@ -74,8 +74,9 @@ const FORBIDDEN_HOST_CHARACTERS = /[#%/:<>?@[\]^|\\]/
  * `URL` polyfill does not implement `hostname` dependably. Anything unparseable
  * yields `undefined`, which callers treat as untrusted.
  *
- * @note The checks here exist to keep this in step with a real URL parser. When
- *   it disagrees with the browser, the allowlist stops meaning what it says.
+ * @remarks
+ * The checks here exist to keep this in step with a real URL parser. When it disagrees with the
+ * browser, the allowlist stops meaning what it says.
  */
 const parseOrigin = (value: string): ParsedOrigin | undefined => {
   const candidate = value.trim()
@@ -142,14 +143,17 @@ export type TrustedUrlOptions = {
  * local host is refused outright, which keeps a misconfigured or tampered base
  * URL from pointing the SDK somewhere else.
  *
- * @example isTrustedQuilttUrl('https://api.quiltt.io')           // true
- * @example isTrustedQuilttUrl('https://a.b.quiltt.dev')          // true
- * @example isTrustedQuilttUrl('wss://api.quiltt.io')             // true
- * @example isTrustedQuilttUrl('http://api.quiltt.io')            // false
- * @example isTrustedQuilttUrl('https://api.quiltt.io.evil.com')  // false
- * @example isTrustedQuilttUrl('https://api.quiltt.io:8443')      // false
- * @example isTrustedQuilttUrl('http://localhost:3000')           // false
- * @example isTrustedQuilttUrl('http://localhost:3000', { allowLocalHosts: true }) // true
+ * @example Checking trusted URLs
+ * ```ts
+ * isTrustedQuilttUrl('https://api.quiltt.io') // true
+ * isTrustedQuilttUrl('https://a.b.quiltt.dev') // true
+ * isTrustedQuilttUrl('wss://api.quiltt.io') // true
+ * isTrustedQuilttUrl('http://api.quiltt.io') // false
+ * isTrustedQuilttUrl('https://api.quiltt.io.evil.com') // false
+ * isTrustedQuilttUrl('https://api.quiltt.io:8443') // false
+ * isTrustedQuilttUrl('http://localhost:3000') // false
+ * isTrustedQuilttUrl('http://localhost:3000', { allowLocalHosts: true }) // true
+ * ```
  */
 export const isTrustedQuilttUrl = (value: string, options: TrustedUrlOptions = {}): boolean => {
   const origin = parseOrigin(value)

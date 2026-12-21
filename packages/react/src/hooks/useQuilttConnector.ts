@@ -23,6 +23,12 @@ declare const Quiltt: ConnectorSDK
 // the record of handing it a token lives as long as the SDK does.
 const sdksHandedToken = new WeakSet<ConnectorSDK>()
 
+/**
+ * Loads the Quiltt Connector script and exposes an initialized Connector for the given options.
+ *
+ * @param connectorId - Optional Connector ID.
+ * @param options - Connector connection options.
+ */
 export const useQuilttConnector = (
   connectorId?: string,
   options?: ConnectorSDKConnectorOptions

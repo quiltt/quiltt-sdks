@@ -18,12 +18,16 @@ export class AuthLink extends ApolloLink {
   /**
    * @param session - Where to read the token from. Defaults to the shared `GlobalStorage` slot, which
    *   is what a browser uses; a server render passes its request-local session, which the shared slot
-   *   cannot hold. @see SessionTokenSource
+   *   cannot hold. {@link SessionTokenSource}
    */
   constructor(private readonly session?: SessionTokenSource) {
     super()
   }
 
+  /**
+   * Adds the session bearer token to the operation, erroring with a GraphQL error when the token is
+   * invalid.
+   */
   override request(
     operation: ApolloLink.Operation,
     forward: ApolloLink.ForwardFunction

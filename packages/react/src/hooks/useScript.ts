@@ -22,7 +22,14 @@ function getScriptNode(src: string) {
   }
 }
 
-// @see https://usehooks-ts.com/react-hook/use-script
+/**
+ * Loads a script by URL and reports its status.
+ *
+ * @param src - The script URL, or `null` when no script should be loaded.
+ * @param options - Load behavior, including an optional CSP nonce.
+ * @returns The current loading status.
+ * @see {@link https://usehooks-ts.com/react-hook/use-script}
+ */
 export function useScript(src: string | null, options?: UseScriptOptions): UseScriptStatus {
   const [status, setStatus] = useState<UseScriptStatus>(() => {
     if (!src || options?.shouldPreventLoad) {
