@@ -55,13 +55,14 @@ test.describe('Connector: Full Bank Connection', () => {
 
     // The Mock bank OAuth popup shows an Authorize button; click it to approve the connection
     await popup.waitForLoadState('load').catch(() => {})
-    await popup
-      .getByRole('button', { name: 'Authorize' })
-      .click({ timeout: 15000 })
-      .catch(() => {})
+    const authorizeBtn = popup.getByRole('button', { name: 'Authorize' })
+    await expect(authorizeBtn).toBeVisible({ timeout: 20000 })
 
-    // Wait for the popup to close, then assert the inline connector reports success via the event list
-    await popup.waitForEvent('close', { timeout: 30000 })
+    // Register the close listener before clicking: the popup can close before a
+    // later waitForEvent would start listening.
+    await Promise.all([popup.waitForEvent('close', { timeout: 30000 }), authorizeBtn.click()])
+
+    // The popup has closed after the callback; assert the inline connector reports success.
     await expect(page.getByText(/Inline ExitSuccess:/)).toBeVisible({ timeout: 30000 })
   })
 })

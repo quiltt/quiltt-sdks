@@ -153,11 +153,12 @@ test.describe('Connector: Full Bank Connection', () => {
     await popup.waitForLoadState('load').catch(() => {})
     const authorizeBtn = popup.getByRole('button', { name: 'Authorize' })
     await expect(authorizeBtn).toBeVisible({ timeout: 20000 })
-    await authorizeBtn.click()
 
-    // Wait for the popup to close, then let the connector process the callback.
-    // In CI, console event capture can be flaky; modal dismissal is a stable success signal.
-    await popup.waitForEvent('close', { timeout: 30000 })
+    // Register the close listener before clicking: the popup can close before a
+    // later waitForEvent would start listening.
+    await Promise.all([popup.waitForEvent('close', { timeout: 30000 }), authorizeBtn.click()])
+
+    // The popup has closed after the callback; confirm the modal dismissed.
     await expect(page.locator(modalWrapperSelector)).toHaveCount(0, { timeout: 30000 })
   })
 })
