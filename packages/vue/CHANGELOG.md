@@ -1,5 +1,24 @@
 # @quiltt/vue
 
+## 6.4.0
+
+### Minor Changes
+
+- [#649](https://github.com/quiltt/quiltt-sdks/pull/649) [`5fece66`](https://github.com/quiltt/quiltt-sdks/commit/5fece66e9052730e4051da16512c6b94c5daa461) Thanks [@zubairaziz](https://github.com/zubairaziz)! - `QuilttButton` and `QuilttContainer` accept a `nonce` prop in React and Vue. It sets the nonce on the script tag that loads the Connector SDK, so pages with a nonce-based Content Security Policy can use the components instead of the hook or composable:
+
+  ```tsx
+  <QuilttButton connectorId="<CONNECTOR_ID>" nonce={nonce}>
+    Add account
+  </QuilttButton>
+  ```
+
+  React components already forwarded an undeclared `nonce` to the hook; the prop is now typed and is no longer rendered as an attribute on the button or container element. Vue components previously ignored it.
+
+### Patch Changes
+
+- Updated dependencies [[`d58a36a`](https://github.com/quiltt/quiltt-sdks/commit/d58a36a747b2aa2c209d948a012dc9fc60f11489), [`c293435`](https://github.com/quiltt/quiltt-sdks/commit/c293435f44987827022dcf1c77934ec60741ddf8)]:
+  - @quiltt/core@6.4.0
+
 ## 6.3.3
 
 ### Patch Changes
