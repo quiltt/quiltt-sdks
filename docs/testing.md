@@ -88,6 +88,9 @@ pnpm run build:ios          # build Debug iOS app (macOS + Xcode)
 pnpm run build:android      # build Debug Android app
 maestro test maestro/connector-flow.yaml
 maestro test maestro/oauth-callback-flow.yaml
+# Start Metro with EXPO_PUBLIC_QUILTT_E2E=true before these flows.
+maestro test maestro/provider-token-validation.yaml
+maestro test maestro/connector-provider-token.yaml
 ```
 
 Android SDK package:
