@@ -201,6 +201,16 @@ export type ConnectorSDKCallbackMetadata = {
     id: string
   }
   /**
+   * The name of the Institution the end-user selected, on exit events. Sent
+   * only when exit metadata is enabled for the Environment.
+   */
+  institutionName?: string
+  /**
+   * The text the end-user searched for Institutions with, on exit events. Sent
+   * only when exit metadata is enabled for the Environment.
+   */
+  institutionSearchTerm?: string
+  /**
    * Present on `ExitError` when the Connector reports a reason, such as a
    * startup failure or an institution it could not open.
    */
