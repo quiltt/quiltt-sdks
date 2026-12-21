@@ -1,3 +1,4 @@
+/** Callback registration shared by the SDK and each Connector. */
 interface CallbackManager {
   onEvent(callback: ConnectorSDKOnEventCallback): void
   onOpen(callback: ConnectorSDKOnOpenCallback): void
@@ -18,29 +19,52 @@ interface CallbackManager {
 }
 
 /**
- * Browser-side interface for the Quiltt Connector global.
+ * The Connector SDK global (`Quiltt`): authenticate the session, create a
+ * Connector, and open it.
  */
 export interface ConnectorSDK extends CallbackManager {
+  /**
+   * Hand the session token to the Connector.
+   *
+   * Pass `null` to sign the Connector out. Pass `undefined` to leave the
+   * current session untouched, so a page with no session does not clear a
+   * sign-in made inside the Connector.
+   */
   authenticate(token: string | null | undefined): void
+  /**
+   * Create a Connector for the Connect flow. Call `open()` on the returned
+   * Connector to show it.
+   *
+   * @param connectorId - The ID of the Connector to open
+   * @param options - The Institution to connect and the callbacks to register
+   */
   connect(connectorId: string, options?: ConnectorSDKConnectOptions): ConnectorSDKConnector
+  /**
+   * Create a Connector for the Reconnect flow. Call `open()` on the returned
+   * Connector to show it.
+   *
+   * @param connectorId - The ID of the Connector to open
+   * @param options - The Connection to reconnect and the callbacks to register
+   */
   reconnect(connectorId: string, options: ConnectorSDKReconnectOptions): ConnectorSDKConnector
 
-  reset(): void // For Test and Development Use
-  resetConnector: (connectorId: string) => void // For forcing a reset of a specific connector
+  /** For test and development use. */
+  reset(): void
+  /** Force a reset of a specific Connector. */
+  resetConnector: (connectorId: string) => void
 }
 
-/**
- * A single initialized Connector instance.
- */
+/** A Connector created by {@link ConnectorSDK.connect} or {@link ConnectorSDK.reconnect}. */
 export interface ConnectorSDKConnector extends CallbackManager {
+  /** Open the Connector UI. */
   open(): void
 }
 
 /**
- * Types for optional callbacks in the ConnectorSDK.
+ * Callbacks that can be registered when creating a Connector.
  *
- * Leaf event nodes return only metadata.
- * Internal nodes return both event type and metadata.
+ * `onOpen`, `onLoad`, and the `onExit*` callbacks receive only metadata;
+ * `onEvent` and `onExit` also receive the event type.
  */
 export type ConnectorSDKCallbacks = {
   onEvent?: ConnectorSDKOnEventCallback
@@ -52,11 +76,7 @@ export type ConnectorSDKCallbacks = {
   onExitError?: ConnectorSDKOnExitErrorCallback
 }
 
-/**
- * Callback function to handle all events from the Connector.
- * @param type - The type of event that was emitted
- * @param metadata - Metadata about the event that was emitted
- */
+/** Called for every event from the Connector, with the event type and its metadata. */
 export type ConnectorSDKOnEventCallback = (
   /** The type of event that was emitted */
   type: ConnectorSDKEventType,
@@ -64,25 +84,27 @@ export type ConnectorSDKOnEventCallback = (
   metadata: ConnectorSDKCallbackMetadata
 ) => void
 
-/** Callback function to handle the Open event */
+/** Called when the Connector emits {@link ConnectorSDKEventType.Open}. */
 export type ConnectorSDKOnOpenCallback = (metadata: ConnectorSDKCallbackMetadata) => void
 
-/** Callback function to handle the Load event */
+/** Called when the Connector emits {@link ConnectorSDKEventType.Load}. */
 export type ConnectorSDKOnLoadCallback = (metadata: ConnectorSDKCallbackMetadata) => void
 
-/** Callback function to handle all Exit events */
+/** Called for an exit event, with the event type and its metadata. */
 export type ConnectorSDKOnEventExitCallback = (
+  /** The type of exit event that was emitted */
   type: ConnectorSDKEventType,
+  /** The metadata from the event */
   metadata: ConnectorSDKCallbackMetadata
 ) => void
 
-/** Callback function to handle the ExitSuccess event */
+/** Called when the Connector emits {@link ConnectorSDKEventType.ExitSuccess}. */
 export type ConnectorSDKOnExitSuccessCallback = (metadata: ConnectorSDKCallbackMetadata) => void
 
-/** Callback function to handle the ExitAbort event */
+/** Called when the Connector emits {@link ConnectorSDKEventType.ExitAbort}. */
 export type ConnectorSDKOnExitAbortCallback = (metadata: ConnectorSDKCallbackMetadata) => void
 
-/** Callback function to handle the ExitError event */
+/** Called when the Connector emits {@link ConnectorSDKEventType.ExitError}. */
 export type ConnectorSDKOnExitErrorCallback = (metadata: ConnectorSDKCallbackMetadata) => void
 
 /**
@@ -141,8 +163,10 @@ export type ConnectorSDKSessionErrorCode = 'session_unavailable'
 export type ConnectorSDKInstitutionErrorCode = 'feature_not_enabled' | 'institution_unresolvable'
 
 /**
- * Every code an `ExitError` can carry. The Connector may add codes after an
- * SDK ships, so unknown strings are preserved as-is rather than coerced.
+ * Every code an {@link ConnectorSDKEventType.ExitError} can carry.
+ *
+ * The Connector may add codes after an SDK ships, so unknown strings are
+ * preserved as-is rather than coerced.
  */
 export type ConnectorSDKCallbackErrorCode =
   | ConnectorSDKStartupErrorCode
@@ -164,16 +188,18 @@ const DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE =
   'The Connector could not open the requested institution.'
 
 /**
- * Human-readable message for an `ExitError` code. Unknown codes get a generic
- * message until an SDK release adds one.
+ * Human-readable message for an {@link ConnectorSDKEventType.ExitError} code.
+ * Unknown codes get a generic message until an SDK release adds one.
  */
 export const getConnectorSDKErrorMessage = (code: ConnectorSDKCallbackErrorCode): string =>
   CONNECTOR_SDK_ERROR_MESSAGES.get(code) ?? DEFAULT_CONNECTOR_SDK_ERROR_MESSAGE
 
 /**
- * Structured reason attached to an `ExitError` when the Connector failed to
- * start or could not open the institution. Older clients ignore it; new clients can use `code` to tell an
- * unrecoverable asset failure apart from a transient timeout.
+ * Structured reason attached to an {@link ConnectorSDKEventType.ExitError} when
+ * the Connector failed to start or could not open the institution.
+ *
+ * Older clients ignore it. New clients can use `code` to tell an unrecoverable
+ * asset failure apart from a transient timeout.
  */
 export type ConnectorSDKCallbackError = {
   /** Machine-readable failure class */
@@ -186,9 +212,7 @@ export type ConnectorSDKCallbackError = {
   url?: string
 }
 
-/**
- * Metadata about a Connector event.
- */
+/** Metadata about a Connector event. */
 export type ConnectorSDKCallbackMetadata = {
   /** The ID of the Connector that emitted the event */
   connectorId: string
@@ -196,8 +220,12 @@ export type ConnectorSDKCallbackMetadata = {
   profileId?: string
   /** The ID of the Connection that was created or reconnected */
   connectionId?: string
-  /** The Connector Session Object */
+  /**
+   * The Connector Session Object. Sent only when exit metadata is enabled for
+   * the Environment.
+   */
   connectorSession?: {
+    /** The ID of the Connector Session */
     id: string
   }
   /**
@@ -211,15 +239,14 @@ export type ConnectorSDKCallbackMetadata = {
    */
   institutionSearchTerm?: string
   /**
-   * Present on `ExitError` when the Connector reports a reason, such as a
-   * startup failure or an institution it could not open.
+   * Present on {@link ConnectorSDKEventType.ExitError} when the Connector
+   * reports a reason, such as a startup failure or an institution it could not
+   * open.
    */
   error?: ConnectorSDKCallbackError
 }
 
-/**
- * Options for the standard Connect flow.
- */
+/** Options for the standard Connect flow. */
 export type ConnectorSDKConnectOptions = ConnectorSDKCallbacks & {
   /** The Institution ID or search term to connect */
   institution?: string
@@ -234,14 +261,13 @@ export type ConnectorSDKConnectOptions = ConnectorSDKCallbacks & {
   themeMode?: 'light' | 'dark' | 'auto'
   /**
    * The app launcher URL for mobile OAuth flows.
-   * This URL should be a Universal Link (iOS) or App Link (Android) that redirects back to your app.
+   * This URL should be a Universal Link (iOS) or App Link (Android) that redirects back
+   * to your app.
    */
   appLauncherUrl?: string
 }
 
-/**
- * Options for the Reconnect flow.
- */
+/** Options for the Reconnect flow. */
 export type ConnectorSDKReconnectOptions = ConnectorSDKCallbacks & {
   /** The ID of the Connection to reconnect */
   connectionId: string
@@ -256,17 +282,19 @@ export type ConnectorSDKReconnectOptions = ConnectorSDKCallbacks & {
   themeMode?: 'light' | 'dark' | 'auto'
   /**
    * The app launcher URL for mobile OAuth flows.
-   * This URL should be a Universal Link (iOS) or App Link (Android) that redirects back to your app.
+   * This URL should be a Universal Link (iOS) or App Link (Android) that redirects back
+   * to your app.
    */
   appLauncherUrl?: string
 }
 
 /**
- * Options to initialize the Connector.
+ * Options to initialize a Connector.
  *
  * @remarks
- * TODO: refactor into a union type - it's either or. Union types only allow direct access to
- * properties that exist on all branches, not properties unique to individual branches.
+ * TODO: refactor into a union type - it's either or. Union types only allow
+ * direct access to properties that exist on all branches, not properties
+ * unique to individual branches.
  */
 export type ConnectorSDKConnectorOptions = ConnectorSDKCallbacks & {
   /** The Institution ID or search term to connect */
@@ -286,7 +314,8 @@ export type ConnectorSDKConnectorOptions = ConnectorSDKCallbacks & {
   themeMode?: 'light' | 'dark' | 'auto'
   /**
    * The app launcher URL for mobile OAuth flows.
-   * This URL should be a Universal Link (iOS) or App Link (Android) that redirects back to your app.
+   * This URL should be a Universal Link (iOS) or App Link (Android) that redirects back
+   * to your app.
    */
   appLauncherUrl?: string
 }
