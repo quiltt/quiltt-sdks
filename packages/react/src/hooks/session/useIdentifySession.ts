@@ -23,6 +23,9 @@ export type IdentifySession = (
 
 type UseIdentifySession = (auth: AuthAPI, setSession: SetSession) => IdentifySession
 
+/**
+ * Creates the `identifySession` callback that starts sign-in with a username and may set a session token.
+ */
 export const useIdentifySession: UseIdentifySession = (auth, setSession) => {
   const identifySession = useCallback<IdentifySession>(
     async (payload, callbacks) => {

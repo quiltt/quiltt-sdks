@@ -36,7 +36,7 @@ type QuilttContainerProps<T extends ElementType> = PropsWithChildren<
     /**
      * Forces complete remount when connectionId changes.
      * Useful as a fallback for ensuring clean state.
-     * @default false
+     * @defaultValue false
      */
     forceRemountOnConnectionChange?: boolean
   } & ConnectorSDKCallbacks

@@ -27,6 +27,9 @@ export type ResolvableResponse = FetchResponse<ResolvableData>
  */
 export const MIN_INSTITUTION_SEARCH_TERM_LENGTH = 3
 
+/**
+ * REST client for the Quiltt Connector endpoints.
+ */
 export class ConnectorsAPI {
   clientId: string
   sdkAgent: string

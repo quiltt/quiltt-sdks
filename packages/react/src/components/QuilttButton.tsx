@@ -36,7 +36,7 @@ type BaseQuilttButtonProps<T extends ElementType> = {
   /**
    * Forces complete remount when connectionId changes.
    * Useful as a fallback for ensuring clean state.
-   * @default false
+   * @defaultValue false
    */
   forceRemountOnConnectionChange?: boolean
 

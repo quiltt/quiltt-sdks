@@ -30,6 +30,11 @@ export type QuilttJWT = JsonWebToken<PrivateClaims>
 
 const MATCHER = /^(?:[\w-]+\.){2}[\w-]+$/
 
+/**
+ * Parses a session JWT into its token and claims, returning `undefined` when the token is invalid.
+ *
+ * @param token - The raw JWT to parse.
+ */
 export const JsonWebTokenParse = <T>(
   token: Maybe<string> | undefined
 ): Maybe<JsonWebToken<T>> | undefined => {

@@ -8,6 +8,12 @@ import { useStorage } from './useStorage'
 const parse = JsonWebTokenParse<PrivateClaims>
 const sessionTimer = new Timeoutable()
 
+/**
+ * Reads the session token from storage and keeps the parsed session in sync, expiring it when its
+ * JWT `exp` passes.
+ *
+ * @param storageKey - Storage key holding the session token.
+ */
 export const useSession = (storageKey = SESSION_STORAGE_KEY) => {
   const { storage: token, setStorage } = useStorage<string>(storageKey)
   const session = ref<Maybe<QuilttJWT> | undefined>(parse(token.value))

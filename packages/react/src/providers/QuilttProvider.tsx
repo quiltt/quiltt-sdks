@@ -10,6 +10,9 @@ import { QuilttSettingsProvider } from './QuilttSettingsProvider'
 
 type QuilttProviderProps = QuilttSettingsProviderProps & QuilttAuthProviderProps
 
+/**
+ * Provides Quiltt settings and authentication context to descendants.
+ */
 export const QuilttProvider: FC<QuilttProviderProps> = ({
   clientId,
   graphqlClient,

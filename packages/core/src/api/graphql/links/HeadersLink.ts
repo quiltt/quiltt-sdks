@@ -26,6 +26,9 @@ export class HeadersLink extends ApolloLink {
     this.getHeaders = options.getHeaders
   }
 
+  /**
+   * Adds the configured static and dynamic headers to the operation.
+   */
   override request(
     operation: ApolloLink.Operation,
     forward: ApolloLink.ForwardFunction

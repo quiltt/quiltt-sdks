@@ -76,8 +76,8 @@ const useStoredValue: <T>(source: StorageSource<T>) => Maybe<T> | undefined = us
  *   Across Reloads
  *   Across Windows (Documents)
  *
- * @param key
- * @param initialState
+ * @param key - The storage key.
+ * @param initialState - Default value used when the key has not been written.
  * @returns `[storage, setStorage, restored]` — the value, the setter, and whether that value is the
  *   one the browser's storage holds. `restored` is `false` until this hook commits on the client,
  *   which on a hydration render is the point at which the stored value has replaced the default the

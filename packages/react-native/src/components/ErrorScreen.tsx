@@ -12,6 +12,7 @@ type ErrorScreenProps = {
   cta: () => void
 }
 
+/** Error screen with an optional title and a single action button. */
 export const ErrorScreen = ({
   testId,
   title = 'Cannot connect to the internet.',

@@ -1,5 +1,11 @@
+import { computed, defineComponent, getCurrentInstance, h, type PropType } from 'vue'
+
+import type { ConnectorSDKCallbackMetadata, ConnectorSDKEventType } from '@quiltt/core'
+
+import { useQuilttConnector } from '../composables/useQuilttConnector'
+
 /**
- * QuilttContainer - Container component that renders Quiltt Connector inline
+ * Container component that renders the Quiltt Connector inline.
  *
  * Renders a container element where the Quiltt Connector will be displayed.
  * The SDK detects the `quiltt-container` attribute and renders the connector
@@ -17,13 +23,6 @@
  * />
  * ```
  */
-
-import { computed, defineComponent, getCurrentInstance, h, type PropType } from 'vue'
-
-import type { ConnectorSDKCallbackMetadata, ConnectorSDKEventType } from '@quiltt/core'
-
-import { useQuilttConnector } from '../composables/useQuilttConnector'
-
 export const QuilttContainer = defineComponent({
   name: 'QuilttContainer',
 
@@ -76,7 +75,7 @@ export const QuilttContainer = defineComponent({
     /**
      * Forces complete remount when connectionId changes.
      * Useful as a fallback for ensuring clean state.
-     * @default false
+     * @defaultValue false
      */
     forceRemountOnConnectionChange: {
       type: Boolean,

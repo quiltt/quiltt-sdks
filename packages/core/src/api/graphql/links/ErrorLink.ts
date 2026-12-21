@@ -19,7 +19,7 @@ const requestToken = (operation: ApolloLink.Operation): string | undefined => {
  *
  * The rejected session is dropped through the source the request authenticated with, so a server
  * render drops that request's session rather than the process-wide store, which holds no session for
- * it. @see SessionTokenSource
+ * it. {@link SessionTokenSource}
  */
 export const createErrorLink = (session: SessionTokenSource = sharedSessionTokenSource) =>
   new ApolloErrorLink(({ error, result, operation }) => {

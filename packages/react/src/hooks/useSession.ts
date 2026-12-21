@@ -46,7 +46,7 @@ const sessionTimer = new Timeoutable()
  * @param storageKey - Key used for storing session in useStorage (defaults to 'session')
  * @returns `[session, setSession, controller, restored]` — current session, setter, the controller
  *   tying this slot to that setter for async work, and whether the session has been read from the
- *   browser's storage yet. @see SessionController @see useStorage
+ *   browser's storage yet. {@link SessionController} and {@link useStorage}.
  */
 export const useSession = (
   storageKey = SESSION_STORAGE_KEY

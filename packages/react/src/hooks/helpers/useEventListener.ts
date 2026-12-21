@@ -8,7 +8,7 @@ import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect'
 // Helper type for elements that support event listeners
 type EventTarget = HTMLElement | MediaQueryList | Document | Window
 
-// MediaQueryList Event based useEventListener interface
+/** Registers a handler for events on a `MediaQueryList`. */
 export function useEventListener<K extends keyof MediaQueryListEventMap>(
   eventName: K,
   handler: (event: MediaQueryListEventMap[K]) => void,
@@ -16,7 +16,7 @@ export function useEventListener<K extends keyof MediaQueryListEventMap>(
   options?: boolean | AddEventListenerOptions
 ): void
 
-// Window Event based useEventListener interface
+/** Registers a handler for events on the `window`. */
 export function useEventListener<K extends keyof WindowEventMap>(
   eventName: K,
   handler: (event: WindowEventMap[K]) => void,
@@ -24,7 +24,7 @@ export function useEventListener<K extends keyof WindowEventMap>(
   options?: boolean | AddEventListenerOptions
 ): void
 
-// Element Event based useEventListener interface
+/** Registers a handler for events on an `HTMLElement`. */
 export function useEventListener<
   K extends keyof HTMLElementEventMap,
   T extends HTMLElement = HTMLDivElement,
@@ -35,7 +35,7 @@ export function useEventListener<
   options?: boolean | AddEventListenerOptions
 ): void
 
-// Document Event based useEventListener interface
+/** Registers a handler for events on the `document`. */
 export function useEventListener<K extends keyof DocumentEventMap>(
   eventName: K,
   handler: (event: DocumentEventMap[K]) => void,

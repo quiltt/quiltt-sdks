@@ -32,7 +32,11 @@ type Revoke = NoContentData | UnauthorizedData
 
 export type SessionResponse = FetchResponse<SessionData>
 
-// https://www.quiltt.dev/api-reference/auth
+/**
+ * REST client for the Quiltt authentication endpoints.
+ *
+ * @see {@link https://www.quiltt.dev/api-reference/auth}
+ */
 export class AuthAPI {
   /** The Connector ID, required for identify & authenticate calls */
   clientId: string | undefined

@@ -17,6 +17,9 @@ interface CallbackManager {
   offExitError(callback: ConnectorSDKOnExitErrorCallback): void
 }
 
+/**
+ * Browser-side interface for the Quiltt Connector global.
+ */
 export interface ConnectorSDK extends CallbackManager {
   authenticate(token: string | null | undefined): void
   connect(connectorId: string, options?: ConnectorSDKConnectOptions): ConnectorSDKConnector
@@ -26,6 +29,9 @@ export interface ConnectorSDK extends CallbackManager {
   resetConnector: (connectorId: string) => void // For forcing a reset of a specific connector
 }
 
+/**
+ * A single initialized Connector instance.
+ */
 export interface ConnectorSDKConnector extends CallbackManager {
   open(): void
 }
@@ -48,8 +54,8 @@ export type ConnectorSDKCallbacks = {
 
 /**
  * Callback function to handle all events from the Connector.
- * @param type The type of event that was emitted
- * @param metadata Metadata about the event that was emitted
+ * @param type - The type of event that was emitted
+ * @param metadata - Metadata about the event that was emitted
  */
 export type ConnectorSDKOnEventCallback = (
   /** The type of event that was emitted */
@@ -181,10 +187,7 @@ export type ConnectorSDKCallbackError = {
 }
 
 /**
- * Metadata about a Connector event
- * @param connectorId The ID of the Connector that emitted the event
- * @param profileId The ID of the authenticated Profile
- * @param connectionId The ID of the Connection that was created or reconnected
+ * Metadata about a Connector event.
  */
 export type ConnectorSDKCallbackMetadata = {
   /** The ID of the Connector that emitted the event */
@@ -205,9 +208,8 @@ export type ConnectorSDKCallbackMetadata = {
 }
 
 /**
-  Options for the standard Connect flow
-  @param institution The Institution ID or search term to connect
-*/
+ * Options for the standard Connect flow.
+ */
 export type ConnectorSDKConnectOptions = ConnectorSDKCallbacks & {
   /** The Institution ID or search term to connect */
   institution?: string
@@ -228,8 +230,7 @@ export type ConnectorSDKConnectOptions = ConnectorSDKCallbacks & {
 }
 
 /**
- * Options for the Reconnect flow
- * @param connectionId The ID of the Connection to reconnect
+ * Options for the Reconnect flow.
  */
 export type ConnectorSDKReconnectOptions = ConnectorSDKCallbacks & {
   /** The ID of the Connection to reconnect */
@@ -250,10 +251,12 @@ export type ConnectorSDKReconnectOptions = ConnectorSDKCallbacks & {
   appLauncherUrl?: string
 }
 
-/** Options to initialize Connector
+/**
+ * Options to initialize the Connector.
  *
- *  @todo: refactor into a union type - it's either or.
- *  Union types only allow direct access to properties that exist on all branches, not properties unique to individual branches.
+ * @remarks
+ * TODO: refactor into a union type - it's either or. Union types only allow direct access to
+ * properties that exist on all branches, not properties unique to individual branches.
  */
 export type ConnectorSDKConnectorOptions = ConnectorSDKCallbacks & {
   /** The Institution ID or search term to connect */

@@ -17,6 +17,9 @@ type SubscriptionCallbacks = {
   received?: (payload: unknown) => void
 }
 
+/**
+ * Apollo link that forwards GraphQL subscriptions over Rails Action Cable.
+ */
 export class ActionCableLink extends ApolloLink {
   cables: { [id: string]: Consumer }
   channelName: string
@@ -46,8 +49,11 @@ export class ActionCableLink extends ApolloLink {
     this.session = options.session
   }
 
-  // Interestingly, this link does _not_ call through to `next` because
-  // instead, it sends the request to ActionCable.
+  /**
+   * Sends the operation over the Action Cable subscription channel.
+   *
+   * Does not call through to `next`; the request goes to ActionCable instead.
+   */
   override request(
     operation: ApolloLink.Operation,
     _next: ApolloLink.ForwardFunction

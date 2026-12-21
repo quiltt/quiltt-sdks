@@ -14,7 +14,7 @@ export type QuilttAuthProviderProps = ReactQuilttAuthProviderProps
  * into the GraphQL client's Quiltt-SDK-Agent header.
  *
  * A `token` passed in is validated against the API and adopted into the session in an effect, so
- * children render immediately — the session arrives a render later. @see QuilttAuthProvider
+ * children render immediately — the session arrives a render later. {@link QuilttAuthProvider}
  */
 export const QuilttAuthProvider: FC<QuilttAuthProviderProps> = ({
   graphqlClient,

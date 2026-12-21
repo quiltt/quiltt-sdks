@@ -41,8 +41,6 @@ export interface QuilttConnectorPlugin {
    *
    * @param options - The options containing the URL to open
    * @returns A promise that resolves when the browser is opened
-   *
-   * @since 5.0.3
    */
   openUrl(options: OpenUrlOptions): Promise<{ completed: boolean }>
 
@@ -53,8 +51,6 @@ export interface QuilttConnectorPlugin {
    * from a Universal Link (iOS) or App Link (Android).
    *
    * @returns A promise that resolves with the app launcher URL, or undefined if none
-   *
-   * @since 5.0.3
    */
   getAppLauncherUrl(): Promise<DeepLinkEvent>
 
@@ -67,15 +63,11 @@ export interface QuilttConnectorPlugin {
    * @param eventName - The event name ('deepLink')
    * @param listenerFunc - The callback function to handle the event
    * @returns A promise that resolves with a handle to remove the listener
-   *
-   * @since 5.0.3
    */
   addListener(eventName: 'deepLink', listenerFunc: DeepLinkListener): Promise<PluginListenerHandle>
 
   /**
    * Remove all listeners for this plugin.
-   *
-   * @since 5.0.3
    */
   removeAllListeners(): Promise<void>
 }
