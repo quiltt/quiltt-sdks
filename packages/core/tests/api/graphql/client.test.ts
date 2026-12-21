@@ -60,10 +60,14 @@ describe('QuilttClient', () => {
     expect('split' in (client.link as ApolloLink)).toBe(true) // ApolloLink instance method
   })
 
-  it('allows custom links to be provided', () => {
-    const customLink = new ApolloLink((operation, forward) => {
-      // Custom link logic - just pass through
-      return forward(operation)
+  it('allows custom links to be provided', async () => {
+    const seenOperations: string[] = []
+    const customLink = new ApolloLink((operation) => {
+      seenOperations.push(operation.operationName ?? '')
+      return new Observable((observer) => {
+        observer.next({ data: { probe: 'ok' } })
+        observer.complete()
+      })
     })
 
     const client = new QuilttClient({
@@ -72,8 +76,16 @@ describe('QuilttClient', () => {
       versionLink: createVersionLink('Test'),
     })
 
-    // @todo: test that the custom link is actually used in the link chain
-    expect(client.link).toBeInstanceOf(ApolloLink)
+    const QUERY = gql`
+      query CustomLinkProbe {
+        probe
+      }
+    `
+
+    const result = await client.query({ query: QUERY, fetchPolicy: 'no-cache' })
+
+    expect(seenOperations).toEqual(['CustomLinkProbe'])
+    expect(result.data).toEqual({ probe: 'ok' })
   })
 
   it('should handle subscription operations', async () => {

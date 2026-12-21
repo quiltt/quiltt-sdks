@@ -980,7 +980,8 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
               break
             case 'Authenticate':
               console.log('Event: Authenticate')
-              // TODO: handle Authenticate
+              // Intentionally no callback: Authenticate is a no-op on mobile,
+              // matching the Android and iOS SDKs.
               break
             case 'Navigate': {
               console.log('Event: Navigate')

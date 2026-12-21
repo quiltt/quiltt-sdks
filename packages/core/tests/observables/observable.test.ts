@@ -57,5 +57,48 @@ describe('Observable', () => {
     expect(observer2).toHaveBeenCalledWith(newState)
   })
 
-  // TODO: Add any additional tests here to cover more scenarios and edge cases
+  it('notifies observers when cleared with null', () => {
+    const observableWithInitialState = new Observable<number>(10)
+    const observer = vi.fn()
+
+    observableWithInitialState.subscribe(observer)
+    observableWithInitialState.set(null)
+
+    expect(observableWithInitialState.get()).toBeNull()
+    expect(observer).toHaveBeenCalledWith(null)
+  })
+
+  it('notifies observers when cleared with undefined', () => {
+    const observableWithInitialState = new Observable<number>(10)
+    const observer = vi.fn()
+
+    observableWithInitialState.subscribe(observer)
+    observableWithInitialState.set(undefined)
+
+    expect(observableWithInitialState.get()).toBeUndefined()
+    expect(observer).toHaveBeenCalledWith(undefined)
+  })
+
+  it('ignores unsubscribing an observer that was never subscribed', () => {
+    const observer1 = vi.fn()
+    const observer2 = vi.fn()
+    const newState = 40
+
+    observable.subscribe(observer1)
+    observable.unsubscribe(observer2)
+    observable.set(newState)
+
+    expect(observer1).toHaveBeenCalledWith(newState)
+    expect(observer2).not.toHaveBeenCalled()
+  })
+
+  it('notifies multiple observers in subscription order', () => {
+    const calls: string[] = []
+
+    observable.subscribe(() => calls.push('first'))
+    observable.subscribe(() => calls.push('second'))
+    observable.set(50)
+
+    expect(calls).toEqual(['first', 'second'])
+  })
 })
