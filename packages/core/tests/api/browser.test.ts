@@ -6,6 +6,7 @@ describe('getConnectorSDKErrorMessage', () => {
   it.each([
     ['feature_not_enabled', 'The requested institution requires a feature that is not enabled.'],
     ['institution_unresolvable', 'The requested institution could not be found.'],
+    ['session_unavailable', 'The session could not be verified.'],
     ['preflight_failed', 'The Connector could not be reached.'],
     ['asset_load_failed', 'A required Connector asset could not be loaded.'],
     ['webview_failed', 'The Connector could not be displayed.'],

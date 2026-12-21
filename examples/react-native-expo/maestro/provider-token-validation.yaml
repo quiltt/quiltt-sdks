@@ -1,0 +1,89 @@
+appId: com.example
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+
+- runFlow:
+    when:
+      visible: .*isn't responding.*
+    commands:
+      - tapOn:
+          text: Wait
+          optional: true
+
+- runFlow:
+    when:
+      visible: .*isn't responding.*
+    commands:
+      - tapOn:
+          text: Close app
+          optional: true
+      - launchApp:
+          stopApp: true
+
+- openLink: myapp://provider-token-e2e
+- runFlow:
+    when:
+      visible: .*Open in.*
+    commands:
+      - tapOn: Open
+- runFlow:
+    when:
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible:
+      text: .*Provider token validation harness.*
+    timeout: 120000
+
+- assertVisible:
+    text: "Provider token: none"
+- assertVisible:
+    text: "Session token: none"
+
+- tapOn:
+    text: Start token A
+- extendedWaitUntil:
+    visible:
+      text: "Provider token: A"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      text: "Held: A"
+    timeout: 15000
+- assertVisible:
+    text: "Session token: none"
+
+- tapOn:
+    text: Switch to token B
+- extendedWaitUntil:
+    visible:
+      text: "Provider token: B"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      text: "Held: A, B"
+    timeout: 15000
+
+# Token A answers after token B's check started. The superseded check must not write A.
+- tapOn:
+    text: Release token A
+- extendedWaitUntil:
+    visible:
+      text: "Released: A"
+    timeout: 5000
+- assertVisible:
+    text: "Held: B"
+- assertVisible:
+    text: "Session token: none"
+
+- tapOn:
+    text: Release token B
+- extendedWaitUntil:
+    visible:
+      text: "Session token: B"
+    timeout: 15000
+- assertNotVisible:
+    text: "Session token: A"

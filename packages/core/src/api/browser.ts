@@ -117,6 +117,15 @@ export type ConnectorSDKStartupErrorCode =
   | 'startup_timeout'
 
 /**
+ * Why the Connector could not be given a session.
+ *
+ * - `session_unavailable`: the host app's Session token could not be verified
+ *   before the Connector started, or the React Native SDK has no usable session
+ *   for it.
+ */
+export type ConnectorSDKSessionErrorCode = 'session_unavailable'
+
+/**
  * Why the Connector could not open the institution it was given.
  *
  * - `feature_not_enabled`: the requested institution needs a feature that is
@@ -131,12 +140,14 @@ export type ConnectorSDKInstitutionErrorCode = 'feature_not_enabled' | 'institut
  */
 export type ConnectorSDKCallbackErrorCode =
   | ConnectorSDKStartupErrorCode
+  | ConnectorSDKSessionErrorCode
   | ConnectorSDKInstitutionErrorCode
   | (string & {})
 
 const CONNECTOR_SDK_ERROR_MESSAGES = new Map<string, string>([
   ['feature_not_enabled', 'The requested institution requires a feature that is not enabled.'],
   ['institution_unresolvable', 'The requested institution could not be found.'],
+  ['session_unavailable', 'The session could not be verified.'],
   ['preflight_failed', 'The Connector could not be reached.'],
   ['asset_load_failed', 'A required Connector asset could not be loaded.'],
   ['webview_failed', 'The Connector could not be displayed.'],

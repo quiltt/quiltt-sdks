@@ -1,0 +1,104 @@
+appId: com.example
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+
+- runFlow:
+    when:
+      visible: .*isn't responding.*
+    commands:
+      - tapOn:
+          text: Wait
+          optional: true
+
+- runFlow:
+    when:
+      visible: .*isn't responding.*
+    commands:
+      - tapOn:
+          text: Close app
+          optional: true
+      - launchApp:
+          stopApp: true
+
+# clearState makes the cold start slow; wait for React to mount before the link.
+- extendedWaitUntil:
+    visible:
+      text: .*quiltt-connector-root.*
+    timeout: 120000
+- openLink: myapp://connector-session-e2e
+- runFlow:
+    when:
+      visible: .*Open in.*
+    commands:
+      - tapOn: Open
+- runFlow:
+    when:
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible:
+      text: .*Connector session harness.*
+    timeout: 120000
+
+# The Connector starts without an SDK session and signs the user in on its own.
+- extendedWaitUntil:
+    visible:
+      text: .*What's your email\?.*
+    timeout: 120000
+# The WebView does not take focus on its own, so tap the field before typing.
+- tapOn:
+    text: Tap to type
+- inputText: technology@quiltt.io
+# The open keyboard covers the Connector's Next button, so submit with Enter.
+- pressKey: Enter
+
+# The passcode prompt follows an async request, so wait for it before typing.
+- extendedWaitUntil:
+    visible:
+      text: .*Enter your (passcode|code).*
+    timeout: 60000
+# The passcode field has no text of its own; it sits right below the heading.
+# On Android the numeric keyboard can cover it, so the tap may type a digit.
+- tapOn:
+    below:
+      text: .*Enter your (passcode|code).*
+- eraseText
+- inputText: "000000"
+- pressKey: Enter
+
+# Signed in, the Connector shows its onboarding prompt or the bank login.
+- extendedWaitUntil:
+    visible:
+      text: .*(You.re in!|Let.s Go|Log in at).*
+    timeout: 60000
+- assertVisible:
+    text: "Session token: none"
+
+# A new provider token is being validated. The Connector must be signed out
+# while the check is pending, not left in the previous account.
+- tapOn:
+    text: Start token A
+- extendedWaitUntil:
+    visible:
+      text: "Provider token: A"
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      text: "Held: A"
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      text: .*What's your email\?.*
+    timeout: 30000
+- assertVisible:
+    text: "Session token: none"
+
+- tapOn:
+    text: Release token A
+- extendedWaitUntil:
+    visible:
+      text: "Session token: A"
+    timeout: 15000
