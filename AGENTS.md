@@ -7,6 +7,7 @@ This is Quiltt's SDK monorepo: JavaScript/TypeScript packages plus native mobile
 This repository has separate instruction files that must be followed when writing code:
 
 - **Comments & internal docs (all files)**: Follow [`.github/instructions/comments.instructions.md`](.github/instructions/comments.instructions.md)
+- **TSDoc (`**/*.ts`, `**/*.tsx`)**: Follow [`.github/instructions/tsdoc.instructions.md`](.github/instructions/tsdoc.instructions.md)
 - **TypeScript/JavaScript (`**/*.{ts,tsx,js,jsx,cjs,mjs}`)**: Follow [`.github/instructions/typescript.instructions.md`](.github/instructions/typescript.instructions.md)
 - **Vue SFCs (`**/*.vue`)**: Follow [`.github/instructions/vue.instructions.md`](.github/instructions/vue.instructions.md)
 - **React (`packages/react/**`, `packages/react-native/**`, `packages/capacitor/src/components/react/**`, `examples/react-nextjs/**`, `examples/react-native-expo/**`, `examples/capacitor-react/**`)**: Follow [`.github/instructions/react.instructions.md`](.github/instructions/react.instructions.md)

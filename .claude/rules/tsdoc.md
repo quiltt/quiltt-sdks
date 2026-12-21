@@ -1,0 +1,1 @@
+../../.github/instructions/tsdoc.instructions.md

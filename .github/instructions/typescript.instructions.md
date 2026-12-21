@@ -74,4 +74,4 @@ Skills live in `.agents/skills/` and are loaded on demand. The scoped rules in t
 
 - Use the Node version in [`.nvmrc`](../../.nvmrc) and the pnpm version in `package.json#packageManager`.
 - Never switch package managers or add a second lockfile.
-- Follow [comments.instructions.md](comments.instructions.md) for comment style.
+- Follow [comments.instructions.md](comments.instructions.md) and [tsdoc.instructions.md](tsdoc.instructions.md) for comment style.
