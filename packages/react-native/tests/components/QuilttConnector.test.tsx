@@ -1003,11 +1003,25 @@ describe('QuilttConnector', () => {
       })
     })
 
-    it('should handle Authenticate event', async () => {
+    it('should treat Authenticate as a no-op', async () => {
       fetchSpy.mockResolvedValue(createMockResponse(200, { ok: true }))
       const consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+      const onEvent = vi.fn()
+      const onExit = vi.fn()
+      const onExitSuccess = vi.fn()
+      const onExitAbort = vi.fn()
+      const onExitError = vi.fn()
 
-      render(<QuilttConnector {...defaultProps} />)
+      render(
+        <QuilttConnector
+          {...defaultProps}
+          onEvent={onEvent}
+          onExit={onExit}
+          onExitSuccess={onExitSuccess}
+          onExitAbort={onExitAbort}
+          onExitError={onExitError}
+        />
+      )
 
       await waitFor(() => {
         expect(capturedWebViewProps).toBeTruthy()
@@ -1016,7 +1030,7 @@ describe('QuilttConnector', () => {
       const requestHandler = capturedWebViewProps.onShouldStartLoadWithRequest
 
       const result = requestHandler({
-        url: 'quilttconnector://Authenticate?connectorId=test-connector',
+        url: 'quilttconnector://Authenticate?profileId=prof-123',
       })
 
       expect(result).toBe(false)
@@ -1024,6 +1038,11 @@ describe('QuilttConnector', () => {
       await waitFor(() => {
         expect(consoleLogSpy).toHaveBeenCalledWith('Event: Authenticate')
       })
+      expect(onEvent).not.toHaveBeenCalled()
+      expect(onExit).not.toHaveBeenCalled()
+      expect(onExitSuccess).not.toHaveBeenCalled()
+      expect(onExitAbort).not.toHaveBeenCalled()
+      expect(onExitError).not.toHaveBeenCalled()
 
       consoleLogSpy.mockRestore()
     })

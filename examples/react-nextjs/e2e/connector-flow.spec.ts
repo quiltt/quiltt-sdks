@@ -98,9 +98,6 @@ test.describe('Connector Flow', () => {
     const button = page.getByRole('button', { name: 'Launch with HTML' })
     await button.click()
 
-    // TODO: Add more assertions about iframe content when needed
-    // const frame = page.frameLocator('iframe#quiltt--frame')
-    // await expect(frame.locator('text=Stitching finance together')).toBeVisible()
     await expect(iframe).toBeVisible()
   })
 
