@@ -20,10 +20,11 @@
   <body>
     <h2>FIXTURE CONNECTOR</h2>
     <p id="fixture-status">Starting</p>
-    <p id="launcher-status"></p>
     <button id="start-oauth" type="button">Connect fixture bank</button>
     <button id="nested-once" type="button">Nested bank, encoded once</button>
     <button id="nested-twice" type="button">Nested bank, encoded twice</button>
+    <!-- Below the buttons, so it does not move them on screen in the Maestro flows. -->
+    <p id="launcher-status"></p>
     <script>
       // Stands in for the hosted Connector at https://<connectorId>.quiltt.app.
       // It speaks the same MessageBus contract the SDK components handle — Load,

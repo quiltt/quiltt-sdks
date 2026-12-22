@@ -24,6 +24,12 @@ name: Connector OAuth round trip with nested URLs
 
 - assertNotVisible: "Launcher URL broken.*"
 
+# Centre the button before tapping it; see connector-oauth.yaml.
+- scrollUntilVisible:
+    element: "Nested bank, encoded once"
+    centerElement: true
+    timeout: 10000
+
 - tapOn: "Nested bank, encoded once"
 
 - runFlow: common/dismiss-chrome-prompts.yaml
