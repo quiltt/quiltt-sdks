@@ -19,6 +19,7 @@ credentials.
 | --- | --- |
 | [`popup-handoff.yaml`](./maestro/popup-handoff.yaml) | What the platform does when a cross-origin frame calls `window.open` on a tap: hands off to the system browser, blocks it, or navigates the app's WebView in place |
 | [`connector-oauth.yaml`](./maestro/connector-oauth.yaml) | The real `QuilttConnector` component through an OAuth round trip: browser handoff, return through the app's launcher URL to the still-mounted Connector, and `onExitSuccess` |
+| [`connector-oauth-nested.yaml`](./maestro/connector-oauth-nested.yaml) | The same round trip with nested URLs: the launcher URL keeps its own encoded query, the SDK removes the Connector's encoding from a bank URL whose `redirect_uri` has a query, and the callback keeps every value |
 
 ### Popup verdicts
 
@@ -52,12 +53,21 @@ platform.
    The SDK's native plugin opens [`fixtures/bank.html`](./fixtures/bank.html) in
    the system browser.
 3. **Approve and return to app** follows the app's launcher URL,
-   `quiltt-capacitor-e2e://oauth/callback?code=…&state=…`, back into the app.
+   `quiltt-capacitor-e2e://oauth/callback?next=…&code=…&state=…`, back into the app.
 4. The plugin delivers the URL to the mounted component. The component posts it
    to the Connector frame, which completes only if the `state` matches the one it
    generated when it loaded. A Connector that reloaded on the way back reports
    "never started OAuth" and fires `onExitError`.
 5. The app's `onExitSuccess` handler logs `Inline ExitSuccess: conn_fixture_…`.
+
+The nested case sends the bank URL through the same steps with the values a single
+extra decode breaks. The launcher URL's `next` holds an encoded path and query. The
+bank's `redirect_uri` adds `step` and `member` to the launcher URL, `scope` has a
+space and `state` ends in `+nested`. **Nested bank, encoded once** sends that URL
+encoded once, as the hosted Connector does for some institutions, and **Nested
+bank, encoded twice** sends it encoded twice. The fixture Connector shows
+"Launcher URL intact", the bank shows "Nested redirect intact", and the Connector
+checks the returned values before it completes. Each reports what broke instead.
 
 Out of scope: the launcher URL is a custom scheme. A real app should use an HTTPS
 Universal Link (iOS) or verified App Link (Android). Verifying those needs a domain
@@ -131,7 +141,7 @@ From an example app directory, with the packages built:
 
 ```bash
 export VITE_QUILTT_E2E=true VITE_QUILTT_CONNECTOR_ID=fixture \
-  VITE_APP_LAUNCHER_URL=quiltt-capacitor-e2e://oauth/callback
+  VITE_APP_LAUNCHER_URL='quiltt-capacitor-e2e://oauth/callback?next=%2Faccounts%3Ftab%3Dlinked%26sort%3Dnew'
 ../capacitor-e2e/scripts/make-fixture-certs.sh /tmp/capacitor-e2e-certs
 pnpm run build
 pnpm exec cap add android   # or ios

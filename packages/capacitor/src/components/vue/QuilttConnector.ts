@@ -9,22 +9,12 @@ import {
   watch,
 } from 'vue'
 
+import { resolveEncodedUrl } from '@quiltt/core/utils'
 import type { ConnectorSDKCallbackMetadata } from '@quiltt/vue'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/vue'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
-import { exitErrorFromMessage, isWebUrl } from '../../utils'
-
-const decodeIfEncoded = (value: string): string => {
-  try {
-    const decoded = decodeURIComponent(value)
-    return decoded === value ? value : decoded
-  } catch {
-    return value
-  }
-}
-
-const normalizeUrlValue = (value: string): string => decodeIfEncoded(value.trim())
+import { exitErrorFromMessage, isWebUrl, normalizeUrlValue } from '../../utils'
 
 /**
  * Shown when `connectorId` does not resolve to a Quiltt host. The ID is
@@ -328,12 +318,14 @@ export const QuilttConnector = defineComponent({
           emit('exit-error', metadata)
           break
 
-        case 'Navigate':
+        case 'Navigate': {
           // OAuth URL - open in system browser
-          if (url && isWebUrl(url)) {
-            QuilttConnectorPlugin.openUrl({ url })
+          const target = typeof url === 'string' ? resolveEncodedUrl(url) : null
+          if (target && isWebUrl(target)) {
+            QuilttConnectorPlugin.openUrl({ url: target })
           }
           break
+        }
       }
     }
 

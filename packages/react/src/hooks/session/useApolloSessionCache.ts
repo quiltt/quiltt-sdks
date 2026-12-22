@@ -15,6 +15,8 @@ const cacheSessionOwners = new WeakMap<QuilttClient, string | null>()
  * when the session changes or a reused client was inherited from another session.
  * The cache is an external store, so this sync lives in a hook rather than the
  * provider component.
+ *
+ * @internal
  */
 export const useApolloSessionCache = ({
   apolloClient,

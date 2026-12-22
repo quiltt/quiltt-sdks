@@ -37,6 +37,13 @@ This is a satellite manifest for repo-specific conventions. For general TypeScri
 - Framework adapters stay thin and explicit. Do not deep-import another package's internals; consume its public exports.
 - Examples are integration references, not a place to patch SDK behavior. Fix the package and let the example consume it.
 
+## Shared Utilities
+
+- Before writing a helper, look for one in the package's `utils/` and in the shared packages (`@quiltt/core`, `@quiltt/core/utils`, `@quiltt/react`, `@quiltt/vue`).
+- A helper needed by more than one package lives once in `@quiltt/core` and is imported through a public export or subpath. Never copy the same helper into two JS packages, and do not leave a near-copy behind when extracting one.
+- A helper exported for other SDK packages rather than consumers, including everything on `@quiltt/core/utils`, is marked `@internal` in its TSDoc. See [tsdoc.instructions.md](tsdoc.instructions.md).
+- Keep helpers in the concern's `src/utils/` module (for example `packages/core/src/utils/url.ts`) with tests at the mirrored `tests/utils/` path. Fixtures shared by several test files go in `tests/fixtures/`.
+
 ## Tests
 
 - Place unit tests in `packages/<package>/tests/`, mirroring the `src/` layout.

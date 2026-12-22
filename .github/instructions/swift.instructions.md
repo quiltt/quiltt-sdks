@@ -16,8 +16,9 @@ paths:
 ## Conventions
 
 - PascalCase for types and camelCase for files: `QuilttConnector.swift`, `tokenStorage.swift`.
-- Public API needs doc comments; internal helpers do not.
+- Public API needs doc comments in Xcode markup (`/** ... */` or `///` with `- Parameter name:` and `- Returns:`), matching the surrounding file; internal helpers do not.
 - Keep the connector lifecycle contract (events, callbacks, URL trust checks, telemetry) aligned with the other SDKs.
+- Native SDKs do not share source. A helper that mirrors one in another SDK keeps the same name, semantics, and tests.
 - Do not edit generated output (`.build/`, `DerivedData/`, `Pods/`).
 - SwiftLint is pinned in [`.tool-versions`](../../.tool-versions) and configured by [`packages/ios/.swiftlint.yml`](../../packages/ios/.swiftlint.yml), which lints `Sources` and `Tests` and excludes `ExampleSwiftUI`. Do not add rules or config without a maintainer decision.
 

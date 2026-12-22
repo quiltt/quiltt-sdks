@@ -742,6 +742,97 @@ class QuilttConnectorWebViewTest {
         assertNull(shadowOf(context).nextStartedActivity)
     }
 
+    // MARK: - URL Encoding
+
+    @Test
+    fun shouldOverrideUrlLoading_navigateEvent_opensEveryEncodingOfATargetUnchanged() {
+        val wrappers = mapOf<String, (String) -> String>(
+            "encoded once" to { target -> Uri.encode(target) },
+            "encoded by the MX handler and the Connector" to { target ->
+                UrlFixtures.connectorSmartEncode(Uri.encode(target))
+            },
+            "encoded three times" to { target -> UrlFixtures.encodeTimes(target, 3) },
+        )
+
+        wrappers.forEach { (wrapper, wrap) ->
+            UrlFixtures.httpsUrls.forEach { (shape, target) ->
+                val context = RuntimeEnvironment.getApplication()
+                val webView = QuilttConnectorWebView(context)
+                val client = newClient(context, webView)
+
+                // The Connector appends `source` and `channelId` after `url`.
+                client.shouldOverrideUrlLoading(
+                    webView,
+                    testWebResourceRequest(
+                        "quilttconnector://Navigate?url=${wrap(target)}&source=quiltt&channelId=channel_test"
+                    ),
+                )
+
+                val started = shadowOf(context).nextStartedActivity
+                assertEquals("$wrapper, $shape", target, started?.dataString)
+            }
+        }
+    }
+
+    @Test
+    fun shouldOverrideUrlLoading_navigateEvent_keepsNestedRedirectParametersInsideRedirectUri() {
+        val context = RuntimeEnvironment.getApplication()
+        val webView = QuilttConnectorWebView(context)
+        val client = newClient(context, webView)
+        val target = UrlFixtures.completeUrls.getValue("a nested redirect_uri with its own query")
+
+        client.shouldOverrideUrlLoading(
+            webView,
+            testWebResourceRequest("quilttconnector://Navigate?url=${Uri.encode(target)}"),
+        )
+
+        val opened = Uri.parse(shadowOf(context).nextStartedActivity?.dataString)
+        assertNull(opened.getQueryParameter("step"))
+        assertNull(opened.getQueryParameter("member"))
+        assertEquals(
+            "https://aggregator.example.com/oauth/callback?step=consent&member=MBR-1",
+            opened.getQueryParameter("redirect_uri"),
+        )
+        assertEquals("a+b==", opened.getQueryParameter("state"))
+    }
+
+    @Test
+    fun load_passesEveryEncodingOfAnAppLauncherUrlToTheConnectorUnchanged() {
+        for (layers in 0..2) {
+            UrlFixtures.completeUrls.forEach { (shape, launcher) ->
+                val webView = QuilttConnectorWebView(RuntimeEnvironment.getApplication())
+
+                webView.load(
+                    token = "test-token",
+                    config = QuilttConnectorConnectConfiguration(
+                        connectorId = "test-connector",
+                        appLauncherUrl = UrlFixtures.encodeTimes(launcher, layers),
+                    ),
+                )
+
+                val loaded = Uri.parse(shadowOf(webView).lastLoadedUrl)
+                assertEquals("$layers layer(s), $shape", launcher, loaded.getQueryParameter("app_launcher_url"))
+                assertNull(loaded.getQueryParameter("step"))
+            }
+        }
+    }
+
+    @Test
+    fun load_passesAMalformedAppLauncherUrlToTheConnectorAsGiven() {
+        val webView = QuilttConnectorWebView(RuntimeEnvironment.getApplication())
+
+        webView.load(
+            token = "test-token",
+            config = QuilttConnectorConnectConfiguration(
+                connectorId = "test-connector",
+                appLauncherUrl = "%E0%A4%A",
+            ),
+        )
+
+        val loaded = Uri.parse(shadowOf(webView).lastLoadedUrl)
+        assertEquals("%E0%A4%A", loaded.getQueryParameter("app_launcher_url"))
+    }
+
     @Test
     fun shouldOverrideUrlLoading_unknownQuilttEvent_isInterceptedAndIgnored() {
         val context = RuntimeEnvironment.getApplication()

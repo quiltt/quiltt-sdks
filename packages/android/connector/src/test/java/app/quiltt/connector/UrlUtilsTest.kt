@@ -1,5 +1,6 @@
 package app.quiltt.connector
 
+import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -110,4 +111,76 @@ class UrlUtilsTest {
         assertNull(UrlUtils.resolveUrl("not-a-url"))
     }
 
+    // resolveEncodedUrl
+
+    @Test
+    fun resolveEncodedUrl_returnsCompleteUrlsUnchanged() {
+        UrlFixtures.completeUrls.forEach { (shape, url) ->
+            assertEquals(shape, url, UrlUtils.resolveEncodedUrl(url))
+        }
+    }
+
+    @Test
+    fun resolveEncodedUrl_removesUpToThreeLayersOfEncoding() {
+        for (layers in 1..3) {
+            UrlFixtures.completeUrls.forEach { (shape, url) ->
+                val encoded = UrlFixtures.encodeTimes(url, layers)
+                assertEquals("$layers layer(s), $shape", url, UrlUtils.resolveEncodedUrl(encoded))
+            }
+        }
+    }
+
+    @Test
+    fun resolveEncodedUrl_keepsANestedQueryParameterInsideItsRedirectUri() {
+        val url = UrlFixtures.completeUrls.getValue("a nested redirect_uri with its own query")
+        val resolved = Uri.parse(UrlUtils.resolveEncodedUrl(Uri.encode(url)))
+
+        assertNull(resolved.getQueryParameter("step"))
+        assertEquals(
+            "https://aggregator.example.com/oauth/callback?step=consent&member=MBR-1",
+            resolved.getQueryParameter("redirect_uri"),
+        )
+        assertEquals("a+b==", resolved.getQueryParameter("state"))
+    }
+
+    @Test
+    fun resolveEncodedUrl_stopsAtTheDecodeLimit() {
+        val url = "https://bank.example.com/login"
+
+        assertNull(UrlUtils.resolveEncodedUrl(UrlFixtures.encodeTimes(url, 4)))
+        assertEquals(url, UrlUtils.resolveEncodedUrl(UrlFixtures.encodeTimes(url, 4), maxDecodes = 4))
+        assertNull(UrlUtils.resolveEncodedUrl(Uri.encode(url), maxDecodes = 0))
+    }
+
+    @Test
+    fun resolveEncodedUrl_trimsWhitespaceAroundTheValueAndADecodedLayer() {
+        assertEquals("https://bank.example.com/login", UrlUtils.resolveEncodedUrl("  https://bank.example.com/login\n"))
+        assertEquals(
+            "https://bank.example.com/login",
+            UrlUtils.resolveEncodedUrl("%20https%3A%2F%2Fbank.example.com%2Flogin%20"),
+        )
+    }
+
+    @Test
+    fun resolveEncodedUrl_returnsNullForUnresolvableValues() {
+        UrlFixtures.unresolvableValues.forEach { value ->
+            assertNull("\"$value\"", UrlUtils.resolveEncodedUrl(value))
+        }
+    }
+
+    @Test
+    fun resolveUrl_returnsHttpsUrlsWithEscapedComponentsUnchanged() {
+        for (layers in 0..3) {
+            UrlFixtures.httpsUrls.forEach { (shape, url) ->
+                val encoded = UrlFixtures.encodeTimes(url, layers)
+                assertEquals("$layers layer(s), $shape", url, UrlUtils.resolveUrl(encoded))
+            }
+        }
+    }
+
+    @Test
+    fun resolveUrl_withEncodedNonHttpsUrl_returnsNull() {
+        assertNull(UrlUtils.resolveUrl(Uri.encode(UrlFixtures.completeUrls.getValue("a custom scheme"))))
+        assertNull(UrlUtils.resolveUrl(Uri.encode("http://example.com/oauth")))
+    }
 }

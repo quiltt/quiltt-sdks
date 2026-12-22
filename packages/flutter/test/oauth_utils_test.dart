@@ -31,7 +31,7 @@ void main() {
       ConnectorSDKOnExitErrorCallback? captured;
 
       await handleOAuthUrl(
-        'https://oauth.test.com/callback?code=abc%2520xyz',
+        'https%3A%2F%2Foauth.test.com%2Fcallback%3Fcode%3Dabc%2520xyz',
         'test-connector',
         onExitError: (event) => captured = event,
       );
@@ -43,6 +43,20 @@ void main() {
         equals('https://oauth.test.com/callback?code=abc%20xyz'),
       );
       expect(captured, isNull);
+    });
+
+    test('opens a complete URL without decoding its escapes', () async {
+      answerLaunchWith(true);
+
+      await handleOAuthUrl(
+        'https://oauth.test.com/callback?code=abc%2520xyz',
+        'test-connector',
+      );
+
+      expect(
+        (methodCalls.single.arguments as Map)['url'],
+        equals('https://oauth.test.com/callback?code=abc%2520xyz'),
+      );
     });
 
     test('reports a failure when the platform declines to launch', () async {
@@ -64,8 +78,9 @@ void main() {
     test(
       'reports failure instead of throwing when the URL has a malformed escape sequence',
       () async {
+        answerLaunchWith(true);
         const malformedUrl =
-            'https://oauth.test.com/callback?code=abc%2520%ZZxyz';
+            'https%3A%2F%2Foauth.test.com%2Fcallback%3Fcode%3Dabc%2520%ZZxyz';
 
         ConnectorSDKOnExitErrorCallback? captured;
 
@@ -78,6 +93,7 @@ void main() {
           completes,
         );
 
+        expect(methodCalls, isEmpty);
         expect(captured, isNotNull);
         expect(captured!.eventMetadata.connectorId, equals('test-connector'));
       },

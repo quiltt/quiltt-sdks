@@ -2,6 +2,7 @@
  * Extracts version number from formatted version string
  * @param formattedVersion - Formatted version like "@quiltt/core: v4.5.1"
  * @returns Version number like "4.5.1" or "unknown" if not found
+ * @internal
  */
 export const extractVersionNumber = (formattedVersion: string): string => {
   // Find the 'v' prefix and extract version after it
@@ -27,6 +28,7 @@ export const extractVersionNumber = (formattedVersion: string): string => {
 /**
  * Generates a custom SDK Agent string following standard format
  * Format: Quiltt/<version> (<platform-info>)
+ * @internal
  */
 export const getSDKAgent = (sdkVersion: string, platformInfo: string): string => {
   return `Quiltt/${sdkVersion} (${platformInfo})`
@@ -35,6 +37,7 @@ export const getSDKAgent = (sdkVersion: string, platformInfo: string): string =>
 /**
  * Detects browser information from Browser's user agent string
  * Returns browser name and version, or 'Unknown' if not detected
+ * @internal
  */
 export const getBrowserInfo = (): string => {
   if (typeof navigator === 'undefined' || !navigator.userAgent) {

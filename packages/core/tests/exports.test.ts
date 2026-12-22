@@ -87,6 +87,7 @@ describe('@quiltt/core exports', () => {
       const utils = await import('@quiltt/core/utils')
       expect(utils.getSDKAgent).toBeDefined()
       expect(typeof utils.getSDKAgent).toBe('function')
+      expect(typeof utils.resolveEncodedUrl).toBe('function')
     })
   })
 

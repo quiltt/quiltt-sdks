@@ -7,6 +7,8 @@ import {
   smartEncodeURIComponent,
 } from '@/utils/url'
 
+import { COMPLETE_URLS, encodeTimes } from '../fixtures/urls'
+
 describe('URL Utilities', () => {
   beforeEach(() => {
     // Spy on console methods
@@ -178,6 +180,30 @@ describe('URL Utilities', () => {
         expect.any(Error)
       )
     })
+
+    it.each(Object.entries(COMPLETE_URLS))(
+      'should keep an oauth_redirect_url with %s intact, however it is encoded',
+      (_shape, launcher) => {
+        for (const layers of [0, 1, 2]) {
+          const result = new URL(
+            createUrlWithParams('https://api.example.com/path', {
+              oauth_redirect_url: encodeTimes(launcher, layers),
+            })
+          )
+
+          expect(result.searchParams.get('oauth_redirect_url')).toBe(launcher)
+          expect(result.searchParams.has('step')).toBe(false)
+        }
+      }
+    )
+
+    it('should keep a malformed oauth_redirect_url as given', () => {
+      const result = new URL(
+        createUrlWithParams('https://api.example.com/path', { oauth_redirect_url: '%E0%A4%A' })
+      )
+
+      expect(result.searchParams.get('oauth_redirect_url')).toBe('%E0%A4%A')
+    })
   })
 
   describe('normalizeUrlEncoding', () => {
@@ -268,6 +294,16 @@ describe('URL Utilities', () => {
     it('should handle URLs with % characters that are not part of encoding', () => {
       const url = 'https://example.com/percent%symbol'
       expect(normalizeUrlEncoding(url)).toBe(url)
+    })
+
+    it.each(Object.entries(COMPLETE_URLS))('should not modify a URL with %s', (_shape, url) => {
+      expect(normalizeUrlEncoding(url)).toBe(url)
+    })
+
+    it('should still decode a double-encoded URL without a readable scheme', () => {
+      expect(normalizeUrlEncoding('https%253A%252F%252Fbank.example.com')).toBe(
+        'https%3A%2F%2Fbank.example.com'
+      )
     })
   })
 })

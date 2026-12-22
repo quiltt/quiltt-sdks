@@ -12,6 +12,7 @@ type FetchWithRetryOptions = RequestInit & {
   validateStatus?: (status: number) => boolean
 }
 
+/** @internal */
 export type FetchResponse<T> = {
   data: T | null
   status: number
@@ -38,6 +39,8 @@ type RetryableError = Error & { retryable?: boolean; status?: number }
 /**
  * A wrapper around the native `fetch` function that adds automatic retries on failure, including network errors and HTTP 429 responses.
  * Now treats any response with status < 500 as valid.
+ *
+ * @internal
  */
 export const fetchWithRetry = async <T>(
   url: RequestInfo,

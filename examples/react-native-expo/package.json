@@ -15,6 +15,7 @@
     "build:android": "cd android && ./gradlew :app:assembleDebug",
     "test:maestro:connector": "maestro test maestro/connector-flow.yaml",
     "test:maestro:connector-provider-token": "maestro test maestro/connector-provider-token.yaml",
+    "test:maestro:fixture-oauth": "maestro test maestro/fixture-oauth-encoding.yaml",
     "test:maestro:oauth": "maestro test maestro/oauth-callback-flow.yaml",
     "test:maestro:provider-token": "maestro test maestro/provider-token-validation.yaml",
     "test:maestro": "maestro test maestro",

@@ -165,7 +165,8 @@ jobs:
     env:
       VITE_QUILTT_E2E: "true"
       VITE_QUILTT_CONNECTOR_ID: fixture
-      VITE_APP_LAUNCHER_URL: quiltt-capacitor-e2e://oauth/callback
+      # The query checks that the SDK keeps a launcher URL's own encoding.
+      VITE_APP_LAUNCHER_URL: "quiltt-capacitor-e2e://oauth/callback?next=%2Faccounts%3Ftab%3Dlinked%26sort%3Dnew"
       FIXTURE_CERTS: /tmp/capacitor-e2e-certs
     defaults:
       run:
@@ -286,7 +287,8 @@ jobs:
     env:
       VITE_QUILTT_E2E: "true"
       VITE_QUILTT_CONNECTOR_ID: fixture
-      VITE_APP_LAUNCHER_URL: quiltt-capacitor-e2e://oauth/callback
+      # The query checks that the SDK keeps a launcher URL's own encoding.
+      VITE_APP_LAUNCHER_URL: "quiltt-capacitor-e2e://oauth/callback?next=%2Faccounts%3Ftab%3Dlinked%26sort%3Dnew"
       FIXTURE_CERTS: /tmp/capacitor-e2e-certs
     defaults:
       run:

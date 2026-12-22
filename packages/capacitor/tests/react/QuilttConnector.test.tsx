@@ -42,6 +42,14 @@ vi.mock('@quiltt/react', async (importOriginal) => {
 
 import type { QuilttConnectorHandle } from '../../src/components/react/QuilttConnector'
 import { QuilttConnector } from '../../src/components/react/QuilttConnector'
+import {
+  COMPLETE_URLS,
+  encodeTimes,
+  NON_WEB_NAVIGATE_VALUES,
+  OAUTH_CALLBACK_PARAMS,
+  OAUTH_CALLBACK_URL,
+  WEB_URLS,
+} from '../fixtures/urls'
 
 afterEach(() => {
   cleanup()
@@ -918,6 +926,101 @@ describe('QuilttConnector (capacitor)', () => {
         connectorId: 'connector_test',
         connectionId: 'connection_reconnect',
       })
+    })
+  })
+  describe('URL encoding', () => {
+    const dispatchNavigate = (url: unknown) => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://connector_test.quiltt.app',
+          data: { source: 'quiltt', type: 'Navigate', url },
+        })
+      )
+    }
+
+    it.each(Object.entries(COMPLETE_URLS))(
+      'puts an app launcher URL with %s in the iframe src intact, however it is encoded',
+      (_shape, launcher) => {
+        for (const layers of [0, 1, 2]) {
+          primePluginMocks()
+
+          const { container, unmount } = render(
+            <QuilttConnector
+              connectorId="connector_test"
+              appLauncherUrl={encodeTimes(launcher, layers)}
+            />
+          )
+
+          const src = new URL(container.querySelector('iframe')?.getAttribute('src') as string)
+          expect(src.searchParams.get('app_launcher_url')).toBe(launcher)
+          expect(src.searchParams.has('step')).toBe(false)
+          unmount()
+        }
+      }
+    )
+
+    it.each(WEB_URLS)(
+      'opens a Navigate target with %s unchanged, however it is encoded',
+      (_shape, target) => {
+        primePluginMocks()
+        render(<QuilttConnector connectorId="connector_test" />)
+
+        for (const layers of [0, 1, 2, 3]) dispatchNavigate(encodeTimes(target, layers))
+
+        expect(pluginMocks.openUrl.mock.calls).toEqual([0, 1, 2, 3].map(() => [{ url: target }]))
+      }
+    )
+
+    it('does not open a Navigate target that is not a string or does not resolve to a web URL', () => {
+      primePluginMocks()
+      render(<QuilttConnector connectorId="connector_test" />)
+
+      for (const url of [
+        ...NON_WEB_NAVIGATE_VALUES,
+        42,
+        null,
+        { url: 'https://bank.example.com' },
+      ]) {
+        dispatchNavigate(url)
+      }
+
+      expect(pluginMocks.openUrl).not.toHaveBeenCalled()
+    })
+
+    it('sends an OAuth callback with its escaped parameters intact, however it is encoded', async () => {
+      primePluginMocks()
+      const connectorRef = createRef<QuilttConnectorHandle>()
+      const { container } = render(
+        <QuilttConnector connectorId="connector_test" ref={connectorRef} />
+      )
+
+      const postMessageSpy = vi.fn()
+      Object.defineProperty(
+        container.querySelector('iframe') as HTMLIFrameElement,
+        'contentWindow',
+        {
+          value: { postMessage: postMessageSpy },
+          configurable: true,
+        }
+      )
+
+      for (const layers of [0, 1, 2]) {
+        connectorRef.current?.handleOAuthCallback(encodeTimes(OAUTH_CALLBACK_URL, layers))
+      }
+
+      const callbacks = postMessageSpy.mock.calls.filter(
+        ([message]) => message.type === 'OAuthCallback'
+      )
+      expect(callbacks).toEqual(
+        [0, 1, 2].map(() => [
+          {
+            source: 'quiltt',
+            type: 'OAuthCallback',
+            data: { url: OAUTH_CALLBACK_URL, params: OAUTH_CALLBACK_PARAMS },
+          },
+          'https://connector_test.quiltt.app',
+        ])
+      )
     })
   })
 })

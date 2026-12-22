@@ -4,6 +4,7 @@
  * @param responseStatus - Optional HTTP response status.
  * @param error - Optional error that occurred while checking the URL.
  * @returns A human-readable error message.
+ * @internal
  */
 export const getErrorMessage = (responseStatus?: number, error?: Error): string => {
   if (error)

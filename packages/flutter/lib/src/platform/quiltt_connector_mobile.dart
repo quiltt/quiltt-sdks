@@ -220,22 +220,13 @@ class _WebViewPage {
           }
           break;
         case 'navigate':
-          if (uri.queryParameters.containsKey('url')) {
-            var navigateUrl = Uri.decodeFull(uri.queryParameters['url']!);
-
-            // Check if the URL is already encoded
-            if (URLUtils.isEncoded(navigateUrl)) {
-              try {
-                // If encoded, decode once to prevent double-encoding
-                final decodedUrl = Uri.decodeComponent(navigateUrl);
-                await _handleOAuth(decodedUrl);
-              } catch (error) {
-                debugPrint('Navigate URL decoding failed, using original');
-                await _handleOAuth(navigateUrl);
-              }
-            } else {
-              await _handleOAuth(navigateUrl);
+          final navigateUrl = uri.queryParameters['url'];
+          if (navigateUrl != null) {
+            final resolvedUrl = URLUtils.resolveEncodedUrl(navigateUrl);
+            if (resolvedUrl == null) {
+              debugPrint('Navigate URL decoding failed, using original');
             }
+            await _handleOAuth(resolvedUrl ?? navigateUrl);
           } else {
             debugPrint('Navigate URL missing from request');
           }
@@ -365,11 +356,6 @@ class _WebViewPage {
   }
 
   Widget build(BuildContext context) {
-    // Apply smart URL encoding to the app launcher URL
-    var safeAppLauncherUrl = URLUtils.smartEncodeURIComponent(
-      config.appLauncherUrl,
-    );
-
     // Build the URL with proper parameter handling
     var uriBuilder = Uri.https('${config.connectorId}.quiltt.app', '/', {
       'mode': 'webview',
@@ -379,14 +365,10 @@ class _WebViewPage {
     // Handle the app launcher URL with special care
     var queryParams = Map<String, String>.from(uriBuilder.queryParameters);
 
-    // If already encoded, decode once to prevent double encoding that would happen
-    // when adding it to the URL parameters
-    if (URLUtils.isEncoded(safeAppLauncherUrl)) {
-      final decodedOnce = Uri.decodeComponent(safeAppLauncherUrl);
-      queryParams['app_launcher_url'] = decodedOnce;
-    } else {
-      queryParams['app_launcher_url'] = safeAppLauncherUrl;
-    }
+    // Uri.https encodes the parameter, so it takes the decoded URL.
+    queryParams['app_launcher_url'] =
+        URLUtils.resolveEncodedUrl(config.appLauncherUrl) ??
+        config.appLauncherUrl;
 
     if (config.themeMode case final String themeMode) {
       queryParams['theme_mode'] = themeMode;

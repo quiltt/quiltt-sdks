@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react'
 
+/** @internal */
 export type UseScriptStatus = 'idle' | 'loading' | 'ready' | 'error'
+/** @internal */
 export interface UseScriptOptions {
   shouldPreventLoad?: boolean
   removeOnUnmount?: boolean
@@ -29,6 +31,7 @@ function getScriptNode(src: string) {
  * @param options - Load behavior, including an optional CSP nonce.
  * @returns The current loading status.
  * @see {@link https://usehooks-ts.com/react-hook/use-script}
+ * @internal
  */
 export function useScript(src: string | null, options?: UseScriptOptions): UseScriptStatus {
   const [status, setStatus] = useState<UseScriptStatus>(() => {

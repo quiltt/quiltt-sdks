@@ -2,7 +2,7 @@ import { version as vueVersion } from 'vue'
 
 import { getSDKAgent as coreGetSDKAgent, getBrowserInfo } from '@quiltt/core/utils'
 
-// Re-export getBrowserInfo
+/** @internal */
 export { getBrowserInfo }
 
 // Capacitor global type declaration
@@ -17,6 +17,7 @@ declare global {
 
 /**
  * Gets the Vue version from the runtime
+ * @internal
  */
 export const getVueVersion = (): string => {
   return vueVersion || 'unknown'
@@ -24,6 +25,7 @@ export const getVueVersion = (): string => {
 
 /**
  * Detects if running in a Capacitor native environment
+ * @internal
  */
 export const getCapacitorInfo = (): string | null => {
   if (typeof window === 'undefined') return null
@@ -50,6 +52,7 @@ export const getCapacitorInfo = (): string | null => {
  * Generates platform information string for Vue web
  * Format: Vue/<version>; <browser>/<version>
  * Or with Capacitor: Vue/<version>; Capacitor/<platform>; <browser>/<version>
+ * @internal
  */
 export const getPlatformInfo = (): string => {
   const versionStr = getVueVersion()
@@ -66,6 +69,7 @@ export const getPlatformInfo = (): string => {
 /**
  * Generates User-Agent string for Vue SDK
  * Format: Quiltt/<sdk-version> (Vue/<vue-version>; <browser>/<version>)
+ * @internal
  */
 export const getSDKAgent = (sdkVersion: string): string => {
   const platformInfo = getPlatformInfo()

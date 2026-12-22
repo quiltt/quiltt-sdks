@@ -21,28 +21,58 @@
     <h2>FIXTURE CONNECTOR</h2>
     <p id="fixture-status">Starting</p>
     <button id="start-oauth" type="button">Connect fixture bank</button>
+    <button id="nested-once" type="button">Nested bank, encoded once</button>
+    <button id="nested-twice" type="button">Nested bank, encoded twice</button>
+    <!-- Below the buttons, so it does not move them on screen in the Maestro flows. -->
+    <p id="launcher-status"></p>
     <script>
       // Stands in for the hosted Connector at https://<connectorId>.quiltt.app.
       // It speaks the same MessageBus contract the SDK components handle — Load,
       // Navigate, ExitSuccess, ExitError out; OAuthCallback in — so the test
-      // exercises the real @quiltt/capacitor component without a live
-      // Connector, institution, or bank credentials.
+      // exercises the real SDK component without a live Connector, institution,
+      // or bank credentials. In a React Native WebView (mode=webview) events are
+      // quilttconnector:// navigations; in a Capacitor iframe they are messages.
       const params = new URLSearchParams(window.location.search)
-      const appLauncherUrl = params.get('app_launcher_url')
+      const isWebView = params.get('mode') === 'webview'
+      const appLauncherUrl = params.get('app_launcher_url') ?? params.get('oauth_redirect_url')
       const statusElement = document.getElementById('fixture-status')
+
+      // The apps' launcher URLs carry their own encoded query, as host apps
+      // often do. An SDK that decodes it before handing it over splits it.
+      const EXPECTED_NEXT = '/accounts?tab=linked&sort=new'
 
       // Generated once per page load and kept only in memory. A reloaded or
       // remounted Connector loses it, so a completion that matches it proves the
       // same Connector instance survived the trip to the browser and back.
       const mountId = Math.random().toString(36).slice(2, 10)
       let pendingState = null
+      let pendingCase = null
 
       const setStatus = (text) => {
         statusElement.textContent = text
       }
 
       const post = (message) => {
-        window.parent.postMessage({ source: 'quiltt', ...message }, '*')
+        if (!isWebView) {
+          window.parent.postMessage({ source: 'quiltt', ...message }, '*')
+          return
+        }
+
+        const { type, ...fields } = message
+        const event = new URL(`quilttconnector://${type}`)
+        for (const [key, value] of Object.entries(fields)) event.searchParams.set(key, value)
+        event.searchParams.set('source', 'quiltt')
+        event.searchParams.set('channelId', 'fixture')
+        window.location.href = event.toString()
+      }
+
+      const launcherProblems = (launcher) => {
+        const problems = []
+        if (launcher.get('next') !== EXPECTED_NEXT) {
+          problems.push(`next is ${launcher.get('next') ?? 'missing'}`)
+        }
+        if (launcher.has('sort')) problems.push('sort leaked out of next')
+        return problems
       }
 
       // The fixture bank is plain HTTP on the host, reached the same way as the
@@ -52,23 +82,75 @@
         : 'http://localhost:8973'
 
       setStatus(`Mounted ${mountId}`)
-      post({ type: 'Load' })
 
-      document.getElementById('start-oauth').addEventListener('click', () => {
+      if (appLauncherUrl) {
+        try {
+          const launcher = new URL(appLauncherUrl).searchParams
+          const problems = launcher.has('next') ? launcherProblems(launcher) : []
+          document.getElementById('launcher-status').textContent = launcher.has('next')
+            ? problems.length === 0
+              ? 'Launcher URL intact'
+              : `Launcher URL broken: ${problems.join('; ')}`
+            : ''
+        } catch {
+          document.getElementById('launcher-status').textContent =
+            `Launcher URL broken: not a URL: ${appLauncherUrl}`
+        }
+      }
+
+      // A navigation started while the document is still loading can cancel it,
+      // so the WebView handshake waits for the page to finish loading.
+      if (isWebView && document.readyState !== 'complete') {
+        window.addEventListener('load', () => setTimeout(() => post({ type: 'Load' }), 0))
+      } else {
+        post({ type: 'Load' })
+      }
+
+      const startOAuth = (oauthCase, encodings) => {
         if (!appLauncherUrl) {
           setStatus('No app_launcher_url was passed to the Connector')
           post({ type: 'ExitError' })
           return
         }
 
-        pendingState = `state-${mountId}`
         const bankUrl = new URL('/bank.html', bankOrigin)
-        bankUrl.searchParams.set('state', pendingState)
-        bankUrl.searchParams.set('redirect_uri', appLauncherUrl)
 
+        if (oauthCase === 'nested') {
+          // A redirect_uri with its own query, a space in scope and a + in state:
+          // every value that one decode too many would split or rewrite.
+          pendingState = `state-${mountId}+nested`
+          const redirectUri = new URL(appLauncherUrl)
+          redirectUri.searchParams.set('step', 'consent')
+          redirectUri.searchParams.set('member', 'MBR-1')
+          bankUrl.searchParams.set('case', 'nested')
+          bankUrl.searchParams.set('scope', 'accounts transactions')
+          bankUrl.searchParams.set('state', pendingState)
+          bankUrl.searchParams.set('redirect_uri', redirectUri.toString())
+        } else {
+          pendingState = `state-${mountId}`
+          bankUrl.searchParams.set('state', pendingState)
+          bankUrl.searchParams.set('redirect_uri', appLauncherUrl)
+        }
+
+        // The hosted Connector encodes the target before sending it; the SDKs
+        // must remove those layers without decoding the target itself.
+        let url = bankUrl.toString()
+        for (let i = 0; i < encodings; i++) url = encodeURIComponent(url)
+
+        pendingCase = oauthCase
         setStatus(`Waiting for OAuth return ${mountId}`)
-        post({ type: 'Navigate', url: bankUrl.toString() })
-      })
+        post({ type: 'Navigate', url })
+      }
+
+      document
+        .getElementById('start-oauth')
+        .addEventListener('click', () => startOAuth('simple', 0))
+      document
+        .getElementById('nested-once')
+        .addEventListener('click', () => startOAuth('nested', 1))
+      document
+        .getElementById('nested-twice')
+        .addEventListener('click', () => startOAuth('nested', 2))
 
       window.addEventListener('message', (event) => {
         if (event.source !== window.parent) return
@@ -89,7 +171,20 @@
           return
         }
 
+        if (pendingCase === 'nested') {
+          const returned = new URLSearchParams(data.data?.params ?? {})
+          const problems = launcherProblems(returned)
+          if (returned.get('step') !== 'consent') problems.push('step is missing')
+          if (returned.get('member') !== 'MBR-1') problems.push('member is missing')
+          if (problems.length > 0) {
+            setStatus(`OAuth callback broken: ${problems.join('; ')}`)
+            post({ type: 'ExitError' })
+            return
+          }
+        }
+
         pendingState = null
+        pendingCase = null
         setStatus(`OAuth complete ${mountId}`)
         post({ type: 'ExitSuccess', connectionId: `conn_fixture_${mountId}` })
       })

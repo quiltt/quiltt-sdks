@@ -15,6 +15,8 @@ import {
   type QuilttConnectorHandle,
 } from '@/components/QuilttConnector'
 
+import { COMPLETE_URLS, connectorSmartEncode, encodeTimes } from '../fixtures/urls'
+
 // Store WebView props for testing
 let capturedWebViewProps: any = null
 let capturedWebViewRef: any = null
@@ -196,15 +198,21 @@ describe('QuilttConnector', () => {
     })
 
     it('should normalize double-encoded URLs', async () => {
-      const doubleEncodedUrl = 'https://oauth.test.com/callback?code=test%2520code'
+      const doubleEncodedUrl = 'https%3A%2F%2Foauth.test.com%2Fcallback%3Fcode%3Dtest%2520code'
       await handleOAuthUrl(doubleEncodedUrl)
       expect(Linking.openURL).toHaveBeenCalledWith(
         'https://oauth.test.com/callback?code=test%20code'
       )
     })
 
+    it('should open a complete URL without decoding its escapes', async () => {
+      const url = 'https://oauth.test.com/callback?code=test%2520code'
+      await handleOAuthUrl(url)
+      expect(Linking.openURL).toHaveBeenCalledWith(url)
+    })
+
     it('should report failure instead of throwing when the URL has a malformed escape sequence', async () => {
-      const malformedUrl = 'https://oauth.test.com/callback?code=abc%2520%ZZxyz'
+      const malformedUrl = 'https%3A%2F%2Foauth.test.com%2Fcallback%3Fcode%3Dabc%2520%ZZxyz'
 
       const onFailure = vi.fn()
       await expect(handleOAuthUrl(malformedUrl, onFailure)).resolves.toBeUndefined()
@@ -223,31 +231,16 @@ describe('QuilttConnector', () => {
       expect(onFailure.mock.calls[0][0].message).toBe('Cannot open')
     })
 
-    it('should fall back to the original URL when the normalized URL cannot be opened', async () => {
-      const doubleEncodedUrl = 'https://oauth.test.com/callback?code=test%2520code'
-      vi.mocked(Linking.openURL)
-        .mockRejectedValueOnce(new Error('Cannot open normalized URL'))
-        .mockResolvedValueOnce(true)
-
-      const onFailure = vi.fn()
-      await handleOAuthUrl(doubleEncodedUrl, onFailure)
-
-      expect(Linking.openURL).toHaveBeenNthCalledWith(
-        1,
-        'https://oauth.test.com/callback?code=test%20code'
-      )
-      expect(Linking.openURL).toHaveBeenNthCalledWith(2, doubleEncodedUrl)
-      expect(onFailure).not.toHaveBeenCalled()
-    })
-
-    it('should report failure when both the normalized and original URLs fail to open', async () => {
-      const doubleEncodedUrl = 'https://oauth.test.com/callback?code=test%2520code'
+    it('should report failure once, without retrying a different URL, when a complete URL cannot be opened', async () => {
+      const url = 'https://oauth.test.com/callback?code=test%2520code'
       vi.mocked(Linking.openURL).mockRejectedValue(new Error('Cannot open'))
 
       const onFailure = vi.fn()
-      await handleOAuthUrl(doubleEncodedUrl, onFailure)
+      await handleOAuthUrl(url, onFailure)
 
-      expect(Linking.openURL).toHaveBeenCalledTimes(2)
+      expect(Linking.openURL).toHaveBeenCalledTimes(1)
+      expect(Linking.openURL).toHaveBeenCalledWith(url)
+      expect(onFailure).toHaveBeenCalledTimes(1)
       expect(onFailure).toHaveBeenCalledWith(expect.any(Error))
     })
 
@@ -3579,6 +3572,98 @@ describe('QuilttConnector', () => {
           expect.objectContaining({ token: 'token-b' }),
         ])
       )
+    })
+  })
+  describe('Navigate and app launcher URL encoding', () => {
+    const openNavigate = async (encodedTarget: string) => {
+      render(<QuilttConnector {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(capturedWebViewProps).toBeTruthy()
+      })
+
+      // The Connector appends `source` and `channelId` after `url`.
+      const result = capturedWebViewProps.onShouldStartLoadWithRequest({
+        url: `quilttconnector://Navigate?url=${encodedTarget}&source=quiltt&channelId=channel_test`,
+      })
+
+      expect(result).toBe(false)
+    }
+
+    const wrappers: Record<string, (target: string) => string> = {
+      'encoded once': (target) => encodeURIComponent(target),
+      'encoded by the MX handler and the Connector': (target) =>
+        connectorSmartEncode(encodeURIComponent(target)),
+      'encoded three times': (target) => encodeTimes(target, 3),
+    }
+
+    const navigateCases = Object.entries(wrappers).flatMap(([wrapper, wrap]) =>
+      Object.entries(COMPLETE_URLS).map(
+        ([shape, target]) => [wrapper, shape, target, wrap(target)] as const
+      )
+    )
+
+    it.each(navigateCases)(
+      'opens a Navigate target %s with %s unchanged',
+      async (_wrapper, _shape, target, encodedTarget) => {
+        await openNavigate(encodedTarget)
+
+        await waitFor(() => {
+          expect(Linking.openURL).toHaveBeenCalledWith(target)
+        })
+        expect(Linking.openURL).toHaveBeenCalledTimes(1)
+      }
+    )
+
+    it('keeps the nested redirect parameters of a once-encoded target inside redirect_uri', async () => {
+      await openNavigate(
+        encodeURIComponent(COMPLETE_URLS['a nested redirect_uri with its own query'])
+      )
+
+      await waitFor(() => {
+        expect(Linking.openURL).toHaveBeenCalled()
+      })
+
+      const opened = new URL(vi.mocked(Linking.openURL).mock.calls[0][0])
+      expect(opened.searchParams.has('step')).toBe(false)
+      expect(opened.searchParams.has('member')).toBe(false)
+      expect(opened.searchParams.get('redirect_uri')).toBe(
+        'https://aggregator.example.com/oauth/callback?step=consent&member=MBR-1'
+      )
+      expect(opened.searchParams.get('scope')).toBe('accounts transactions')
+      expect(opened.searchParams.get('state')).toBe('a+b==')
+    })
+
+    const launcherCases = [0, 1, 2].flatMap((layers) =>
+      Object.entries(COMPLETE_URLS).map(
+        ([shape, launcher]) => [layers, shape, launcher, encodeTimes(launcher, layers)] as const
+      )
+    )
+
+    it.each(launcherCases)(
+      'passes an app launcher URL encoded %i time(s) with %s to the Connector unchanged',
+      async (_layers, _shape, launcher, appLauncherUrl) => {
+        render(<QuilttConnector {...defaultProps} appLauncherUrl={appLauncherUrl} />)
+
+        await waitFor(() => {
+          expect(capturedWebViewProps).toBeTruthy()
+        })
+
+        const url = new URL(capturedWebViewProps.source.uri)
+        expect(url.searchParams.get('oauth_redirect_url')).toBe(launcher)
+        expect(url.searchParams.has('step')).toBe(false)
+      }
+    )
+
+    it('passes a malformed app launcher URL to the Connector as given', async () => {
+      render(<QuilttConnector {...defaultProps} appLauncherUrl="%E0%A4%A" />)
+
+      await waitFor(() => {
+        expect(capturedWebViewProps).toBeTruthy()
+      })
+
+      const url = new URL(capturedWebViewProps.source.uri)
+      expect(url.searchParams.get('oauth_redirect_url')).toBe('%E0%A4%A')
     })
   })
 })

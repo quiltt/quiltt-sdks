@@ -92,6 +92,9 @@ no in-app test instrumentation. Flows are plain YAML under `maestro/`:
 - `connector-provider-token.yaml` — sign in through the Connector itself, then
   start an unvalidated provider token and confirm the Connector is signed out
   while the check is pending instead of keeping the previous account.
+- `fixture-oauth-encoding.yaml` — iOS only. Run the Connector against the
+  [fixture Connector](#fixture-connector) and confirm nested launcher and bank
+  URLs reach the Connector and Safari intact.
 
 Install the Maestro CLI first:
 
@@ -132,6 +135,13 @@ Run the Connector provider-token flow (also needs Metro with
 pnpm run test:maestro:connector-provider-token
 ```
 
+Run the fixture Connector flow on the iOS Simulator (needs Metro with
+`EXPO_PUBLIC_QUILTT_E2E=true` and the fixture setup below):
+
+```bash
+pnpm run test:maestro:fixture-oauth
+```
+
 Run all Maestro flows in the folder:
 
 ```bash
@@ -151,6 +161,28 @@ starts with `EXPO_PUBLIC_QUILTT_E2E=true`:
   renders the Connector with no SDK session so the user signs in through the
   Connector, then holds a provider token's check to confirm the Connector signs
   out while the check is pending.
+
+### Fixture Connector
+
+`fixture-oauth-encoding.yaml` opens `myapp://fixture-connector-e2e`, which renders
+the Connector with `connectorId="fixture"` and a launcher URL that carries its own
+encoded query. The SDK loads `https://fixture.quiltt.app`, served from the
+Capacitor suite's [fixture Connector](../capacitor-e2e/fixtures/connector.html).
+The fixture shows "Launcher URL intact" when the SDK passed the launcher URL
+unchanged. Its nested bank buttons send a bank URL whose `redirect_uri` has a
+query, encoded once or twice, and the fixture bank in Safari shows "Nested
+redirect intact" when the SDK opened it as built. The flow stops there: Expo
+Router, not the SDK, handles the return deep link.
+
+To run it locally, serve the fixtures as the iOS job does: from
+`examples/capacitor-e2e`, create certificates with
+`scripts/make-fixture-certs.sh`, map `127.0.0.1 fixture.quiltt.app` in
+`/etc/hosts`, start `scripts/serve-fixtures.mjs` with the certificate, and trust
+the CA with `xcrun simctl keychain <device> add-root-cert`.
+
+The flow is not run on Android yet. The emulator would need to trust the fixture
+CA in both the WebView and OkHttp, and to resolve `fixture.quiltt.app` for the
+SDK's preflight request, which the WebView's host resolver rules do not cover.
 
 ## Notes
 

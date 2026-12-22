@@ -24,6 +24,13 @@ name: Connector OAuth round trip
 
 - assertVisible: "Mounted .*"
 
+# A button scrolled in just far enough to show sits at the screen's bottom
+# edge on the Android emulator, where a tap can miss it.
+- scrollUntilVisible:
+    element: "Connect fixture bank"
+    centerElement: true
+    timeout: 10000
+
 - tapOn: "Connect fixture bank"
 
 # Handoff: the bank page is open in the system browser, not the app.

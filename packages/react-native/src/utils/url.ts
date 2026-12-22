@@ -1,7 +1,10 @@
+import { hasUrlScheme, resolveEncodedUrl } from '@quiltt/core/utils'
+
 /**
  * Checks if a string appears to be already URL encoded
  * @param str - The string to check
  * @returns boolean indicating if the string appears to be URL encoded
+ * @internal
  */
 export const isEncoded = (str: string): boolean => {
   // Check for typical URL encoding patterns like %20, %3A, etc.
@@ -18,6 +21,7 @@ export const isEncoded = (str: string): boolean => {
  * Smart URL encoder that ensures a string is encoded exactly once
  * @param str - The string to encode
  * @returns A properly URL encoded string
+ * @internal
  */
 export const smartEncodeURIComponent = (str: string): string => {
   if (!str) return str
@@ -39,6 +43,7 @@ export const smartEncodeURIComponent = (str: string): string => {
  * @param baseUrl - The base URL string
  * @param params - Object containing key-value pairs to be added as search params
  * @returns A properly formatted URL string
+ * @internal
  */
 export const createUrlWithParams = (baseUrl: string, params: Record<string, string>): string => {
   try {
@@ -50,11 +55,9 @@ export const createUrlWithParams = (baseUrl: string, params: Record<string, stri
       // Skip undefined or null values
       if (value == null) return
 
-      // For oauth_redirect_url specifically, ensure it's not double encoded
-      if (key === 'oauth_redirect_url' && isEncoded(value)) {
-        // Decode once to counteract the automatic encoding that will happen
-        const decodedOnce = decodeURIComponent(value)
-        url.searchParams.append(key, decodedOnce)
+      // URLSearchParams encodes the value, so it takes the decoded URL.
+      if (key === 'oauth_redirect_url') {
+        url.searchParams.append(key, resolveEncodedUrl(value) ?? value)
       } else {
         url.searchParams.append(key, value)
       }
@@ -76,10 +79,18 @@ const isDoubleEncoded = (str: string): boolean => {
 }
 
 /**
- * Normalizes a URL string by decoding it once if it appears to be double-encoded
+ * Decodes a URL once when the whole URL is double-encoded.
+ *
+ * @remarks
+ * A URL with a readable scheme is returned unchanged, because its escapes belong to its
+ * own components.
+ *
+ * @param urlStr - The URL to normalize.
+ * @returns The normalized URL.
+ * @internal
  */
 export const normalizeUrlEncoding = (urlStr: string): string => {
-  if (isDoubleEncoded(urlStr)) {
+  if (isDoubleEncoded(urlStr) && !hasUrlScheme(urlStr)) {
     console.log('Detected double-encoded URL:', urlStr)
     const normalized = decodeURIComponent(urlStr)
     console.log('Normalized to:', normalized)

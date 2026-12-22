@@ -5,6 +5,7 @@ import { getSDKAgent as coreGetSDKAgent } from '@quiltt/core/utils'
 
 /**
  * Gets the React version from the runtime
+ * @internal
  */
 export const getReactVersion = (): string => {
   return React.version || 'unknown'
@@ -12,6 +13,7 @@ export const getReactVersion = (): string => {
 
 /**
  * Gets the React Native version from Platform constants
+ * @internal
  */
 export const getReactNativeVersion = (): string => {
   try {
@@ -27,6 +29,7 @@ export const getReactNativeVersion = (): string => {
 
 /**
  * Gets OS information (platform and version)
+ * @internal
  */
 export const getOSInfo = (): string => {
   try {
@@ -49,6 +52,7 @@ export const getOSInfo = (): string => {
 
 /**
  * Gets device model information
+ * @internal
  */
 export const getDeviceModel = async (): Promise<string> => {
   try {
@@ -69,6 +73,7 @@ export const getDeviceModel = async (): Promise<string> => {
 /**
  * Generates platform information string for React Native
  * Format: React/<version>; ReactNative/<version>; <OS>/<version>; <device-model>
+ * @internal
  */
 export const getPlatformInfo = async (): Promise<string> => {
   const reactVersion = getReactVersion()
@@ -82,6 +87,7 @@ export const getPlatformInfo = async (): Promise<string> => {
 /**
  * Synchronously generates platform information string for React Native
  * Format: React/<version>; ReactNative/<version>; <OS>/<version>; <device-model>
+ * @internal
  */
 export const getPlatformInfoSync = (): string => {
   const reactVersion = getReactVersion()
@@ -98,6 +104,7 @@ export const getPlatformInfoSync = (): string => {
 /**
  * Generates Quiltt-SDK-Agent string for React Native SDK
  * Format: Quiltt/<sdk-version> (React/<version>; ReactNative/<version>; <OS>/<version>; <device-model>)
+ * @internal
  */
 export const getSDKAgent = async (sdkVersion: string): Promise<string> => {
   const platformInfo = await getPlatformInfo()

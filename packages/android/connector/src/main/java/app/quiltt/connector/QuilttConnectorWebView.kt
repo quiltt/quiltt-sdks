@@ -59,8 +59,8 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
         this.client = client
         this.webViewClient = client
         
-        // Apply smart URL encoding to the app launcher URL
-        val safeAppLauncherUrl = UrlUtils.smartEncodeURIComponent(config.appLauncherUrl)
+        // appendQueryParameter encodes the parameter, so it takes the decoded URL.
+        val appLauncherUrl = UrlUtils.resolveEncodedUrl(config.appLauncherUrl) ?: config.appLauncherUrl
         
         // Build the URL using Uri.Builder to properly handle parameter encoding
         val urlBuilder = Uri.Builder()
@@ -68,15 +68,7 @@ class QuilttConnectorWebView(context: Context) : WebView(context) {
             .authority("${config.connectorId}.quiltt.app")
             .appendQueryParameter("mode", "webview")
             .appendQueryParameter("agent", "android-${quilttSdkVersion}")
-        
-        // Handle the app launcher URL with special care
-        if (UrlUtils.isEncoded(safeAppLauncherUrl)) {
-            // If already encoded, decode once to prevent double encoding
-            val decodedOnce = Uri.decode(safeAppLauncherUrl)
-            urlBuilder.appendQueryParameter("app_launcher_url", decodedOnce)
-        } else {
-            urlBuilder.appendQueryParameter("app_launcher_url", safeAppLauncherUrl)
-        }
+            .appendQueryParameter("app_launcher_url", appLauncherUrl)
 
         // Add theme mode if provided
         config.themeMode?.let { themeMode ->

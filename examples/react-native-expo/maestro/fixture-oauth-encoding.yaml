@@ -1,0 +1,91 @@
+appId: com.example
+name: Fixture Connector nested OAuth URLs
+---
+# Runs the real QuilttConnector against the fixture Connector served at
+# https://fixture.quiltt.app (examples/capacitor-e2e/fixtures/connector.html)
+# and checks that the SDK keeps nested URLs intact:
+#
+#   1. The app's launcher URL reaches the Connector with its own encoded query.
+#   2. A bank URL whose redirect_uri has a query, sent by the Connector encoded
+#      once and then twice, opens in Safari exactly as the Connector built it.
+#
+# The flow stops at the bank: Expo Router, not the SDK, would handle the return
+# deep link, so following it would not test the SDK.
+
+- launchApp:
+    stopApp: true
+
+- extendedWaitUntil:
+    visible:
+      text: .*quiltt-connector-root.*
+    timeout: 120000
+- openLink: myapp://fixture-connector-e2e
+- runFlow:
+    when:
+      visible: .*Open in.*
+    commands:
+      - tapOn: Open
+- runFlow:
+    when:
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible:
+      text: .*Fixture Connector harness.*
+    timeout: 60000
+
+# The fixture Connector checks the oauth_redirect_url the SDK passed it.
+- extendedWaitUntil:
+    visible:
+      text: Launcher URL intact
+    timeout: 60000
+- assertNotVisible: Launcher URL broken.*
+
+- tapOn: Nested bank, encoded once
+
+# The SDK opens the bank in Safari, which checks the URL it received.
+- extendedWaitUntil:
+    visible:
+      text: Nested redirect intact
+    timeout: 60000
+- assertNotVisible: Nested redirect broken.*
+
+- launchApp:
+    stopApp: true
+
+- extendedWaitUntil:
+    visible:
+      text: .*quiltt-connector-root.*
+    timeout: 120000
+- openLink: myapp://fixture-connector-e2e
+- runFlow:
+    when:
+      visible: .*Open in.*
+    commands:
+      - tapOn: Open
+- runFlow:
+    when:
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible:
+      text: .*Fixture Connector harness.*
+    timeout: 60000
+
+# The fixture Connector checks the oauth_redirect_url the SDK passed it.
+- extendedWaitUntil:
+    visible:
+      text: Launcher URL intact
+    timeout: 60000
+- assertNotVisible: Launcher URL broken.*
+
+- tapOn: Nested bank, encoded twice
+
+# The SDK opens the bank in Safari, which checks the URL it received.
+- extendedWaitUntil:
+    visible:
+      text: Nested redirect intact
+    timeout: 60000
+- assertNotVisible: Nested redirect broken.*

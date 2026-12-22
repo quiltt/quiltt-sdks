@@ -2,7 +2,7 @@ import React from 'react'
 
 import { getSDKAgent as coreGetSDKAgent, getBrowserInfo } from '@quiltt/core/utils'
 
-// Re-export getBrowserInfo
+/** @internal */
 export { getBrowserInfo }
 
 // Capacitor global type declaration
@@ -17,6 +17,7 @@ declare global {
 
 /**
  * Gets the React version from the runtime
+ * @internal
  */
 export const getReactVersion = (): string => {
   return React.version || 'unknown'
@@ -24,6 +25,7 @@ export const getReactVersion = (): string => {
 
 /**
  * Detects if running in a Capacitor native environment
+ * @internal
  */
 export const getCapacitorInfo = (): string | null => {
   if (typeof window === 'undefined') return null
@@ -50,6 +52,7 @@ export const getCapacitorInfo = (): string | null => {
  * Generates platform information string for React web
  * Format: React/<version>; <browser>/<version>
  * Or with Capacitor: React/<version>; Capacitor/<platform>; <browser>/<version>
+ * @internal
  */
 export const getPlatformInfo = (): string => {
   const reactVersion = getReactVersion()
@@ -66,6 +69,7 @@ export const getPlatformInfo = (): string => {
 /**
  * Generates Quiltt-SDK-Agent string for React SDK
  * Format: Quiltt/<sdk-version> (React/<react-version>; <browser>/<version>)
+ * @internal
  */
 export const getSDKAgent = (sdkVersion: string): string => {
   const platformInfo = getPlatformInfo()

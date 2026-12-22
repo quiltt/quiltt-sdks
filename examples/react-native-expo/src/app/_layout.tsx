@@ -63,6 +63,7 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="provider-token-e2e" options={{ headerShown: false }} />
           <Stack.Screen name="connector-session-e2e" options={{ headerShown: false }} />
+          <Stack.Screen name="fixture-connector-e2e" options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" />
         </Stack>
         <StatusBar style="auto" />

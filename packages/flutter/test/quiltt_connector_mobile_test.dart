@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiltt_connector/configuration.dart';
 import 'package:quiltt_connector/event.dart';
 import 'package:quiltt_connector/quiltt_connector.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+
+import 'url_fixtures.dart';
 
 // Drives QuilttConnector on mobile through a fake WebView, so authenticate is
 // checked all the way to the script the Connector page runs.
@@ -243,6 +246,121 @@ void main() {
       expect(platform.controller.scripts.length, sent);
     },
   );
+  group('URL encoding', () {
+    const urlLauncherChannel = MethodChannel('plugins.flutter.io/url_launcher');
+    final launched = <String>[];
+
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(urlLauncherChannel, (call) async {
+            launched.add((call.arguments as Map)['url'] as String);
+            return true;
+          });
+    });
+
+    tearDown(() {
+      launched.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(urlLauncherChannel, null);
+    });
+
+    // The Connector appends `source` and `channelId` after `url`.
+    String navigate(String encodedTarget) =>
+        'quilttconnector://Navigate?url=$encodedTarget&source=quiltt&channelId=channel_test';
+
+    final wrappers = <String, String Function(String)>{
+      'encoded once': Uri.encodeComponent,
+      'encoded by the MX handler and the Connector': (target) =>
+          connectorSmartEncode(Uri.encodeComponent(target)),
+      'encoded three times': (target) => encodeTimes(target, 3),
+    };
+
+    wrappers.forEach((wrapper, wrap) {
+      completeUrls.forEach((shape, target) {
+        testWidgets('opens a Navigate target $wrapper with $shape unchanged', (
+          tester,
+        ) async {
+          await open(tester, QuilttConnector());
+          await platform.controller.send(navigate(wrap(target)));
+
+          expect(launched, equals([target]));
+        });
+      });
+    });
+
+    testWidgets(
+      'keeps the nested redirect parameters of a once-encoded target inside redirect_uri',
+      (tester) async {
+        await open(tester, QuilttConnector());
+        await platform.controller.send(
+          navigate(
+            Uri.encodeComponent(
+              completeUrls['a nested redirect_uri with its own query']!,
+            ),
+          ),
+        );
+
+        final opened = Uri.parse(launched.single).queryParameters;
+        expect(opened.containsKey('step'), isFalse);
+        expect(opened.containsKey('member'), isFalse);
+        expect(
+          opened['redirect_uri'],
+          equals(
+            'https://aggregator.example.com/oauth/callback?step=consent&member=MBR-1',
+          ),
+        );
+        expect(opened['state'], equals('a+b=='));
+      },
+    );
+
+    testWidgets('hands a malformed Navigate target over as given', (
+      tester,
+    ) async {
+      await open(tester, QuilttConnector());
+      await platform.controller.send(navigate('%25E0%25A4%25A'));
+
+      expect(launched, equals(['%E0%A4%A']));
+    });
+
+    completeUrls.forEach((shape, launcher) {
+      for (final layers in [0, 1, 2]) {
+        testWidgets(
+          'passes an app launcher URL encoded $layers time(s) with $shape to the Connector unchanged',
+          (tester) async {
+            await open(
+              tester,
+              QuilttConnector(),
+              configuration: QuilttConnectorConfiguration(
+                connectorId: 'test-connector',
+                appLauncherUrl: encodeTimes(launcher, layers),
+              ),
+            );
+
+            final query = platform.controller.requests.last.uri.queryParameters;
+            expect(query['app_launcher_url'], equals(launcher));
+            expect(query.containsKey('step'), isFalse);
+          },
+        );
+      }
+    });
+
+    testWidgets(
+      'passes a malformed app launcher URL to the Connector as given',
+      (tester) async {
+        await open(
+          tester,
+          QuilttConnector(),
+          configuration: QuilttConnectorConfiguration(
+            connectorId: 'test-connector',
+            appLauncherUrl: '%E0%A4%A',
+          ),
+        );
+
+        final query = platform.controller.requests.last.uri.queryParameters;
+        expect(query['app_launcher_url'], equals('%E0%A4%A'));
+      },
+    );
+  });
 }
 
 class _FakeWebViewPlatform extends WebViewPlatform {
@@ -268,6 +386,7 @@ class _FakeController extends PlatformWebViewController {
   _FakeController(super.params) : super.implementation();
 
   final scripts = <String>[];
+  final requests = <LoadRequestParams>[];
   bool failJavaScript = false;
   _FakeNavigationDelegate? _delegate;
 
@@ -296,7 +415,8 @@ class _FakeController extends PlatformWebViewController {
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
 
   @override
-  Future<void> loadRequest(LoadRequestParams params) async {}
+  Future<void> loadRequest(LoadRequestParams params) async =>
+      requests.add(params);
 
   @override
   Future<void> clearLocalStorage() async {}
