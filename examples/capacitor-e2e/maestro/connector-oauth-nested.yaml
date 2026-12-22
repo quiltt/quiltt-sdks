@@ -1,0 +1,57 @@
+appId: ${APP_ID}
+name: Connector OAuth round trip with nested URLs
+---
+# The OAuth round trip from connector-oauth.yaml, with the URLs real
+# institutions use: a launcher URL with its own encoded query, and a bank URL
+# whose redirect_uri has a query too, sent by the Connector encoded once more.
+# The fixture Connector and bank report the first value an SDK decoded too often
+# or not at all, so a failure names the broken leg:
+#
+#   1. Launcher URL intact: the SDK passed the app's launcher URL unchanged.
+#   2. Nested redirect intact: the SDK removed the Connector's encoding and
+#      opened the bank URL as built.
+#   3. OAuth complete: the callback reached the Connector with every value of
+#      the nested redirect_uri.
+- runFlow: common/reset-browser.yaml
+
+# Force-stop, don't clearState; see common/launch-app.yaml.
+- runFlow: common/launch-app.yaml
+
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "Launcher URL intact"
+
+- assertNotVisible: "Launcher URL broken.*"
+
+- tapOn: "Nested bank, encoded once"
+
+- runFlow: common/dismiss-chrome-prompts.yaml
+
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "Nested redirect intact"
+
+- assertNotVisible: "Nested redirect broken.*"
+
+- tapOn: "Approve and return to app"
+
+# Safari asks before following a custom-scheme link into an app.
+- tapOn:
+    text: "Open"
+    optional: true
+
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "OAuth complete .*"
+
+- assertNotVisible: ".*OAuth callback broken.*"
+
+- runFlow:
+    file: common/wait-for.yaml
+    env:
+      TARGET: "Inline ExitSuccess: conn_fixture_.*"
+
+- assertNotVisible: "Inline ExitError"

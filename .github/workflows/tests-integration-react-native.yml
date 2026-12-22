@@ -11,6 +11,8 @@ on:
       - "examples/react-native-expo/**"
       - "packages/react-native/**"
       - "packages/core/**"
+      - "examples/capacitor-e2e/fixtures/**"
+      - "examples/capacitor-e2e/scripts/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
   pull_request:
@@ -48,6 +50,8 @@ jobs:
             examples/react-native-expo/**
             packages/react-native/**
             packages/core/**
+            examples/capacitor-e2e/fixtures/**
+            examples/capacitor-e2e/scripts/**
             pnpm-lock.yaml
             pnpm-workspace.yaml
 
@@ -462,6 +466,22 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           "$HOME/.maestro/bin/maestro" --version
 
+      # The fixture Connector at https://fixture.quiltt.app is shared with the
+      # Capacitor suite. The Simulator shares the host's resolver and loopback,
+      # so mapping the host here reaches the fixture server, and macOS lets
+      # unprivileged processes bind 443.
+      - name: Serve fixtures
+        run: |
+          ./scripts/make-fixture-certs.sh "$FIXTURE_CERTS"
+          echo "127.0.0.1 fixture.quiltt.app" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder || true
+          nohup node ./scripts/serve-fixtures.mjs --cert "$FIXTURE_CERTS/cert.pem" --key "$FIXTURE_CERTS/key.pem" > /tmp/fixtures.log 2>&1 &
+          node ./scripts/wait-for-fixtures.mjs --ca "$FIXTURE_CERTS/ca.pem" || { cat /tmp/fixtures.log; exit 1; }
+        working-directory: ./examples/capacitor-e2e
+        env:
+          FIXTURE_CERTS: /tmp/fixture-certs
+
       - name: Download iOS app
         uses: actions/download-artifact@v8
         with:
@@ -499,6 +519,8 @@ jobs:
           echo "MAESTRO_DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
+          # Lets the app and Safari accept the fixture Connector's certificate.
+          xcrun simctl keychain "$DEVICE_ID" add-root-cert /tmp/fixture-certs/ca.pem
 
           APP_PATH="./examples/react-native-expo/ios/build/Build/Products/Debug-iphonesimulator/reactnativeexpo.app"
           if [ ! -d "$APP_PATH" ]; then
@@ -562,6 +584,7 @@ jobs:
           run_maestro_flow maestro/oauth-callback-flow.yaml
           run_maestro_flow maestro/provider-token-validation.yaml
           run_maestro_flow maestro/connector-provider-token.yaml
+          run_maestro_flow maestro/fixture-oauth-encoding.yaml
         working-directory: ./examples/react-native-expo
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
@@ -580,6 +603,7 @@ jobs:
           name: ios_maestro_artifacts_${{ github.sha }}
           path: |
             ./examples/react-native-expo/artifacts
+            /tmp/fixtures.log
           retention-days: 3
           if-no-files-found: warn
           compression-level: 6

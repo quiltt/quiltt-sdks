@@ -34,6 +34,33 @@
       const redirectUri = params.get('redirect_uri')
       const approve = document.getElementById('approve')
 
+      // The nested case checks that the bank received the Connector's URL as
+      // built: a redirect_uri that kept its own query, and values that one
+      // decode too many would have split or rewritten.
+      if (params.get('case') === 'nested') {
+        const problems = []
+        for (const key of ['step', 'member']) {
+          if (params.has(key)) problems.push(`${key} leaked out of redirect_uri`)
+        }
+        try {
+          const redirect = new URL(redirectUri ?? '').searchParams
+          if (redirect.get('step') !== 'consent') problems.push('redirect_uri lost step')
+          if (redirect.get('member') !== 'MBR-1') problems.push('redirect_uri lost member')
+        } catch {
+          problems.push(`redirect_uri is not a URL: ${redirectUri ?? 'missing'}`)
+        }
+        if (params.get('scope') !== 'accounts transactions') {
+          problems.push(`scope is ${params.get('scope') ?? 'missing'}`)
+        }
+        if (!params.get('state')?.endsWith('+nested')) {
+          problems.push(`state is ${params.get('state') ?? 'missing'}`)
+        }
+        document.getElementById('bank-status').textContent =
+          problems.length === 0
+            ? 'Nested redirect intact'
+            : `Nested redirect broken: ${problems.join('; ')}`
+      }
+
       if (redirectUri) {
         const callback = new URL(redirectUri)
         callback.searchParams.set('code', 'fixture-code')
