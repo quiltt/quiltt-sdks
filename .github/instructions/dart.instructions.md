@@ -18,6 +18,8 @@ paths:
 - `snake_case` for files and directories: `quiltt_connector.dart`, `telemetry_utils.dart`.
 - Follow `flutter_lints` from `analysis_options.yaml`; fix analyzer findings instead of suppressing them.
 - Keep the connector lifecycle contract (events, callbacks, URL trust checks, telemetry) aligned with the other SDKs.
+- Native SDKs do not share source. A helper that mirrors one in another SDK keeps the same name, semantics, and tests.
+- Public library members use `///` doc comments written in prose, matching the surrounding file; `//` carries why notes.
 - Widgets stay small and composable; extract reusable behavior into functions or classes rather than duplicating it across web and mobile paths.
 - Running tests may update `pubspec.lock`; restore it if the change is incidental.
 

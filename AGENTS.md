@@ -13,6 +13,7 @@ This repository has separate instruction files that must be followed when writin
 - **React (`packages/react/**`, `packages/react-native/**`, `packages/capacitor/src/components/react/**`, `examples/react-nextjs/**`, `examples/react-native-expo/**`, `examples/capacitor-react/**`)**: Follow [`.github/instructions/react.instructions.md`](.github/instructions/react.instructions.md)
 - **React Native (`packages/react-native/**`, `examples/react-native-expo/**`)**: Follow [`.github/instructions/react-native.instructions.md`](.github/instructions/react-native.instructions.md)
 - **Capacitor (`packages/capacitor/**`, `examples/capacitor-{react,vue,e2e}/**`)**: Follow [`.github/instructions/capacitor.instructions.md`](.github/instructions/capacitor.instructions.md)
+- **Connector URLs (OAuth, app launcher, and Navigate URL encoding across SDKs)**: Follow [`.github/instructions/connector-urls.instructions.md`](.github/instructions/connector-urls.instructions.md)
 - **Examples (`examples/**`)**: Follow [`.github/instructions/examples.instructions.md`](.github/instructions/examples.instructions.md)
 - **Swift (`**/*.swift`, `Package.swift`)**: Follow [`.github/instructions/swift.instructions.md`](.github/instructions/swift.instructions.md)
 - **Kotlin/Java (`packages/android/**`, `packages/capacitor/android/**`, Flutter example Android)**: Follow [`.github/instructions/kotlin.instructions.md`](.github/instructions/kotlin.instructions.md)

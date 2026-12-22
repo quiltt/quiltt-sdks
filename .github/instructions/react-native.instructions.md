@@ -17,7 +17,7 @@ paths:
 ## Connector Behavior
 
 - Keep `packages/react-native` a thin wrapper over `@quiltt/react`. Re-export hooks from the React package instead of forking them.
-- Treat `isTrustedQuilltUrl` as a security boundary for the WebView. Do not bypass it, and keep URL normalization (`react-native-url-polyfill`, `smartEncodeURIComponent`) in the established helpers.
+- Treat `isTrustedQuilltUrl` as a security boundary for the WebView. Do not bypass it, and keep URL handling in the established helpers: `resolveEncodedUrl` from `@quiltt/core/utils`, `normalizeUrlEncoding`, and the `react-native-url-polyfill` URL. Follow [connector-urls.instructions.md](connector-urls.instructions.md).
 - Preserve the connector lifecycle contract: startup timeout, error screens, retry/overlay behavior, and callback event names must match the other SDKs.
 - Deep links and OAuth callbacks use `Linking`; do not assume a browser tab is available.
 

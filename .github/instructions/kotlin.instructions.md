@@ -22,6 +22,8 @@ paths:
 
 - PascalCase for class files: `QuilttConnector.kt`, `AuthApi.java`.
 - Keep the connector lifecycle contract (events, callbacks, URL trust checks, telemetry) aligned with the other SDKs.
+- Document shared helpers with KDoc: a summary sentence, then `@param name description` for each parameter and `@return` when it adds information. Mirror the wording of the iOS and Dart counterparts.
+- Native SDKs do not share source. A helper that mirrors one in another SDK keeps the same name, semantics, and tests.
 - Use the Gradle wrapper; do not invoke a system Gradle.
 - JDK 21 is required (see [`.tool-versions`](../../.tool-versions)).
 - Do not edit `local.properties`, generated build output, or `android/.gradle/`.

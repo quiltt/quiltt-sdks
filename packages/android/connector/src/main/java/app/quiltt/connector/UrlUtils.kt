@@ -48,6 +48,8 @@ object UrlUtils {
      * own components, such as a nested `redirect_uri`, and decoding them would move nested
      * query parameters into the outer URL.
      *
+     * @param value A URL that may be percent-encoded one or more times.
+     * @param maxDecodes The most layers to remove.
      * @return The URL, or null when no scheme appears within [maxDecodes] layers or an escape
      *   sequence is malformed.
      */
@@ -68,6 +70,10 @@ object UrlUtils {
 
     /**
      * Resolves [urlString] with [resolveEncodedUrl] and returns it only when it is an HTTPS URL.
+     *
+     * @param urlString The possibly-encoded URL string.
+     * @param maxAttempts The most encoding layers to remove.
+     * @return The resolved HTTPS URL string, or null if it could not be resolved.
      */
     fun resolveUrl(urlString: String, maxAttempts: Int = 3): String? {
         val resolved = resolveEncodedUrl(urlString, maxAttempts) ?: return null
