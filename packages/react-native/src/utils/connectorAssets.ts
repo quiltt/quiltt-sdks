@@ -21,6 +21,7 @@ const MAX_PREFLIGHT_ASSETS = 12
 const HEAD_BLOCKED_STATUSES = new Set([403, 405, 501])
 const MISSING_STATUSES = new Set([404, 410])
 
+/** @internal */
 export type PreFlightCheck = {
   checked: boolean
   /** Human-readable failure, when the check failed. */
@@ -154,6 +155,7 @@ const toTrustedUrl = (rawUrl: string | undefined, documentUrl: string): string |
  * Extract the module graph the document declares before the entry executes:
  * the module entry script and its `modulepreload` / `preload as="script"`
  * dependencies. Returns absolute, trusted, deduplicated URLs.
+ * @internal
  */
 export const extractConnectorAssetUrls = (html: string, documentUrl: string): string[] => {
   const urls: string[] = []
@@ -253,6 +255,7 @@ const probeAsset = async (
  * while another has already returned a 404, the 404 is the actionable result —
  * losing it would downgrade `asset_load_failed` (retryable, carries the URL) to
  * a generic `preflight_failed` timeout.
+ * @internal
  */
 export const probeConnectorAssets = async (
   assetUrls: string[],
@@ -357,6 +360,7 @@ const fetchDocument = async (
  * This is a best-effort early gate: a passing probe cannot guarantee that the
  * next request lands on the same build. The WebView monitor and readiness
  * watchdog remain authoritative.
+ * @internal
  */
 export const checkConnectorUrl = async (
   connectorUrl: string,

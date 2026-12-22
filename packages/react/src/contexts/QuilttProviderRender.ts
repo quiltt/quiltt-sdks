@@ -12,4 +12,5 @@ type QuilttProviderRenderContext = {
   isRenderingProvider?: boolean
 }
 
+/** @internal */
 export const QuilttProviderRender = createContext<QuilttProviderRenderContext>({})

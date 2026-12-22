@@ -5,6 +5,7 @@ import { type SessionTokenSource, sharedSessionTokenSource } from '@/session'
 
 /**
  * Result of token validation
+ * @internal
  */
 export type TokenValidationResult =
   | { valid: true; token: string }
@@ -24,6 +25,7 @@ export type TokenValidationResult =
  * @param session - Where to read the token from. Defaults to the shared GlobalStorage slot; a server
  *   render passes its request-local session, because it has no shared slot to read.
  * @returns TokenValidationResult indicating whether the token is valid or providing an error
+ * @internal
  */
 export function validateSessionToken(
   errorMessagePrefix = '',

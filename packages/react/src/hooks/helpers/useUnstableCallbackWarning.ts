@@ -17,6 +17,8 @@ import { isDeepEqual } from '@/utils/isDeepEqual'
  *
  * Kept as a hook because the comparison spans renders: it remembers the
  * previous set in a ref and reports the change from an effect, after commit.
+ *
+ * @internal
  */
 export const useUnstableCallbackWarning = (
   componentName: string,

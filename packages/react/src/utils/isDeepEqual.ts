@@ -10,6 +10,8 @@
  * isDeepEqual(undefined, undefined) // true
  * isDeepEqual(null, null) // true
  * ```
+ *
+ * @internal
  */
 export const isDeepEqual = (obj1: unknown, obj2: unknown): boolean => {
   // Handle primitive types and null/undefined

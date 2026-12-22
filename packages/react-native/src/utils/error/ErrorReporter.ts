@@ -7,6 +7,7 @@ interface HoneybadgerClient {
   clear: () => unknown
 }
 
+/** @internal */
 class ErrorReporter {
   private clientPromise: Promise<HoneybadgerClient | null> | null = null
 

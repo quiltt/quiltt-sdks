@@ -8,6 +8,8 @@ import type { DeepLinkEvent, OpenUrlOptions, QuilttConnectorPlugin } from './def
  * On web, OAuth flows typically work without special handling since
  * the browser handles redirects automatically. This implementation
  * provides basic functionality for web compatibility.
+ *
+ * @internal
  */
 export class QuilttConnectorWeb extends WebPlugin implements QuilttConnectorPlugin {
   /**

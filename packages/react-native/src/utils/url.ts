@@ -4,6 +4,7 @@ import { hasUrlScheme, resolveEncodedUrl } from '@quiltt/core/utils'
  * Checks if a string appears to be already URL encoded
  * @param str - The string to check
  * @returns boolean indicating if the string appears to be URL encoded
+ * @internal
  */
 export const isEncoded = (str: string): boolean => {
   // Check for typical URL encoding patterns like %20, %3A, etc.
@@ -20,6 +21,7 @@ export const isEncoded = (str: string): boolean => {
  * Smart URL encoder that ensures a string is encoded exactly once
  * @param str - The string to encode
  * @returns A properly URL encoded string
+ * @internal
  */
 export const smartEncodeURIComponent = (str: string): string => {
   if (!str) return str
@@ -41,6 +43,7 @@ export const smartEncodeURIComponent = (str: string): string => {
  * @param baseUrl - The base URL string
  * @param params - Object containing key-value pairs to be added as search params
  * @returns A properly formatted URL string
+ * @internal
  */
 export const createUrlWithParams = (baseUrl: string, params: Record<string, string>): string => {
   try {
@@ -84,6 +87,7 @@ const isDoubleEncoded = (str: string): boolean => {
  *
  * @param urlStr - The URL to normalize.
  * @returns The normalized URL.
+ * @internal
  */
 export const normalizeUrlEncoding = (urlStr: string): string => {
   if (isDoubleEncoded(urlStr) && !hasUrlScheme(urlStr)) {

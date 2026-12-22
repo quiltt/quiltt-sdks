@@ -12,6 +12,7 @@ type ProviderSessionCallbacks = Pick<ConnectorSDKCallbacks, 'onEvent'>
 
 type NotificationGuardRef = { current: boolean }
 
+/** @internal */
 export type ProviderSessionState = {
   providerToken?: string
   sessionToken?: string
@@ -34,6 +35,8 @@ type ProviderSessionOptions = {
  * another startup path cannot notify the same callback twice. A token skipped
  * because another session replaced the slot is superseded by that session, so
  * the Connector is handed whichever session the slot holds.
+ *
+ * @internal
  */
 export const useProviderSession = ({
   connectorId,

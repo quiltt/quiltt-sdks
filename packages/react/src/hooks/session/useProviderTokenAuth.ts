@@ -23,6 +23,8 @@ const VALIDATION_TIMEOUT_MS = 15_000
  * A token another session replaced while it was checked reports `skipped`, and
  * is checked again once that session ends. A check superseded by a newer token or
  * attempt leaves the outcome to that attempt.
+ *
+ * @internal
  */
 export const useProviderTokenAuth = (
   token: string | undefined,
