@@ -313,6 +313,15 @@ void main() {
       },
     );
 
+    testWidgets('hands a malformed Navigate target over as given', (
+      tester,
+    ) async {
+      await open(tester, QuilttConnector());
+      await platform.controller.send(navigate('%25E0%25A4%25A'));
+
+      expect(launched, equals(['%E0%A4%A']));
+    });
+
     completeUrls.forEach((shape, launcher) {
       for (final layers in [0, 1, 2]) {
         testWidgets(
