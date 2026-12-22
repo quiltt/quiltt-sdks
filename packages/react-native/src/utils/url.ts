@@ -1,40 +1,4 @@
-// A readable scheme delimiter means the value is a complete URL rather than an encoded one.
-const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i
-
-/**
- * Removes whole layers of percent-encoding from a URL until its scheme is readable.
- *
- * @remarks
- * A URL whose scheme is already readable is returned unchanged. Its escapes belong to
- * its own components, such as a nested `redirect_uri`, and decoding them would move
- * nested query parameters into the outer URL.
- *
- * @param value - A URL that may be percent-encoded one or more times.
- * @param maxDecodes - The most layers to remove. Defaults to 3.
- * @returns The URL, or `null` when no scheme appears within `maxDecodes` layers or an
- * escape sequence is malformed.
- *
- * @internal
- */
-export const resolveEncodedUrl = (value: string, maxDecodes = 3): string | null => {
-  let current = value.trim()
-
-  for (let decodes = 0; !URL_SCHEME.test(current); decodes++) {
-    if (decodes === maxDecodes) return null
-
-    let decoded: string
-    try {
-      decoded = decodeURIComponent(current).trim()
-    } catch {
-      return null
-    }
-
-    if (decoded === current) return null
-    current = decoded
-  }
-
-  return current
-}
+import { hasUrlScheme, resolveEncodedUrl } from '@quiltt/core/utils'
 
 /**
  * Checks if a string appears to be already URL encoded
@@ -122,7 +86,7 @@ const isDoubleEncoded = (str: string): boolean => {
  * @returns The normalized URL.
  */
 export const normalizeUrlEncoding = (urlStr: string): string => {
-  if (isDoubleEncoded(urlStr) && !URL_SCHEME.test(urlStr)) {
+  if (isDoubleEncoded(urlStr) && !hasUrlScheme(urlStr)) {
     console.log('Detected double-encoded URL:', urlStr)
     const normalized = decodeURIComponent(urlStr)
     console.log('Normalized to:', normalized)

@@ -1,4 +1,5 @@
 ---
+"@quiltt/core": patch
 "@quiltt/react-native": patch
 "@quiltt/capacitor": patch
 "@quiltt/android": patch
@@ -12,3 +13,4 @@ Fix OAuth and app launcher URLs losing nested parameters when an SDK decoded the
 - **Fixed** — An app launcher URL whose query carries escaped values now reaches the Connector intact on every platform, and on iOS a `+` in it is no longer read as a space.
 - **Fixed** — `@quiltt/capacitor` passes OAuth callback parameters such as `state` to the Connector without decoding their escaped characters.
 - **Fixed** — `@quiltt/android` no longer opens a Navigate URL with a malformed escape after substituting replacement characters for it.
+- **Added** — `@quiltt/core/utils` exports `resolveEncodedUrl` and `hasUrlScheme`, which `@quiltt/react-native` and `@quiltt/capacitor` now share.

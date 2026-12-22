@@ -18,19 +18,6 @@ export const COMPLETE_URLS: Record<string, string> = {
 }
 
 /**
- * Malformed or scheme-less values that cannot resolve to a URL.
- */
-export const UNRESOLVABLE_VALUES = [
-  '',
-  '   ',
-  'not-a-url',
-  'com.example.app',
-  '%E0%A4%A',
-  '%25E0%25A4%25A',
-  'https%3A%2F%2Fbank.example.com%2F%ZZ',
-]
-
-/**
  * Applies `encodeURIComponent` to `value` the given number of times.
  */
 export const encodeTimes = (value: string, times: number): string => {
@@ -45,12 +32,3 @@ export const encodeTimes = (value: string, times: number): string => {
  */
 export const connectorSmartEncode = (value: string): string =>
   /%[0-9A-F]{2}/i.test(value) && !/%25[0-9A-F]{2}/i.test(value) ? value : encodeURIComponent(value)
-
-/**
- * Every complete URL paired with the number of encoding layers wrapped around it.
- */
-export const LAYERED_URLS = [1, 2, 3].flatMap((layers) =>
-  Object.entries(COMPLETE_URLS).map(
-    ([shape, url]) => [layers, shape, url, encodeTimes(url, layers)] as const
-  )
-)

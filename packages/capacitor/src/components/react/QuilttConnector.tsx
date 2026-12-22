@@ -8,11 +8,12 @@ import {
   useState,
 } from 'react'
 
+import { resolveEncodedUrl } from '@quiltt/core/utils'
 import type { ConnectorSDKCallbackMetadata, ConnectorSDKCallbacks } from '@quiltt/react'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/react'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
-import { exitErrorFromMessage, isWebUrl, normalizeUrlValue, resolveEncodedUrl } from '../../utils'
+import { exitErrorFromMessage, isWebUrl, normalizeUrlValue } from '../../utils'
 
 export type QuilttConnectorHandle = {
   /**

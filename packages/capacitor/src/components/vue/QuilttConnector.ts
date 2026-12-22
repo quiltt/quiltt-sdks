@@ -9,11 +9,12 @@ import {
   watch,
 } from 'vue'
 
+import { resolveEncodedUrl } from '@quiltt/core/utils'
 import type { ConnectorSDKCallbackMetadata } from '@quiltt/vue'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/vue'
 
 import { QuilttConnector as QuilttConnectorPlugin } from '../../plugin'
-import { exitErrorFromMessage, isWebUrl, normalizeUrlValue, resolveEncodedUrl } from '../../utils'
+import { exitErrorFromMessage, isWebUrl, normalizeUrlValue } from '../../utils'
 
 /**
  * Shown when `connectorId` does not resolve to a Quiltt host. The ID is

@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { Linking, Platform, StyleSheet, View } from 'react-native'
 
+import { resolveEncodedUrl } from '@quiltt/core/utils'
 import type {
   ConnectorSDKCallbackError,
   ConnectorSDKCallbackMetadata,
@@ -31,7 +32,7 @@ import type {
 } from 'react-native-webview/lib/WebViewTypes'
 
 import { useProviderSession } from '@/hooks/useProviderSession'
-import { ErrorReporter, getSDKAgent, normalizeUrlEncoding, resolveEncodedUrl } from '@/utils'
+import { ErrorReporter, getSDKAgent, normalizeUrlEncoding } from '@/utils'
 import { checkConnectorUrl, type PreFlightCheck } from '@/utils/connectorAssets'
 import { version } from '@/version'
 
