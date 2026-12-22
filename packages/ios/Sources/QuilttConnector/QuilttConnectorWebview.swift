@@ -80,37 +80,7 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
         self.onExitAbort = onExitAbort
         self.onExitError = onExitError
 
-        // Apply smart URL encoding to the app launcher URL
-        let safeAppLauncherUrl = URLUtils.smartEncodeURIComponent(config.appLauncherUrl)
-
-        // Build the URL components
-        var urlComponents = URLComponents()
-        urlComponents.scheme = "https"
-        urlComponents.host = "\(config.connectorId).quiltt.app"
-
-        // Create query items
-        var queryItems = [
-            URLQueryItem(name: "mode", value: "webview"),
-            URLQueryItem(name: "agent", value: "ios-\(quilttSdkVersion)"),
-        ]
-
-        // Handle the app launcher URL with special care
-        if URLUtils.isEncoded(safeAppLauncherUrl) {
-            // If already encoded, decode once to prevent double encoding
-            let decodedOnce = safeAppLauncherUrl.removingPercentEncoding ?? safeAppLauncherUrl
-            queryItems.append(URLQueryItem(name: "app_launcher_url", value: decodedOnce))
-        } else {
-            queryItems.append(URLQueryItem(name: "app_launcher_url", value: safeAppLauncherUrl))
-        }
-
-        // Add theme mode if provided
-        if let themeMode = config.themeMode {
-            queryItems.append(URLQueryItem(name: "theme_mode", value: themeMode))
-        }
-
-        urlComponents.queryItems = queryItems
-
-        if let url = urlComponents.url {
+        if let url = Self.connectorUrl(config: config) {
             let sdkAgent = TelemetryUtils.getSDKAgent(
                 sdkVersion: quilttSdkVersion,
                 platformInfo: TelemetryUtils.getRuntimePlatformInfo()
@@ -120,6 +90,34 @@ class QuilttConnectorWebview: WKWebView, WKNavigationDelegate {
             return super.load(req)
         }
         return nil
+    }
+
+    /// The URL that opens the Connector for `config`.
+    static func connectorUrl(config: QuilttConnectorConfiguration) -> URL? {
+        // URLQueryItem encodes the parameter, so it takes the decoded URL.
+        let appLauncherUrl =
+            URLUtils.resolveEncodedUrl(config.appLauncherUrl) ?? config.appLauncherUrl
+
+        var urlComponents = URLComponents()
+        urlComponents.scheme = "https"
+        urlComponents.host = "\(config.connectorId).quiltt.app"
+
+        var queryItems = [
+            URLQueryItem(name: "mode", value: "webview"),
+            URLQueryItem(name: "agent", value: "ios-\(quilttSdkVersion)"),
+            URLQueryItem(name: "app_launcher_url", value: appLauncherUrl),
+        ]
+
+        if let themeMode = config.themeMode {
+            queryItems.append(URLQueryItem(name: "theme_mode", value: themeMode))
+        }
+
+        urlComponents.queryItems = queryItems
+        // URLComponents leaves "+" unescaped, and the Connector reads a bare "+" as a space.
+        urlComponents.percentEncodedQuery = urlComponents.percentEncodedQuery?
+            .replacingOccurrences(of: "+", with: "%2B")
+
+        return urlComponents.url
     }
 
     /**

@@ -1,3 +1,41 @@
+// A readable scheme delimiter means the value is a complete URL rather than an encoded one.
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i
+
+/**
+ * Removes whole layers of percent-encoding from a URL until its scheme is readable.
+ *
+ * @remarks
+ * A URL whose scheme is already readable is returned unchanged. Its escapes belong to
+ * its own components, such as a nested `redirect_uri`, and decoding them would move
+ * nested query parameters into the outer URL.
+ *
+ * @param value - A URL that may be percent-encoded one or more times.
+ * @param maxDecodes - The most layers to remove. Defaults to 3.
+ * @returns The URL, or `null` when no scheme appears within `maxDecodes` layers or an
+ * escape sequence is malformed.
+ *
+ * @internal
+ */
+export const resolveEncodedUrl = (value: string, maxDecodes = 3): string | null => {
+  let current = value.trim()
+
+  for (let decodes = 0; !URL_SCHEME.test(current); decodes++) {
+    if (decodes === maxDecodes) return null
+
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(current).trim()
+    } catch {
+      return null
+    }
+
+    if (decoded === current) return null
+    current = decoded
+  }
+
+  return current
+}
+
 /**
  * Checks if a string appears to be already URL encoded
  * @param str - The string to check
@@ -50,11 +88,9 @@ export const createUrlWithParams = (baseUrl: string, params: Record<string, stri
       // Skip undefined or null values
       if (value == null) return
 
-      // For oauth_redirect_url specifically, ensure it's not double encoded
-      if (key === 'oauth_redirect_url' && isEncoded(value)) {
-        // Decode once to counteract the automatic encoding that will happen
-        const decodedOnce = decodeURIComponent(value)
-        url.searchParams.append(key, decodedOnce)
+      // URLSearchParams encodes the value, so it takes the decoded URL.
+      if (key === 'oauth_redirect_url') {
+        url.searchParams.append(key, resolveEncodedUrl(value) ?? value)
       } else {
         url.searchParams.append(key, value)
       }
@@ -76,10 +112,17 @@ const isDoubleEncoded = (str: string): boolean => {
 }
 
 /**
- * Normalizes a URL string by decoding it once if it appears to be double-encoded
+ * Decodes a URL once when the whole URL is double-encoded.
+ *
+ * @remarks
+ * A URL with a readable scheme is returned unchanged, because its escapes belong to its
+ * own components.
+ *
+ * @param urlStr - The URL to normalize.
+ * @returns The normalized URL.
  */
 export const normalizeUrlEncoding = (urlStr: string): string => {
-  if (isDoubleEncoded(urlStr)) {
+  if (isDoubleEncoded(urlStr) && !URL_SCHEME.test(urlStr)) {
     console.log('Detected double-encoded URL:', urlStr)
     const normalized = decodeURIComponent(urlStr)
     console.log('Normalized to:', normalized)

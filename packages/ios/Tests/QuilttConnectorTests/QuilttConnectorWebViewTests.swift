@@ -128,4 +128,36 @@ final class QuilttConnectorWebViewTests: XCTestCase {
         XCTAssertFalse(onExitCalled, "onExit should NOT be called without connectorId")
         XCTAssertFalse(onExitErrorCalled, "onExitError should NOT be called without connectorId")
     }
+
+    // MARK: - Connector URL
+
+    @MainActor
+    func testConnectorUrl_passesEveryEncodingOfAnAppLauncherUrlUnchanged() throws {
+        for layers in 0...2 {
+            for (shape, launcher) in URLFixtures.completeUrls {
+                let config = QuilttConnectorConnectConfiguration(
+                    connectorId: "test-connector",
+                    appLauncherUrl: URLFixtures.encodeTimes(launcher, layers)
+                )
+
+                let url = try XCTUnwrap(QuilttConnectorWebview.connectorUrl(config: config))
+                let message = "\(layers) layer(s), \(shape)"
+                XCTAssertEqual(
+                    URLFixtures.queryValue("app_launcher_url", in: url.absoluteString), launcher, message)
+                XCTAssertNil(URLFixtures.queryValue("step", in: url.absoluteString), message)
+                XCTAssertFalse(url.query?.contains("+") ?? false, message)
+            }
+        }
+    }
+
+    @MainActor
+    func testConnectorUrl_passesAMalformedAppLauncherUrlAsGiven() throws {
+        let config = QuilttConnectorConnectConfiguration(
+            connectorId: "test-connector",
+            appLauncherUrl: "%E0%A4%A"
+        )
+
+        let url = try XCTUnwrap(QuilttConnectorWebview.connectorUrl(config: config))
+        XCTAssertEqual(URLFixtures.queryValue("app_launcher_url", in: url.absoluteString), "%E0%A4%A")
+    }
 }

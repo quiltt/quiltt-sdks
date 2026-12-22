@@ -4,8 +4,11 @@ import {
   createUrlWithParams,
   isEncoded,
   normalizeUrlEncoding,
+  resolveEncodedUrl,
   smartEncodeURIComponent,
 } from '@/utils/url'
+
+import { COMPLETE_URLS, encodeTimes, LAYERED_URLS, UNRESOLVABLE_VALUES } from '../fixtures/urls'
 
 describe('URL Utilities', () => {
   beforeEach(() => {
@@ -178,6 +181,30 @@ describe('URL Utilities', () => {
         expect.any(Error)
       )
     })
+
+    it.each(Object.entries(COMPLETE_URLS))(
+      'should keep an oauth_redirect_url with %s intact, however it is encoded',
+      (_shape, launcher) => {
+        for (const layers of [0, 1, 2]) {
+          const result = new URL(
+            createUrlWithParams('https://api.example.com/path', {
+              oauth_redirect_url: encodeTimes(launcher, layers),
+            })
+          )
+
+          expect(result.searchParams.get('oauth_redirect_url')).toBe(launcher)
+          expect(result.searchParams.has('step')).toBe(false)
+        }
+      }
+    )
+
+    it('should keep a malformed oauth_redirect_url as given', () => {
+      const result = new URL(
+        createUrlWithParams('https://api.example.com/path', { oauth_redirect_url: '%E0%A4%A' })
+      )
+
+      expect(result.searchParams.get('oauth_redirect_url')).toBe('%E0%A4%A')
+    })
   })
 
   describe('normalizeUrlEncoding', () => {
@@ -268,6 +295,60 @@ describe('URL Utilities', () => {
     it('should handle URLs with % characters that are not part of encoding', () => {
       const url = 'https://example.com/percent%symbol'
       expect(normalizeUrlEncoding(url)).toBe(url)
+    })
+
+    it.each(Object.entries(COMPLETE_URLS))('should not modify a URL with %s', (_shape, url) => {
+      expect(normalizeUrlEncoding(url)).toBe(url)
+    })
+
+    it('should still decode a double-encoded URL without a readable scheme', () => {
+      expect(normalizeUrlEncoding('https%253A%252F%252Fbank.example.com')).toBe(
+        'https%3A%2F%2Fbank.example.com'
+      )
+    })
+  })
+  describe('resolveEncodedUrl', () => {
+    it.each(Object.entries(COMPLETE_URLS))('returns a URL with %s unchanged', (_shape, url) => {
+      expect(resolveEncodedUrl(url)).toBe(url)
+    })
+
+    it.each(LAYERED_URLS)(
+      'removes %i layer(s) of encoding from a URL with %s',
+      (_layers, _shape, url, encoded) => {
+        expect(resolveEncodedUrl(encoded)).toBe(url)
+      }
+    )
+
+    it('keeps a nested query parameter inside its redirect_uri', () => {
+      const url = COMPLETE_URLS['a nested redirect_uri with its own query']
+      const resolved = new URL(resolveEncodedUrl(encodeURIComponent(url)) as string)
+
+      expect(resolved.searchParams.has('step')).toBe(false)
+      expect(resolved.searchParams.get('redirect_uri')).toBe(
+        'https://aggregator.example.com/oauth/callback?step=consent&member=MBR-1'
+      )
+      expect(resolved.searchParams.get('state')).toBe('a+b==')
+    })
+
+    it('stops at the decode limit', () => {
+      const url = 'https://bank.example.com/login'
+
+      expect(resolveEncodedUrl(encodeTimes(url, 4))).toBeNull()
+      expect(resolveEncodedUrl(encodeTimes(url, 4), 4)).toBe(url)
+      expect(resolveEncodedUrl(encodeURIComponent(url), 0)).toBeNull()
+    })
+
+    it('trims whitespace around the value and around a decoded layer', () => {
+      expect(resolveEncodedUrl('  https://bank.example.com/login\n')).toBe(
+        'https://bank.example.com/login'
+      )
+      expect(resolveEncodedUrl('%20https%3A%2F%2Fbank.example.com%2Flogin%20')).toBe(
+        'https://bank.example.com/login'
+      )
+    })
+
+    it.each(UNRESOLVABLE_VALUES)('returns null for %j', (value) => {
+      expect(resolveEncodedUrl(value)).toBeNull()
     })
   })
 })

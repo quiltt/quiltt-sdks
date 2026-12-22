@@ -2,6 +2,41 @@ import 'package:flutter/foundation.dart';
 
 /// Utility functions for handling URL encoding/decoding
 class URLUtils {
+  // A readable scheme delimiter means the value is a complete URL rather than an
+  // encoded one.
+  static final _urlScheme = RegExp(
+    r'^[a-z][a-z0-9+.\-]*:',
+    caseSensitive: false,
+  );
+
+  /// Removes whole layers of percent-encoding from [value] until its scheme is
+  /// readable.
+  ///
+  /// A URL whose scheme is already readable is returned unchanged: its escapes
+  /// belong to its own components, such as a nested `redirect_uri`, and decoding
+  /// them would move nested query parameters into the outer URL. Returns null
+  /// when no scheme appears within [maxDecodes] layers or an escape sequence is
+  /// malformed.
+  static String? resolveEncodedUrl(String value, {int maxDecodes = 3}) {
+    var current = value.trim();
+
+    for (var decodes = 0; !_urlScheme.hasMatch(current); decodes++) {
+      if (decodes == maxDecodes) return null;
+
+      final String decoded;
+      try {
+        decoded = Uri.decodeComponent(current).trim();
+      } catch (_) {
+        return null;
+      }
+
+      if (decoded == current) return null;
+      current = decoded;
+    }
+
+    return current;
+  }
+
   /// Checks if a string appears to be already URL encoded
   static bool isEncoded(String string) {
     if (string.isEmpty) return false;
@@ -49,9 +84,12 @@ class URLUtils {
     return RegExp(r'%25[0-9A-F]{2}', caseSensitive: false).hasMatch(string);
   }
 
-  /// Normalizes a URL string by decoding it once if it appears to be double-encoded
+  /// Decodes a URL once when the whole URL is double-encoded.
+  ///
+  /// A URL with a readable scheme is returned unchanged, because its escapes
+  /// belong to its own components.
   static String normalizeUrlEncoding(String urlString) {
-    if (isDoubleEncoded(urlString)) {
+    if (isDoubleEncoded(urlString) && !_urlScheme.hasMatch(urlString)) {
       debugPrint('Detected double-encoded URL: $urlString');
       final normalized = Uri.decodeComponent(urlString);
       debugPrint('Normalized to: $normalized');

@@ -31,13 +31,7 @@ import type {
 } from 'react-native-webview/lib/WebViewTypes'
 
 import { useProviderSession } from '@/hooks/useProviderSession'
-import {
-  ErrorReporter,
-  getSDKAgent,
-  isEncoded,
-  normalizeUrlEncoding,
-  smartEncodeURIComponent,
-} from '@/utils'
+import { ErrorReporter, getSDKAgent, normalizeUrlEncoding, resolveEncodedUrl } from '@/utils'
 import { checkConnectorUrl, type PreFlightCheck } from '@/utils/connectorAssets'
 import { version } from '@/version'
 
@@ -234,14 +228,10 @@ export const handleOAuthUrl = async (
     return
   }
 
-  // Track whether normalization succeeded (and changed the URL) so the
-  // catch block can decide whether a fallback attempt is worthwhile.
-  let normalizedUrl = urlString
-
   try {
     // Normalization can throw on malformed escape sequences (e.g. "%ZZ"), so
     // it must run inside this try to still report failure via onFailure.
-    normalizedUrl = normalizeUrlEncoding(urlString)
+    const normalizedUrl = normalizeUrlEncoding(urlString)
 
     // Open the normalized URL directly without a preflight check, since
     // `openURL()` reports success/failure authoritatively.
@@ -249,20 +239,6 @@ export const handleOAuthUrl = async (
   } catch (error) {
     console.error('OAuth URL handling error:', error)
 
-    // Only retry with the original URL if normalization changed it AND it is
-    // still a well-formed HTTPS URL. Opening a double-encoded value (e.g.
-    // "https%3A%2F%2F…") has no resolvable scheme and is guaranteed to fail.
-    if (urlString !== normalizedUrl && /^https:\/\//i.test(urlString)) {
-      try {
-        console.log('Attempting fallback OAuth opening')
-        await Linking.openURL(urlString)
-        return // fallback succeeded
-      } catch (fallbackError) {
-        console.error('Fallback OAuth opening failed:', fallbackError)
-      }
-    }
-
-    // Both attempts failed — notify via callback
     const err = error instanceof Error ? error : new Error(String(error))
     onFailure?.(err)
   }
@@ -408,9 +384,9 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
     })();
   `
 
-    // Ensure effectiveAppLauncherUrl is encoded properly - only once
-    const safeAppLauncherUrl = useMemo(() => {
-      return smartEncodeURIComponent(effectiveAppLauncherUrl)
+    // searchParams encodes the parameter, so it takes the decoded URL.
+    const appLauncherUrlParam = useMemo(() => {
+      return resolveEncodedUrl(effectiveAppLauncherUrl) ?? effectiveAppLauncherUrl
     }, [effectiveAppLauncherUrl])
 
     const hasConfiguredAppLauncherUrl = useMemo(() => {
@@ -494,15 +470,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       }
 
       if (hasConfiguredAppLauncherUrl) {
-        // For the oauth_redirect_url, we need to be careful
-        // If it's already encoded, we need to decode it once to prevent
-        // the automatic encoding that happens with searchParams.append
-        if (isEncoded(safeAppLauncherUrl)) {
-          const decodedOnce = decodeURIComponent(safeAppLauncherUrl)
-          url.searchParams.append('oauth_redirect_url', decodedOnce)
-        } else {
-          url.searchParams.append('oauth_redirect_url', safeAppLauncherUrl)
-        }
+        url.searchParams.append('oauth_redirect_url', appLauncherUrlParam)
       }
 
       if (preflightAttempt > 0) {
@@ -515,7 +483,7 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
       connectorOrigin,
       hasConfiguredAppLauncherUrl,
       preflightAttempt,
-      safeAppLauncherUrl,
+      appLauncherUrlParam,
       sdkAgent,
       themeMode,
     ])
@@ -1006,17 +974,11 @@ const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnectorProps>(
                   onExitError?.(metadata)
                 }
 
-                if (isEncoded(navigateUrl)) {
-                  try {
-                    const decodedUrl = decodeURIComponent(navigateUrl)
-                    handleOAuthUrl(decodedUrl, onOAuthFailure)
-                  } catch (_error) {
-                    console.error('Navigate URL decoding failed, using original')
-                    handleOAuthUrl(navigateUrl, onOAuthFailure)
-                  }
-                } else {
-                  handleOAuthUrl(navigateUrl, onOAuthFailure)
+                const resolvedUrl = resolveEncodedUrl(navigateUrl)
+                if (!resolvedUrl) {
+                  console.error('Navigate URL decoding failed, using original')
                 }
+                handleOAuthUrl(resolvedUrl ?? navigateUrl, onOAuthFailure)
               } else {
                 console.error('Navigate URL missing from request')
               }

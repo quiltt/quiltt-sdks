@@ -1,8 +1,15 @@
 package app.quiltt.connector
 
 import android.net.Uri
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 
 object UrlUtils {
+    // A readable scheme delimiter means the value is a complete URL rather than an encoded one.
+    private val urlScheme = "^[a-z][a-z0-9+.\\-]*:".toRegex(RegexOption.IGNORE_CASE)
+
     /**
      * Checks if a string appears to be already URL encoded
      */
@@ -35,38 +42,77 @@ object UrlUtils {
     }
 
     /**
-     * Iteratively decodes a URL string until it resolves to a valid HTTPS URL.
+     * Removes whole layers of percent-encoding from [value] until its scheme is readable.
      *
-     * URL parameters may arrive double-encoded (e.g., https%253A%252F%252F...) due to
-     * how they are passed through the quilttconnector:// scheme. This function decodes
-     * up to [maxAttempts] times, stopping as soon as the result parses as an HTTPS URL.
+     * A URL whose scheme is already readable is returned unchanged: its escapes belong to its
+     * own components, such as a nested `redirect_uri`, and decoding them would move nested
+     * query parameters into the outer URL.
      *
-     * @param urlString The possibly-encoded URL string
-     * @param maxAttempts Maximum number of decode iterations (default 3)
-     * @return The resolved HTTPS URL string, or null if it could not be resolved
+     * @return The URL, or null when no scheme appears within [maxDecodes] layers or an escape
+     *   sequence is malformed.
+     */
+    fun resolveEncodedUrl(value: String, maxDecodes: Int = 3): String? {
+        var current = value.trim()
+        var decodes = 0
+
+        while (!urlScheme.containsMatchIn(current)) {
+            if (decodes == maxDecodes) return null
+            val decoded = decodeComponent(current)?.trim() ?: return null
+            if (decoded == current) return null
+            current = decoded
+            decodes++
+        }
+
+        return current
+    }
+
+    /**
+     * Resolves [urlString] with [resolveEncodedUrl] and returns it only when it is an HTTPS URL.
      */
     fun resolveUrl(urlString: String, maxAttempts: Int = 3): String? {
-        var decoded = urlString
-        var attempts = 0
+        val resolved = resolveEncodedUrl(urlString, maxAttempts) ?: return null
+        val isHttps = Uri.parse(resolved).scheme?.equals("https", ignoreCase = true) == true
+        return if (isHttps) resolved else null
+    }
 
-        while (attempts < maxAttempts) {
-            val uri = Uri.parse(decoded)
-            if (uri.scheme?.equals("https", ignoreCase = true) == true) {
-                return decoded
+    // Uri.decode substitutes U+FFFD for a malformed escape, which would turn a broken layer into
+    // a URL with different contents, so this decoder fails instead.
+    private fun decodeComponent(value: String): String? {
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        val decoded = StringBuilder()
+        val bytes = ByteArrayOutputStream()
+
+        fun flushBytes(): Boolean {
+            if (bytes.size() == 0) return true
+            return try {
+                decoded.append(decoder.decode(ByteBuffer.wrap(bytes.toByteArray())))
+                bytes.reset()
+                true
+            } catch (e: CharacterCodingException) {
+                false
+            }
+        }
+
+        var index = 0
+        while (index < value.length) {
+            val char = value[index]
+            if (char != '%') {
+                if (!flushBytes()) return null
+                decoded.append(char)
+                index++
+                continue
             }
 
-            val next = Uri.decode(decoded)
-            if (next == decoded) break
-            decoded = next
-            attempts++
+            if (index + 2 >= value.length) return null
+            val high = Character.digit(value[index + 1], 16)
+            val low = Character.digit(value[index + 2], 16)
+            if (high < 0 || low < 0) return null
+            bytes.write(high * 16 + low)
+            index += 3
         }
 
-        // The last decoded value produced by the loop was never validated
-        val uri = Uri.parse(decoded)
-        if (uri.scheme?.equals("https", ignoreCase = true) == true) {
-            return decoded
-        }
-
-        return null
+        return if (flushBytes()) decoded.toString() else null
     }
 }

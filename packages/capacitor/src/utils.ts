@@ -16,6 +16,51 @@ export const isWebUrl = (value: string): boolean => {
   }
 }
 
+// A readable scheme delimiter means the value is a complete URL rather than an encoded one.
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i
+
+/**
+ * Removes whole layers of percent-encoding from a URL until its scheme is readable.
+ *
+ * @remarks
+ * A URL whose scheme is already readable is returned unchanged. Its escapes belong to
+ * its own components, such as a nested `redirect_uri` or an OAuth `state`, and
+ * decoding them would move nested query parameters into the outer URL.
+ *
+ * @param value - A URL that may be percent-encoded one or more times.
+ * @param maxDecodes - The most layers to remove. Defaults to 3.
+ * @returns The URL, or `null` when no scheme appears within `maxDecodes` layers or an
+ * escape sequence is malformed.
+ */
+export const resolveEncodedUrl = (value: string, maxDecodes = 3): string | null => {
+  let current = value.trim()
+
+  for (let decodes = 0; !URL_SCHEME.test(current); decodes++) {
+    if (decodes === maxDecodes) return null
+
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(current).trim()
+    } catch {
+      return null
+    }
+
+    if (decoded === current) return null
+    current = decoded
+  }
+
+  return current
+}
+
+/**
+ * Returns the decoded form of a URL the app supplied, or the trimmed value when it is
+ * not a URL.
+ *
+ * @param value - An app launcher or OAuth callback URL, possibly percent-encoded.
+ * @returns The value to pass to a URL builder or the Connector.
+ */
+export const normalizeUrlValue = (value: string): string => resolveEncodedUrl(value) ?? value.trim()
+
 /**
  * Reads why an `ExitError` happened from a Connector message: either a
  * ready-made `error` object or a bare `errorCode`. Unknown codes pass through.

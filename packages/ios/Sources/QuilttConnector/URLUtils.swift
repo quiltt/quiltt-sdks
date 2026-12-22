@@ -42,39 +42,53 @@ class URLUtils {
     }
 
     /**
-     Iteratively decodes a URL string until it resolves to a valid HTTPS URL.
+     Removes whole layers of percent-encoding from a URL until its scheme is readable.
 
-     URL parameters may arrive double-encoded (e.g., https%253A%252F%252F...) due to
-     how they are passed through the quilttconnector:// scheme. This function decodes
-     up to `maxAttempts` times, stopping as soon as the result parses as an HTTPS URL.
+     A URL whose scheme is already readable is returned unchanged: its escapes belong to its
+     own components, such as a nested `redirect_uri`, and decoding them would move nested
+     query parameters into the outer URL.
+
+     - Parameter value: A URL that may be percent-encoded one or more times
+     - Parameter maxDecodes: The most layers to remove
+     - Returns: The URL, or nil when no scheme appears within `maxDecodes` layers or an
+       escape sequence is malformed
+     */
+    static func resolveEncodedUrl(_ value: String, maxDecodes: Int = 3) -> String? {
+        var current = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        var decodes = 0
+
+        while !hasScheme(current) {
+            guard decodes < maxDecodes,
+                let decoded = current.removingPercentEncoding?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                decoded != current
+            else { return nil }
+
+            current = decoded
+            decodes += 1
+        }
+
+        return current
+    }
+
+    /**
+     Resolves a URL with `resolveEncodedUrl` and returns it only when it is an HTTPS URL.
 
      - Parameter urlString: The possibly-encoded URL string
-     - Parameter maxAttempts: Maximum number of decode iterations (default 3)
+     - Parameter maxAttempts: The most encoding layers to remove
      - Returns: The resolved HTTPS URL string, or nil if it could not be resolved
      */
     static func resolveUrl(_ urlString: String, maxAttempts: Int = 3) -> String? {
-        var decoded = urlString
-        var attempts = 0
+        guard let resolved = resolveEncodedUrl(urlString, maxDecodes: maxAttempts),
+            let url = URL(string: resolved),
+            url.scheme?.lowercased() == "https"
+        else { return nil }
 
-        while attempts < maxAttempts {
-            if let url = URL(string: decoded),
-               url.scheme?.lowercased() == "https"
-            {
-                return decoded
-            }
+        return resolved
+    }
 
-            guard let next = decoded.removingPercentEncoding, next != decoded else { break }
-            decoded = next
-            attempts += 1
-        }
-
-        // The last decoded value produced by the loop was never validated
-        if let url = URL(string: decoded),
-           url.scheme?.lowercased() == "https"
-        {
-            return decoded
-        }
-
-        return nil
+    // A readable scheme delimiter means the value is a complete URL rather than an encoded one.
+    private static func hasScheme(_ value: String) -> Bool {
+        value.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression) != nil
     }
 }
