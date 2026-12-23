@@ -121,6 +121,7 @@ overrides:
   'yargs@>18.0.0 <=18.1.0': ^18.1.0
   'zod@3': 4.6.6
   'glob@14': 15.0.5
+  'plist@3': 5.0.1
 permissions:
   '@apollo/client':
     skills: true
