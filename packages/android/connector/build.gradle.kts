@@ -96,7 +96,7 @@ publishing {
         register<MavenPublication>("connector") {
             groupId = "io.quiltt"
             artifactId = "connector"
-            version = "6.4.0"
+            version = "6.4.1"
 
             pom {
                 name.set("Quiltt Connector")
