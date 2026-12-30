@@ -16,7 +16,7 @@ Follow the commit-message conventions in [commit-message.instructions.md](commit
 - `## Summary` is 1–2 sentences covering the problem and the change. Use a short bullet list for anything more, one fact per bullet.
 - Keep the template's `CHANGELOG_START` / `CHANGELOG_END` markers and delete changelog sections that do not apply. The changeset fragment is the changelog source of truth; never copy it into the PR body as a second changelog.
 - Do not add sections the template does not have. Do not leak conversation, prompt, or iteration history.
-- Include the exact validation commands you ran and their results. Listing a command without a result is not evidence.
+- Include the exact validation commands you ran and their results. Listing a command without a result is not evidence. For a suite you did not run, say where it runs, such as CI.
 - Leave checklist boxes unchecked; a human owns the review and merge.
 
 ## Assignee

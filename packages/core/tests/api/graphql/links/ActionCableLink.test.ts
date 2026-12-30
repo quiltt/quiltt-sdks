@@ -1600,4 +1600,105 @@ describe('ActionCableLink', () => {
     expect(mockSubscription.perform).not.toHaveBeenCalled()
     expect(mockSubscription.unsubscribe).toHaveBeenCalled()
   })
+
+  describe('teardown', () => {
+    const subscribe = () => {
+      let handlers!: {
+        connected: () => void
+        received: (payload: { result: unknown; more: boolean }) => void
+        disconnected: () => void
+      }
+      const channel = { perform: vi.fn(), unsubscribe: vi.fn() }
+      const create = vi.fn((_config, createdHandlers) => {
+        handlers = createdHandlers
+        return channel
+      })
+      vi.mocked(createConsumer).mockReturnValue({ subscriptions: { create } } as any)
+
+      const operation = {
+        query: gql`
+          subscription TestSubscription {
+            mockField
+          }
+        `,
+        variables: {},
+        operationName: 'TestSubscription',
+      } as unknown as ApolloLink.Operation
+      const next = vi.fn()
+      const subscription = new ActionCableLink({})
+        .request(operation, () => new Observable<ApolloLink.Result>(() => {}))
+        .subscribe({ next })
+
+      return { channel, handlers, next, subscription }
+    }
+
+    it('should wait for the server to confirm the subscription before unsubscribing', () => {
+      const { channel, handlers, subscription } = subscribe()
+
+      subscription.unsubscribe()
+      expect(channel.unsubscribe).not.toHaveBeenCalled()
+
+      handlers.connected()
+      expect(channel.unsubscribe).toHaveBeenCalledTimes(1)
+      expect(channel.perform).not.toHaveBeenCalled()
+    })
+
+    it('should wait for the first response before unsubscribing', () => {
+      const { channel, handlers, next, subscription } = subscribe()
+
+      handlers.connected()
+      subscription.unsubscribe()
+      expect(channel.unsubscribe).not.toHaveBeenCalled()
+
+      handlers.received({ result: { data: { late: true } }, more: true })
+      expect(channel.unsubscribe).toHaveBeenCalledTimes(1)
+      expect(next).not.toHaveBeenCalled()
+    })
+
+    it('should unsubscribe immediately once the server has responded', () => {
+      const { channel, handlers, subscription } = subscribe()
+
+      handlers.connected()
+      handlers.received({ result: { data: { mockField: true } }, more: true })
+      subscription.unsubscribe()
+
+      expect(channel.unsubscribe).toHaveBeenCalledTimes(1)
+    })
+
+    it('should unsubscribe when the server ends the subscription', () => {
+      const { channel, handlers } = subscribe()
+
+      handlers.connected()
+      handlers.received({ result: { data: { mockField: true } }, more: false })
+
+      expect(channel.unsubscribe).toHaveBeenCalledTimes(1)
+    })
+
+    it('should wait for a new response after reconnecting without a disconnect event', () => {
+      const { channel, handlers, subscription } = subscribe()
+
+      handlers.connected()
+      handlers.received({ result: { data: { mockField: true } }, more: true })
+      handlers.connected()
+      subscription.unsubscribe()
+      expect(channel.unsubscribe).not.toHaveBeenCalled()
+
+      handlers.received({ result: { data: { mockField: true } }, more: true })
+      expect(channel.unsubscribe).toHaveBeenCalledTimes(1)
+    })
+
+    it('should wait for the reconnected subscription when torn down while disconnected', () => {
+      const { channel, handlers, subscription } = subscribe()
+
+      handlers.connected()
+      handlers.received({ result: { data: { mockField: true } }, more: true })
+      handlers.disconnected()
+      subscription.unsubscribe()
+      expect(channel.unsubscribe).not.toHaveBeenCalled()
+
+      handlers.connected()
+      expect(channel.unsubscribe).toHaveBeenCalledTimes(1)
+      expect(channel.perform).toHaveBeenCalledTimes(1)
+    })
+  })
 })

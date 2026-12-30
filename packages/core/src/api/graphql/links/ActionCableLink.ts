@@ -74,6 +74,9 @@ export class ActionCableLink extends ApolloLink {
 
     return new Observable((observer) => {
       let cancelled = false
+      // Action Cable can run a connection's commands out of order, so an unsubscribe sent before the
+      // server answers the previous command can overtake it. Teardown waits for that answer.
+      let awaitingServer = true
       const channelId = Math.round(Date.now() + Math.random() * 100000).toString(16)
       const actionName = this.actionName
       const connectionParams =
@@ -93,7 +96,11 @@ export class ActionCableLink extends ApolloLink {
         ),
         {
           connected: (args?: { reconnected: boolean }) => {
-            if (cancelled) return
+            if (cancelled) {
+              channel.unsubscribe()
+              return
+            }
+            awaitingServer = true
             channel.perform(actionName, {
               query: operation.query ? print(operation.query) : null,
               variables: operation.variables,
@@ -105,7 +112,11 @@ export class ActionCableLink extends ApolloLink {
           },
 
           received: (payload: { result: RequestResult; more: any }) => {
-            if (cancelled) return
+            awaitingServer = false
+            if (cancelled) {
+              channel.unsubscribe()
+              return
+            }
 
             if (payload?.result?.data || payload?.result?.errors) {
               observer.next(payload.result)
@@ -121,6 +132,7 @@ export class ActionCableLink extends ApolloLink {
           // the WebSocket connection state which users may want to know about
           // for cleanup/status purposes, even after the observable completes.
           disconnected: () => {
+            awaitingServer = true
             callbacks.disconnected?.()
           },
         }
@@ -129,7 +141,7 @@ export class ActionCableLink extends ApolloLink {
       // Return teardown logic
       return () => {
         cancelled = true
-        channel.unsubscribe()
+        if (!awaitingServer) channel.unsubscribe()
       }
     })
   }
