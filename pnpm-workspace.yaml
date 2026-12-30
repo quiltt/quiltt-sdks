@@ -62,10 +62,11 @@ catalog:
   mode: prefer
   unused: prune
 catalogs:
-  # Expo pins its own React pair; the rest of the workspace uses the default.
+  # Expo pins its own React pair and matching types; the rest of the workspace uses the default.
   expo:
-    react: '19.2.3'
-    react-dom: '19.2.3'
+    '@types/react': '~19.3.0'
+    react: '19.3.0'
+    react-dom: '19.3.0'
   # The packages install TS 6 under an alias so the `typescript` bin does not
   # collide with `typescript-7`.
   typescript6:
