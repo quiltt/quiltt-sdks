@@ -9,7 +9,7 @@ import {
   watch,
 } from 'vue'
 
-import { resolveEncodedUrl } from '@quiltt/core/utils'
+import { createUniqueId, resolveEncodedUrl } from '@quiltt/core/utils'
 import type { ConnectorSDKCallbackMetadata } from '@quiltt/vue'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/vue'
 
@@ -22,14 +22,6 @@ import { exitErrorFromMessage, isWebUrl, normalizeUrlValue } from '../../utils'
  * error rather than something a retry can fix.
  */
 const INVALID_CONNECTOR_ID_MESSAGE = 'Invalid connector ID. Unable to load the Quiltt Connector.'
-
-/**
- * The Connector echoes this ID on every message it sends and rejects an `Options`
- * message that carries a different one, so each component talks only to its own frame.
- */
-const createChannelId = (): string =>
-  globalThis.crypto?.randomUUID?.() ??
-  `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
 
 type ConnectorOptions = {
   token: string | null | undefined
@@ -134,7 +126,9 @@ export const QuilttConnector = defineComponent({
     const { session } = useQuilttSession()
     const isLoaded = ref(false)
     const loadError = ref<string | null>(null)
-    const channelId = createChannelId()
+    // The Connector echoes this ID on every message it sends and rejects an `Options` message that
+    // carries a different one, so each component talks only to its own frame.
+    const channelId = createUniqueId()
     // What the Connector currently holds; null until it loads, and again after each reload.
     let sentOptions: ConnectorOptions | null = null
     // Outlives reloads: once handed a token, the Connector may resume that session on its

@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react'
 
-import { resolveEncodedUrl } from '@quiltt/core/utils'
+import { createUniqueId, resolveEncodedUrl } from '@quiltt/core/utils'
 import type { ConnectorSDKCallbackMetadata, ConnectorSDKCallbacks } from '@quiltt/react'
 import { ConnectorSDKEventType, isTrustedQuilttUrl, useQuilttSession } from '@quiltt/react'
 
@@ -60,14 +60,6 @@ type QuilttConnectorProps = {
  */
 const INVALID_CONNECTOR_ID_MESSAGE = 'Invalid connector ID. Unable to load the Quiltt Connector.'
 
-/**
- * The Connector echoes this ID on every message it sends and rejects an `Options`
- * message that carries a different one, so each component talks only to its own frame.
- */
-const createChannelId = (): string =>
-  globalThis.crypto?.randomUUID?.() ??
-  `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
-
 type ConnectorOptions = {
   token: string | null | undefined
   connectionId: string | undefined
@@ -104,7 +96,9 @@ export const QuilttConnector = forwardRef<QuilttConnectorHandle, QuilttConnector
     const { session } = useQuilttSession()
     const [isLoaded, setIsLoaded] = useState(false)
     const [loadError, setLoadError] = useState<string | null>(null)
-    const [channelId] = useState(createChannelId)
+    // The Connector echoes this ID on every message it sends and rejects an `Options` message that
+    // carries a different one, so each component talks only to its own frame.
+    const [channelId] = useState(createUniqueId)
     // What the Connector currently holds; null until it loads, and again after each reload.
     const sentOptionsRef = useRef<ConnectorOptions | null>(null)
     // Outlives reloads: once handed a token, the Connector may resume that session on its

@@ -80,7 +80,7 @@ Prune stale entries. When recalling memory, verify it against the current repo.
 - Ask clarifying questions when requirements are ambiguous.
 - Present options with trade-offs when several approaches are valid.
 - Report progress, blockers, assumptions, and the exact validation commands you ran.
-- Do not leak conversation, prompt, or iteration history, or details of the agent's environment, into code comments, commits, pull requests, or other maintainer-facing prose.
+- Write code comments, commits, changesets, and pull requests using only what a reader can find in this repository or other public sources. Leave out conversation, prompts, iteration history, and details of the agent's environment.
 
 ### Posting on GitHub
 
