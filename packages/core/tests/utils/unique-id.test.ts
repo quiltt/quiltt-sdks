@@ -8,6 +8,7 @@ describe('createUniqueId', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('should return a UUID', () => {
@@ -20,6 +21,14 @@ describe('createUniqueId', () => {
   ])('should not repeat within one millisecond when %s', (_reason, crypto) => {
     vi.stubGlobal('crypto', crypto)
     vi.useFakeTimers()
+
+    expect(createMany(10_000).size).toBe(10_000)
+  })
+
+  it('should not repeat when the time and random values repeat', () => {
+    vi.stubGlobal('crypto', undefined)
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
 
     expect(createMany(10_000).size).toBe(10_000)
   })
