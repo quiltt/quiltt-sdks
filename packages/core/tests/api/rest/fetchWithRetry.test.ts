@@ -4,25 +4,24 @@ type MockResponse = {
   status: number
   statusText: string
   headers: Headers
-  json: () => Promise<unknown>
+  text: () => Promise<string>
 }
 
 const createResponse = ({
   status,
   statusText = 'OK',
   data,
-  shouldRejectJson = false,
+  bodyText,
 }: {
   status: number
   statusText?: string
   data?: unknown
-  shouldRejectJson?: boolean
+  bodyText?: string
 }): MockResponse => ({
   status,
   statusText,
   headers: new Headers(),
-  json: () =>
-    shouldRejectJson ? Promise.reject(new Error('Invalid JSON')) : Promise.resolve(data),
+  text: () => Promise.resolve(bodyText ?? (data === undefined ? '' : JSON.stringify(data))),
 })
 
 describe('fetchWithRetry', () => {
@@ -55,14 +54,23 @@ describe('fetchWithRetry', () => {
     })
   })
 
-  it('returns null data when JSON parsing fails', async () => {
-    fetchMock.mockResolvedValueOnce(createResponse({ status: 204, shouldRejectJson: true }))
+  it('returns null data for a 204 with no body', async () => {
+    fetchMock.mockResolvedValueOnce(createResponse({ status: 204 }))
 
     const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
     const response = await fetchWithRetry('/test')
 
     expect(response.data).toBeNull()
     expect(response.ok).toBe(true)
+  })
+
+  it('keeps a bodyless accepted challenge as a successful response', async () => {
+    fetchMock.mockResolvedValueOnce(createResponse({ status: 202, statusText: 'Accepted' }))
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+    const response = await fetchWithRetry('/test', { retry: true })
+
+    expect(response).toMatchObject({ status: 202, data: null, ok: true })
   })
 
   it('uses custom validateStatus for non-2xx responses', async () => {
@@ -192,5 +200,92 @@ describe('fetchWithRetry', () => {
     const delays = setTimeoutSpy.mock.calls.map((call) => call[1])
     expect(delays).toEqual([150, 300])
     expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not retry a request the caller aborted', async () => {
+    fetchMock.mockRejectedValue(
+      Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })
+    )
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+    const controller = new AbortController()
+    const promise = fetchWithRetry('/test', { retry: true, signal: controller.signal })
+    const rejection = expect(promise).rejects.toThrow('The operation was aborted')
+
+    await vi.runAllTimersAsync()
+    await rejection
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops waiting out the back-off when the caller aborts', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('Network down'))
+    const controller = new AbortController()
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+    const promise = fetchWithRetry('/test', {
+      retry: true,
+      retriesRemaining: 5,
+      signal: controller.signal,
+    })
+    const rejection = expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+
+    // Let the first attempt fail and the back-off begin, then cancel it.
+    await vi.advanceTimersByTimeAsync(0)
+    controller.abort()
+
+    await rejection
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the abort itself when the signal carries no reason', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('Network down'))
+    let onAbort: (() => void) | undefined
+    const signal = {
+      aborted: false,
+      reason: undefined,
+      addEventListener: (_event: string, listener: () => void) => {
+        onAbort = listener
+      },
+      removeEventListener: vi.fn(),
+    } as unknown as AbortSignal
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+    const promise = fetchWithRetry('/test', { retry: true, retriesRemaining: 5, signal })
+    const rejection = expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+
+    await vi.advanceTimersByTimeAsync(0)
+    onAbort?.()
+
+    await rejection
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a 2xx response whose body is not JSON', async () => {
+    fetchMock.mockResolvedValueOnce(
+      createResponse({ status: 200, bodyText: '<html>Bad gateway</html>' })
+    )
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+
+    await expect(fetchWithRetry('/test', { retry: true })).rejects.toThrow(
+      'Response body is not JSON (status 200)'
+    )
+    // Not retried: the server may already have acted on the request.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a 2xx response whose body fails to read without retrying', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ...createResponse({ status: 200 }),
+      text: () => Promise.reject(new TypeError('terminated')),
+    })
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+
+    await expect(fetchWithRetry('/test', { retry: true })).rejects.toThrow(
+      'Response body could not be read (status 200)'
+    )
+    // Not retried: the server already answered, so the action behind the response may have run.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

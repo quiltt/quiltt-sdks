@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Claims, JsonWebToken } from '@/auth'
-import { JsonWebTokenParse } from '@/auth'
+import { JsonWebTokenParse, sessionExpiryMs } from '@/auth'
 
 describe('JsonWebTokenParse', () => {
   it('parses a valid JWT token and returns a JsonWebToken object', () => {
@@ -51,14 +51,15 @@ describe('JsonWebTokenParse', () => {
     expect(result).toBeUndefined()
   })
 
-  it('logs an error for tokens that fail regex validation', () => {
+  it('logs an error for tokens that fail regex validation, without the token', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const invalidToken = 'invalid.token'
     const result = JsonWebTokenParse(invalidToken)
 
     expect(result).toBeUndefined()
-    expect(consoleErrorSpy).toHaveBeenCalledWith(`Invalid Session Token: ${invalidToken}`)
+    expect(consoleErrorSpy).toHaveBeenCalledWith('Invalid Session Token: not three JWT segments')
+    expect(consoleErrorSpy.mock.calls.flat().join(' ')).not.toContain(invalidToken)
 
     consoleErrorSpy.mockRestore()
   })
@@ -72,8 +73,63 @@ describe('JsonWebTokenParse', () => {
     const result = JsonWebTokenParse(tokenWithInvalidPayload)
 
     expect(result).toBeUndefined()
-    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid Session Token:'))
+    expect(consoleErrorSpy).toHaveBeenCalledWith('Invalid Session Token: payload is not JSON')
 
     consoleErrorSpy.mockRestore()
+  })
+
+  it('logs an error and returns undefined when the payload is not base64', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    // A single base64 character cannot be padded into a whole group, so decoding fails.
+    const tokenWithUndecodablePayload = 'header.a.signature'
+
+    const result = JsonWebTokenParse(tokenWithUndecodablePayload)
+
+    expect(result).toBeUndefined()
+    expect(consoleErrorSpy).toHaveBeenCalledWith('Invalid Session Token: payload is not base64url')
+
+    consoleErrorSpy.mockRestore()
+  })
+
+  it('decodes a base64url payload written without padding', () => {
+    // The payload holds characters a standard base64 alphabet would replace.
+    const payload = Buffer.from('{"exp":1,"sub":"???"}').toString('base64url')
+    const token = `header.${payload}.signature`
+
+    const result = JsonWebTokenParse<{ exp: number; sub: string }>(token)
+
+    expect(result?.claims).toMatchObject({ exp: 1, sub: '???' })
+  })
+
+  it.each([
+    ['null', 'null'],
+    ['an array', '[]'],
+    ['a number', '42'],
+    ['a string', '"text"'],
+  ])('returns undefined when the payload is %s', (_label, payload) => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const token = `header.${Buffer.from(payload).toString('base64url')}.signature`
+
+    expect(JsonWebTokenParse(token)).toBeUndefined()
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      'Invalid Session Token: payload is not a JSON object'
+    )
+
+    consoleErrorSpy.mockRestore()
+  })
+})
+
+describe('sessionExpiryMs', () => {
+  it('reports a numeric exp as an instant in milliseconds', () => {
+    expect(sessionExpiryMs({ token: 't', claims: { exp: 1_700_000_000 } as any })).toBe(
+      1_700_000_000_000
+    )
+  })
+
+  it('reports no instant when exp is missing or not a number', () => {
+    expect(sessionExpiryMs({ token: 't', claims: {} as any })).toBeUndefined()
+    expect(sessionExpiryMs({ token: 't', claims: { exp: '1700000000' } as any })).toBeUndefined()
   })
 })

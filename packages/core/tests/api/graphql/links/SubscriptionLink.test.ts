@@ -16,7 +16,8 @@ vi.mock('@/storage', () => ({
   },
 }))
 
-vi.mock('@/auth/json-web-token', () => ({
+vi.mock('@/auth/json-web-token', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/json-web-token')>()),
   JsonWebTokenParse: vi.fn(),
 }))
 
@@ -42,6 +43,7 @@ describe('SubscriptionLink', () => {
     vi.mocked(GlobalStorage.get).mockReturnValue(null)
     vi.mocked(createConsumer).mockReturnValue({
       subscriptions: { create: vi.fn() },
+      disconnect: vi.fn(),
     } as any)
   })
 

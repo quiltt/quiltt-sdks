@@ -9,9 +9,9 @@ const requestToken = (operation: ApolloLink.Operation): string | undefined => {
   const authorization = operation.getContext().headers?.authorization
   if (typeof authorization !== 'string') return undefined
 
-  const [scheme, value] = authorization.split(' ')
-
-  return scheme?.toLowerCase() === 'bearer' ? value : undefined
+  // The scheme is case-insensitive and the credential may itself contain spaces, so only
+  // the first run of whitespace separates the two.
+  return authorization.match(/^\s*bearer\s+(.+?)\s*$/i)?.[1]
 }
 
 /**

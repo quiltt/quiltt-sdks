@@ -36,6 +36,69 @@ const getRetryDelay = (attemptNumber: number): number => {
 
 type RetryableError = Error & { retryable?: boolean; status?: number }
 
+const abortError = (): Error =>
+  Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })
+
+/** Whether the failure is the caller's `AbortSignal` cancelling the request. */
+const isAbortError = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
+
+/**
+ * Waits out a retry delay, rejecting as soon as `signal` aborts so a cancelled request does not
+ * sit through the whole back-off. Callers check the signal before waiting.
+ */
+const sleep = (delay: number, signal?: AbortSignal | null): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timeout)
+      // `reason` is missing on older runtimes, so the abort is named here instead.
+      reject(signal?.reason ?? abortError())
+    }
+
+    const timeout = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, delay)
+
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+
+/**
+ * Reads a successful response's JSON body.
+ *
+ * A bodyless response reads as `null`: `204` and `205` carry no body by definition, and `identify`
+ * answers `202` with an empty body when it sends a passcode. A body that is present but not JSON,
+ * or that fails to read, is a failed response — reading it as `null` with `ok: true` handed callers
+ * a success whose payload was never there. Neither failure is retried, because the server already
+ * answered the request — a second `identify` or `authenticate` could mint another session.
+ */
+const readJsonBody = async <T>(response: Response): Promise<T | null> => {
+  if (response.status === 204 || response.status === 205) return null
+
+  let text: string
+  try {
+    text = await response.text()
+  } catch {
+    const error = new Error(
+      `Response body could not be read (status ${response.status})`
+    ) as RetryableError
+    error.retryable = false
+    throw error
+  }
+
+  if (text.trim() === '') return null
+
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    const error = new Error(
+      `Response body is not JSON (status ${response.status})`
+    ) as RetryableError
+    error.retryable = false
+    throw error
+  }
+}
+
 /**
  * A wrapper around the native `fetch` function that adds automatic retries on failure, including network errors and HTTP 429 responses.
  * Now treats any response with status < 500 as valid.
@@ -63,7 +126,7 @@ export const fetchWithRetry = async <T>(
 
     if (isResponseOk) {
       return {
-        data: await response.json().catch(() => null),
+        data: await readJsonBody<T>(response),
         status: response.status,
         statusText: response.statusText,
         headers: response.headers,
@@ -84,7 +147,10 @@ export const fetchWithRetry = async <T>(
     throw error
   } catch (error) {
     const retryableError = error as RetryableError
-    const shouldRetry = retry && retryableError.retryable !== false
+    // A request the caller aborted is finished, not failed: retrying it would keep cancelled work
+    // running for the whole back-off budget.
+    const aborted = isAbortError(error) || fetchOptions.signal?.aborted === true
+    const shouldRetry = retry && retryableError.retryable !== false && !aborted
 
     if (shouldRetry) {
       const isRateLimited = retryableError.status === 429
@@ -96,7 +162,7 @@ export const fetchWithRetry = async <T>(
         if (isRateLimited) {
           const totalRetries = initial429Retries ?? currentRetriesRemaining
           const attemptNumber = totalRetries - currentRetriesRemaining + 1
-          await new Promise((resolve) => setTimeout(resolve, getRetryDelay(attemptNumber)))
+          await sleep(getRetryDelay(attemptNumber), fetchOptions.signal)
           return fetchWithRetry(url, {
             ...options,
             retries429Remaining: currentRetriesRemaining - 1,
@@ -106,7 +172,7 @@ export const fetchWithRetry = async <T>(
 
         const totalRetries = initialRetries ?? currentRetriesRemaining
         const attemptNumber = totalRetries - currentRetriesRemaining + 1
-        await new Promise((resolve) => setTimeout(resolve, getRetryDelay(attemptNumber)))
+        await sleep(getRetryDelay(attemptNumber), fetchOptions.signal)
         return fetchWithRetry(url, {
           ...options,
           retriesRemaining: currentRetriesRemaining - 1,

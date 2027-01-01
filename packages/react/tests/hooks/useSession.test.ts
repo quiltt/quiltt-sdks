@@ -150,6 +150,34 @@ describe('useSession', () => {
     expect(mockSetStorage).toHaveBeenCalledWith(null)
   })
 
+  it.each([
+    ['no exp claim', { sub: 'subject' }],
+    ['an exp that is not a number', { sub: 'subject', exp: '1700000000' }],
+  ])('keeps a session whose token has %s', async (_label, claims) => {
+    const setStorage = vi.fn()
+
+    const payload = btoa(JSON.stringify(claims))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '')
+    const token = `header.${payload}.signature`
+
+    vi.mocked(useStorage).mockReturnValue([token, setStorage, true])
+    GlobalStorage.set('session', token)
+
+    const { result } = renderHook(() => useSession())
+
+    // A deadline the SDK cannot read would schedule a timer that runs at 0 ms and clears the
+    // session on the spot.
+    await act(async () => {
+      await Promise.resolve()
+      vi.runAllTimers()
+    })
+
+    expect(result.current[0]?.token).toBe(token)
+    expect(setStorage).not.toHaveBeenCalled()
+  })
+
   it('maintains session for valid token', () => {
     const setStorage = vi.fn()
 

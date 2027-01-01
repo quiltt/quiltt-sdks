@@ -19,7 +19,7 @@ describe('Timeoutable', () => {
     vi.useRealTimers()
   })
 
-  it('notifies the first observer after the specified delay', () => {
+  it('notifies the observer after the specified delay', () => {
     const observer = vi.fn()
     const delay = 1000 // 1 second
 
@@ -31,7 +31,7 @@ describe('Timeoutable', () => {
     vi.advanceTimersByTime(delay)
 
     expect(observer).toHaveBeenCalledTimes(1)
-    expect(observer).toHaveBeenCalledWith(undefined) // As called by broadcast method
+    expect(observer).toHaveBeenCalledWith(undefined)
   })
 
   it('does not notify cleared observers', () => {
@@ -46,22 +46,61 @@ describe('Timeoutable', () => {
     expect(observer).not.toHaveBeenCalled()
   })
 
-  it('clears previous timeout when set is called multiple times', () => {
-    const observer1 = vi.fn()
-    const observer2 = vi.fn()
-    const delay1 = 1000
-    const delay2 = 500
+  it('clears only the callback it names', () => {
+    const observer = vi.fn()
+    const other = vi.fn()
 
-    timeoutable.set(observer1, delay1)
+    timeoutable.set(observer, 1000)
+    timeoutable.set(other, 1000)
+    timeoutable.clear(observer)
+
+    vi.advanceTimersByTime(1000)
+
+    expect(observer).not.toHaveBeenCalled()
+    expect(other).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a timer per observer so one registration cannot cancel another', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+
+    timeoutable.set(first, 1000)
     vi.advanceTimersByTime(500)
 
-    // This should replace observer1 with observer2
-    timeoutable.set(observer2, delay2)
+    timeoutable.set(second, 500)
     vi.advanceTimersByTime(500)
 
-    // Original timeout was cleared, observer1 never fires
-    expect(observer1).not.toHaveBeenCalled()
-    // New timeout fires observer2
-    expect(observer2).toHaveBeenCalledTimes(1)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+
+  it('replaces only the timer of the observer set again', () => {
+    const observer = vi.fn()
+    const other = vi.fn()
+
+    timeoutable.set(observer, 800)
+    timeoutable.set(other, 300)
+    timeoutable.set(observer, 400)
+
+    vi.advanceTimersByTime(400)
+
+    expect(observer).toHaveBeenCalledTimes(1)
+    expect(other).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(400)
+
+    // The observer's first timer was replaced rather than kept, so nothing fires again.
+    expect(observer).toHaveBeenCalledTimes(1)
+    expect(other).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not run a callback for a delay that is not finite', () => {
+    const observer = vi.fn()
+
+    timeoutable.set(observer, Number.NaN)
+
+    vi.advanceTimersByTime(1000)
+
+    expect(observer).not.toHaveBeenCalled()
   })
 })

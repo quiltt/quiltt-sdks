@@ -14,7 +14,8 @@ vi.mock('@/storage', () => ({
 }))
 
 // Mock JsonWebTokenParse
-vi.mock('@/auth/json-web-token', () => ({
+vi.mock('@/auth/json-web-token', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/json-web-token')>()),
   JsonWebTokenParse: vi.fn(),
 }))
 
@@ -190,6 +191,92 @@ describe('validateSessionToken', () => {
         expect(result.error.extensions?.reason).toBe('TOKEN_EXPIRED')
       }
       expect(mockGlobalStorage.set).toHaveBeenCalledWith('session', null)
+    })
+
+    it('should treat a token as expired at the instant its exp names', async () => {
+      const { JsonWebTokenParse } = await import('@/auth/json-web-token')
+      const exp = 1_700_000_000
+
+      mockGlobalStorage.get.mockReturnValue('boundary.token.value')
+      vi.mocked(JsonWebTokenParse).mockReturnValue({
+        token: 'boundary.token.value',
+        claims: { exp } as any,
+      })
+
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(exp * 1000)
+      try {
+        const result = validateSessionToken()
+
+        expect(result.valid).toBe(false)
+        if (!result.valid) {
+          expect(result.error.extensions?.reason).toBe('TOKEN_EXPIRED')
+        }
+      } finally {
+        nowSpy.mockRestore()
+      }
+      expect(mockGlobalStorage.set).toHaveBeenCalledWith('session', null)
+    })
+
+    it('should keep a token valid one millisecond before its exp instant', async () => {
+      const { JsonWebTokenParse } = await import('@/auth/json-web-token')
+      const exp = 1_700_000_000
+
+      mockGlobalStorage.get.mockReturnValue('boundary.token.value')
+      vi.mocked(JsonWebTokenParse).mockReturnValue({
+        token: 'boundary.token.value',
+        claims: { exp } as any,
+      })
+
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(exp * 1000 - 1)
+      try {
+        const result = validateSessionToken()
+
+        expect(result.valid).toBe(true)
+      } finally {
+        nowSpy.mockRestore()
+      }
+      expect(mockGlobalStorage.set).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('when the token cannot be read', () => {
+    it('should return TOKEN_INVALID and clear storage when the token is shaped like a JWT', async () => {
+      const { JsonWebTokenParse } = await import('@/auth/json-web-token')
+      const unreadableToken = 'header.payload.signature'
+
+      mockGlobalStorage.get.mockReturnValue(unreadableToken)
+      vi.mocked(JsonWebTokenParse).mockReturnValue(undefined)
+
+      const result = validateSessionToken()
+
+      expect(result.valid).toBe(false)
+      if (!result.valid) {
+        expect(result.error).toBeInstanceOf(GraphQLError)
+        expect(result.error.message).toBe('Session token is not valid')
+        expect(result.error.extensions?.code).toBe('UNAUTHENTICATED')
+        expect(result.error.extensions?.reason).toBe('TOKEN_INVALID')
+        expect(result.error.extensions?.documentationUrl).toBe(
+          'https://www.quiltt.dev/authentication#session-tokens'
+        )
+      }
+      expect(mockGlobalStorage.set).toHaveBeenCalledTimes(1)
+      expect(mockGlobalStorage.set).toHaveBeenCalledWith('session', null)
+    })
+
+    it('should leave a token that is not shaped like a JWT to the server', async () => {
+      const { JsonWebTokenParse } = await import('@/auth/json-web-token')
+      const opaqueToken = 'opaque-session-token'
+
+      mockGlobalStorage.get.mockReturnValue(opaqueToken)
+      vi.mocked(JsonWebTokenParse).mockReturnValue(undefined)
+
+      const result = validateSessionToken()
+
+      expect(result.valid).toBe(true)
+      if (result.valid) {
+        expect(result.token).toBe(opaqueToken)
+      }
+      expect(mockGlobalStorage.set).not.toHaveBeenCalled()
     })
   })
 

@@ -26,11 +26,64 @@ const LOCAL_SCHEMES = ['http', 'https', 'ws', 'wss']
 type ParsedOrigin = {
   scheme: string
   host: string
-  port: string | undefined
+  /** The port as the parser reports it, absent when none is written. */
+  port?: string
+  /** Set when a bracketed host is the loopback address. */
+  addressIsLoopback?: boolean
 }
 
 const matchesDomain = (host: string, domain: string) =>
   host === domain || host.endsWith(`.${domain}`)
+
+const IPV6_GROUP = /^[0-9a-f]{1,4}$/i
+
+/** The eight groups of an IPv6 address, or `undefined` when the text is not one. */
+const parseIpv6 = (text: string): number[] | undefined => {
+  const [head, tail, ...rest] = text.split('::')
+  if (rest.length > 0) return undefined
+
+  const parseGroups = (part: string): number[] | undefined => {
+    if (part === '') return []
+
+    const groups: number[] = []
+    for (const group of part.split(':')) {
+      if (!IPV6_GROUP.test(group)) return undefined
+      groups.push(Number.parseInt(group, 16))
+    }
+    return groups
+  }
+
+  const leading = parseGroups(head)
+  const trailing = parseGroups(tail ?? '')
+  if (!leading || !trailing) return undefined
+
+  if (tail === undefined) return leading.length === 8 ? leading : undefined
+  if (leading.length + trailing.length > 7) return undefined
+
+  return [...leading, ...new Array(8 - leading.length - trailing.length).fill(0), ...trailing]
+}
+
+/**
+ * Whether the address is `::1`. Every group is zero except the last, which is
+ * one, so an address written in full and the same address written short agree.
+ */
+const isLoopbackAddress = (groups: number[]): boolean =>
+  groups.slice(0, 7).every((group) => group === 0) && groups[7] === 1
+
+/** The largest port a URL parser accepts; a larger number leaves no URL to open. */
+const MAX_PORT = 65535
+
+const isPort = (text: string): boolean =>
+  text === '' || (/^\d+$/.test(text) && Number(text) <= MAX_PORT)
+
+/**
+ * The port as the URL parser reports it. Leading zeros carry no meaning, so
+ * `0443` names the default port rather than a different one.
+ */
+const parsePort = (text: string): string | undefined => {
+  const digits = text.replace(/^0+(?=\d)/, '')
+  return digits === '' ? undefined : digits
+}
 
 /**
  * A URL handed to the SDK is printable ASCII, with no backslash. Anything else
@@ -93,25 +146,38 @@ const parseOrigin = (value: string): ParsedOrigin | undefined => {
   const authority = match[2].slice(match[2].lastIndexOf('@') + 1)
   if (!authority) return undefined
 
-  // A bracketed IPv6 host keeps its colons inside the brackets.
+  // A bracketed host is an IPv6 address or nothing, since a URL parser has no
+  // other kind of bracketed host. Reading the brackets as punctuation would
+  // approve `https://[quiltt.io]`, which no parser will open.
   if (authority.startsWith('[')) {
     const end = authority.indexOf(']')
     if (end === -1) return undefined
 
-    return {
-      scheme,
-      host: authority.slice(1, end).toLowerCase(),
-      port: authority.slice(end + 1).replace(/^:/, '') || undefined,
-    }
+    const groups = parseIpv6(authority.slice(1, end))
+    if (!groups) return undefined
+
+    const remainder = authority.slice(end + 1)
+    if (remainder !== '' && !remainder.startsWith(':')) return undefined
+    if (!isPort(remainder.slice(1))) return undefined
+
+    // No rule reads the port of a bracketed host: a Quiltt host is never
+    // bracketed, and a local one accepts every port.
+    const parsed: ParsedOrigin = { scheme, host: authority.slice(1, end).toLowerCase() }
+    if (isLoopbackAddress(groups)) parsed.addressIsLoopback = true
+    return parsed
   }
 
-  const [rawHost, port] = authority.split(':')
-  if (!rawHost) return undefined
+  // Exactly one colon may separate the port. Splitting on the first would let a
+  // further segment read as part of the host while the parser refuses the value.
+  const separator = authority.lastIndexOf(':')
+  const rawHost = separator === -1 ? authority : authority.slice(0, separator)
+  const port = separator === -1 ? '' : authority.slice(separator + 1)
+  if (!rawHost || rawHost.includes(':') || !isPort(port)) return undefined
 
   const host = rawHost.toLowerCase()
   if (FORBIDDEN_HOST_CHARACTERS.test(host)) return undefined
 
-  return { scheme, host, port: port || undefined }
+  return { scheme, host, port: parsePort(port) }
 }
 
 export type TrustedUrlOptions = {
@@ -167,7 +233,9 @@ export const isTrustedQuilttUrl = (value: string, options: TrustedUrlOptions = {
     return defaultPort && TRUSTED_SCHEMES.includes(origin.scheme)
   }
 
-  const isLoopback = !!options.allowLocalHosts && LOOPBACK_HOSTNAMES.includes(origin.host)
+  const isLoopback =
+    !!options.allowLocalHosts &&
+    (origin.addressIsLoopback || LOOPBACK_HOSTNAMES.includes(origin.host))
   const isLocalDomain = (options.localHostDomains ?? []).some((domain) =>
     matchesDomain(origin.host, domain)
   )
