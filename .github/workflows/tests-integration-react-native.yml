@@ -372,6 +372,11 @@ jobs:
           # Force IPv4 loopback: modern Node resolves 'localhost' to ::1 by default,
           # but the readiness probe and Android's `adb reverse` need 127.0.0.1.
           NODE_OPTIONS: "--dns-result-order=ipv4first"
+          # @expo/cli 58 rejects requests whose Host header isn't loopback when
+          # started with --localhost, but the Android emulator connects through
+          # its 10.0.2.2 host alias. Declaring the loopback packager hostname
+          # keeps that alias allowed while Metro stays bound to 127.0.0.1.
+          REACT_NATIVE_PACKAGER_HOSTNAME: "127.0.0.1"
           EXPO_PUBLIC_QUILTT_CLIENT_ID: ${{ secrets.QUILTT_CLIENT_ID }}
           EXPO_PUBLIC_QUILTT_AUTH_TOKEN: ""
           EXPO_PUBLIC_CONNECTOR_ID: 1h6bz4vo9z
