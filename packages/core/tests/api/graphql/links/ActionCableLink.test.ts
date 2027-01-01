@@ -86,6 +86,7 @@ describe('ActionCableLink', () => {
     vi.mocked(GlobalStorage.get).mockReturnValue('shared_token')
     vi.mocked(createConsumer).mockReturnValue({
       subscriptions: { create: vi.fn() },
+      disconnect: vi.fn(),
     } as any)
 
     const link = new ActionCableLink({ session: { read: () => 'request_token' } })
@@ -204,6 +205,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -262,6 +264,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -316,6 +319,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -373,6 +377,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -427,6 +432,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -482,6 +488,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -535,6 +542,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -588,6 +596,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -648,6 +657,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -704,6 +714,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -762,6 +773,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -818,6 +830,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1194,6 +1207,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1251,6 +1265,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1308,6 +1323,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1431,6 +1447,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1481,6 +1498,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1658,6 +1676,7 @@ describe('ActionCableLink', () => {
       subscriptions: {
         create: vi.fn(() => mockSubscription),
       },
+      disconnect: vi.fn(),
     }
 
     const { createConsumer } = await import('@rails/actioncable')
@@ -1742,7 +1761,10 @@ describe('ActionCableLink', () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const create = vi.fn(() => ({ perform: vi.fn(), unsubscribe: vi.fn() }))
-    vi.mocked(createConsumer).mockReturnValue({ subscriptions: { create } } as any)
+    vi.mocked(createConsumer).mockReturnValue({
+      subscriptions: { create },
+      disconnect: vi.fn(),
+    } as any)
 
     const link = new ActionCableLink({})
     const operation = { variables: {} } as unknown as ApolloLink.Operation

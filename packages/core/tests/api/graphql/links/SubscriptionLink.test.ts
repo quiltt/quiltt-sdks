@@ -43,6 +43,7 @@ describe('SubscriptionLink', () => {
     vi.mocked(GlobalStorage.get).mockReturnValue(null)
     vi.mocked(createConsumer).mockReturnValue({
       subscriptions: { create: vi.fn() },
+      disconnect: vi.fn(),
     } as any)
   })
 

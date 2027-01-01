@@ -273,4 +273,19 @@ describe('fetchWithRetry', () => {
     // Not retried: the server may already have acted on the request.
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('rejects a 2xx response whose body fails to read without retrying', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ...createResponse({ status: 200 }),
+      text: () => Promise.reject(new TypeError('terminated')),
+    })
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+
+    await expect(fetchWithRetry('/test', { retry: true })).rejects.toThrow(
+      'Response body could not be read (status 200)'
+    )
+    // Not retried: the server already answered, so the action behind the response may have run.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })
