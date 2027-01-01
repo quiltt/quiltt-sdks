@@ -8,6 +8,7 @@ import { Observable } from 'rxjs'
 import { endpointWebsockets } from '@/config'
 import type { SessionTokenSource } from '@/session'
 import { validateSessionToken } from '@/utils/token-validation'
+import { createUniqueId } from '@/utils/unique-id'
 
 type RequestResult = ApolloLink.Result<{ [key: string]: unknown }>
 type ConnectionParams = object | ((operation: ApolloLink.Operation) => object)
@@ -77,7 +78,8 @@ export class ActionCableLink extends ApolloLink {
       // Action Cable can run a connection's commands out of order, so an unsubscribe sent before the
       // server answers the previous command can overtake it. Teardown waits for that answer.
       let awaitingServer = true
-      const channelId = Math.round(Date.now() + Math.random() * 100000).toString(16)
+      // Action Cable routes messages by this ID, so a repeat would mix up two subscriptions' data.
+      const channelId = createUniqueId()
       const actionName = this.actionName
       const connectionParams =
         typeof this.connectionParams === 'function'
