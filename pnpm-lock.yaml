@@ -228,8 +228,8 @@ catalogs:
       version: 6.0.2
 
 overrides:
-  '@capacitor/cli>tar': 8.2.1
-  '@mapbox/node-pre-gyp>tar': 8.2.1
+  '@capacitor/cli>tar': 8.2.2
+  '@mapbox/node-pre-gyp>tar': 8.2.2
   '@vue/compiler-dom@<=3.5.40': 3.5.40
   '@vue/compiler-sfc@<=3.5.40': 3.5.40
   '@vue/shared@3': 3.5.47
@@ -245,9 +245,8 @@ overrides:
   iltorb: npm:noop2@^2.0.0
   ioredis@<6.0.0: 6.0.0
   lodash@<=4.17.23: ^4.18.0
-  minimatch@10: 11.0.23
-  minimatch@11: 11.0.23
-  minimatch@9: 11.0.23
+  minimatch@10: 11.0.25
+  minimatch@9: 11.0.25
   nanoid@<=5.1.16: 5.1.16
   powershell-utils@0: 0.2.1
   query-string@7.1.3: 9.5.0
@@ -264,8 +263,9 @@ overrides:
   yargs@<18.0.0: 17.7.3
   yargs@>18.0.0 <=18.1.0: ^18.1.0
   zod@3: 4.6.6
-  glob@14: 15.0.5
+  glob@14: 15.0.18
   plist@3: 5.0.1
+  minimatch@11: 11.0.25
 
 patchedDependencies:
   yargs@17.7.3: 4539a869a6328d298b19ad31240cccae327a6de9a5dd5a3e752c2e5121280740
@@ -2185,8 +2185,8 @@ packages:
     resolution: {integrity: sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA==}
     engines: {node: '>=12'}
 
-  '@isaacs/nonrecursive-glob-match@1.1.11':
-    resolution: {integrity: sha512-sOusAQgGncjOTVw+B4F9fZOiyW4Azu+iMCg7zGOSCCUE6G3NgYL7FITkl2vb1sKbSTbZq+7vbd9OYqcGi4ls2g==}
+  '@isaacs/nonrecursive-glob-match@1.1.13':
+    resolution: {integrity: sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==}
 
   '@isaacs/ttlcache@1.4.1':
     resolution: {integrity: sha512-RQgQ4uQ+pLbqXfOmieB91ejmLwvSgv9nLx6sT6sD83s7umBypgg+OIBOBbEUiJXrfpnp9j0mRhYYdzp9uqq3lA==}
@@ -5617,8 +5617,8 @@ packages:
     deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
     hasBin: true
 
-  glob@15.0.5:
-    resolution: {integrity: sha512-mjC33OaVpvGP6fgQfG4IC/NdDnC50EgW0mTvOqMdW43l8UW7tU5iSUEhR8YgZ3z8lEiCCJKVocWcTmQgpnLIzw==}
+  glob@15.0.18:
+    resolution: {integrity: sha512-H51vLx+XGHSwcERb13Q1eH43CDH/I9JvoP1w08Bpzz93O1S/EhtEA/ru7xIxWVT+UBcn8WWLA6KN4VV47eGLxA==}
     engines: {node: 20 || >=22}
 
   globby@11.1.0:
@@ -6352,8 +6352,8 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  minimatch@11.0.23:
-    resolution: {integrity: sha512-WHiydKyU5ZyO/Oyu3Cvgzx/P6Gxh8B7Gef9f+AprkOKVyFkCFuxPxvf1zCG1RUiQ1XkKINqazRCtpQSWgAm4Hw==}
+  minimatch@11.0.25:
+    resolution: {integrity: sha512-Oru0C4Ixg+f5WOkcNlaA3a3ZSsLFuCcAlQ0WLA38XtPK55REJF5HwH2nU/c2uCwdDf4vpzrXsYQ/Bx4oigVlVA==}
     engines: {node: 20 || >=22}
 
   minipass@7.1.3:
@@ -6478,8 +6478,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.6.0:
+    resolution: {integrity: sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -6687,8 +6687,8 @@ packages:
     resolution: {integrity: sha512-Xa4Nw17FS9ApQFJ9umLiJS4orGjm7ZzwUrwamcGQuHSzDyth9boKDaycYdDcZDuqYATXw4HFXgaqWTctW/v1HA==}
     engines: {node: '>=16 || 14 >=14.18'}
 
-  path-scurry@4.1.2:
-    resolution: {integrity: sha512-oq4e9nNEdqaaFQVKfx2agcXj8kQbUq0R3dHXYuI5vOUfDKgCamsNKqvpeEaCTJa2MkYSvsfH9s2RH0CSIzoBug==}
+  path-scurry@4.1.8:
+    resolution: {integrity: sha512-Mv6fY5Eyc8PaF4BzBYbAWaTzpcF8nEzFF9O6hRVuiPI7TdJg5HYVtqgkilP8HbGAHpfHzI5jtlaB8GDKFMAr3Q==}
     engines: {node: 20 || >=22}
 
   path-type@4.0.0:
@@ -7254,8 +7254,8 @@ packages:
     resolution: {integrity: sha512-ghgmKt5o4Tly5yEG/UJp8qTd0AN7Xalw4XBtDEKP655B699qMEtra1WlXeE6WIvdEG481JvRxULKsInq/iNysw==}
     engines: {node: '>=0.10.0'}
 
-  serialize-javascript@7.1.2:
-    resolution: {integrity: sha512-GL2BWwVa6JydKO6l/ljVgjAZF4QJ3S7dWDWi53s5GZT8PJzD2fNxi67HANQGKAqPrwEpL5ba7gUBGi0Ls/sEoQ==}
+  serialize-javascript@7.1.7:
+    resolution: {integrity: sha512-1UgUFZEUwMlyfcBUsxdfjTLgmoOP0WRIdmcMUbolVmy/SuL85kt1KUaz2TepFLrG+May/bOCEae8Cm8zq4RtAQ==}
     engines: {node: '>=20.0.0'}
 
   seroval@1.8.6:
@@ -7552,8 +7552,8 @@ packages:
   tar-stream@3.2.0:
     resolution: {integrity: sha512-ojzvCvVaNp6aOTFmG7jaRD0meowIAuPc3cMMhSgKiVWws1GyHbGd/xvnyuRKcKlMpt3qvxx6r0hreCNITP9hIg==}
 
-  tar@8.2.1:
-    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
+  tar@8.2.2:
+    resolution: {integrity: sha512-SD0n5qq4mQyn/g6I2TpxzUPzMiCquZOH2E6dRmJ/E9PfV6XFz9Al2lKnGjFIBEVG69k8xnkBCmw+RmD1y7M90w==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -8953,7 +8953,7 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.4
       semver: 7.8.6
-      tar: 8.2.1
+      tar: 8.2.2
       tslib: 2.8.1
       xml2js: 0.6.2
     transitivePeerDependencies:
@@ -9395,10 +9395,10 @@ snapshots:
       expo-server: 57.0.3
       fetch-nodeshim: 0.4.10
       getenv: 2.0.0
-      glob: 15.0.5
+      glob: 15.0.18
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.5
+      node-forge: 1.6.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -9434,7 +9434,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.6':
     dependencies:
-      node-forge: 1.4.5
+      node-forge: 1.6.0
 
   '@expo/config-plugins@57.0.13(supports-color@10.2.2)(typescript@6.0.3)':
     dependencies:
@@ -9445,7 +9445,7 @@ snapshots:
       '@expo/sdk-runtime-versions': 1.0.0
       chalk: 4.1.2
       debug: 4.4.3(supports-color@10.2.2)
-      glob: 15.0.5
+      glob: 15.0.18
       semver: 7.8.6
       slugify: 1.6.9
       xcode: 4.0.0
@@ -9462,7 +9462,7 @@ snapshots:
       '@expo/config-types': 57.0.2
       '@expo/json-file': 11.0.1
       '@expo/require-utils': 57.0.7(supports-color@10.2.2)(typescript@6.0.3)
-      glob: 15.0.5
+      glob: 15.0.18
       resolve-workspace-root: 2.0.1
       semver: 7.8.6
       slugify: 1.6.9
@@ -9524,7 +9524,7 @@ snapshots:
       debug: 4.4.3(supports-color@10.2.2)
       getenv: 2.0.0
       ignore: 5.3.2
-      minimatch: 11.0.23
+      minimatch: 11.0.25
       resolve-from: 5.0.0
       semver: 7.8.6
     transitivePeerDependencies:
@@ -9589,7 +9589,7 @@ snapshots:
       chalk: 4.1.2
       debug: 4.4.3(supports-color@10.2.2)
       getenv: 2.0.0
-      glob: 15.0.5
+      glob: 15.0.18
       hermes-parser: 0.36.1
       jsc-safe-url: 0.2.4
       lightningcss: 1.33.0
@@ -9966,7 +9966,7 @@ snapshots:
       wrap-ansi: 8.1.0
       wrap-ansi-cjs: wrap-ansi@7.0.0
 
-  '@isaacs/nonrecursive-glob-match@1.1.11': {}
+  '@isaacs/nonrecursive-glob-match@1.1.13': {}
 
   '@isaacs/ttlcache@1.4.1': {}
 
@@ -10043,7 +10043,7 @@ snapshots:
       node-fetch: 2.7.0(encoding@0.1.13)
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 8.2.1
+      tar: 8.2.2
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -11231,7 +11231,7 @@ snapshots:
 
   '@rollup/plugin-terser@1.0.2(rollup@4.69.3)':
     dependencies:
-      serialize-javascript: 7.1.2
+      serialize-javascript: 7.1.7
       smob: 1.6.2
       terser: 5.51.3
     optionalDependencies:
@@ -11808,7 +11808,7 @@ snapshots:
       async-sema: 3.1.1
       bindings: 1.5.0
       estree-walker: 2.0.2
-      glob: 15.0.5
+      glob: 15.0.18
       graceful-fs: 4.2.11
       node-gyp-build: 4.8.4
       picomatch: 4.0.7
@@ -12874,7 +12874,7 @@ snapshots:
     dependencies:
       '@one-ini/wasm': 0.1.1
       commander: 10.0.1
-      minimatch: 11.0.23
+      minimatch: 11.0.25
       semver: 7.8.6
 
   ee-first@1.1.1: {}
@@ -13442,15 +13442,15 @@ snapshots:
     dependencies:
       foreground-child: 3.3.1
       jackspeak: 3.4.3
-      minimatch: 11.0.23
+      minimatch: 11.0.25
       minipass: 7.1.3
       package-json-from-dist: 1.0.1
       path-scurry: 1.11.1
 
-  glob@15.0.5:
+  glob@15.0.18:
     dependencies:
-      minimatch: 11.0.23
-      path-scurry: 4.1.2
+      minimatch: 11.0.25
+      path-scurry: 4.1.8
 
   globby@11.1.0:
     dependencies:
@@ -13948,7 +13948,7 @@ snapshots:
       h3: 1.15.11
       http-shutdown: 1.2.2
       jiti: 2.7.0
-      node-forge: 1.4.5
+      node-forge: 1.6.0
       pathe: 2.0.3
       std-env: 4.3.0
       tinyclip: 0.1.15
@@ -14242,9 +14242,9 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  minimatch@11.0.23:
+  minimatch@11.0.25:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.11
+      '@isaacs/nonrecursive-glob-match': 1.1.13
       brace-expansion: 5.1.6
 
   minipass@7.1.3: {}
@@ -14474,7 +14474,7 @@ snapshots:
     optionalDependencies:
       encoding: 0.1.13
 
-  node-forge@1.4.5: {}
+  node-forge@1.6.0: {}
 
   node-gyp-build@4.8.4: {}
 
@@ -14793,7 +14793,7 @@ snapshots:
       lru-cache: 10.4.3
       minipass: 7.1.3
 
-  path-scurry@4.1.2: {}
+  path-scurry@4.1.8: {}
 
   path-type@4.0.0: {}
 
@@ -15264,7 +15264,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.23
+      minimatch: 11.0.25
 
   readdirp@5.0.0: {}
 
@@ -15324,7 +15324,7 @@ snapshots:
 
   rimraf@6.1.4:
     dependencies:
-      glob: 15.0.5
+      glob: 15.0.18
       package-json-from-dist: 1.0.1
 
   rolldown-string@0.3.1(rolldown@1.2.19):
@@ -15553,7 +15553,7 @@ snapshots:
 
   serialize-error@2.1.0: {}
 
-  serialize-javascript@7.1.2: {}
+  serialize-javascript@7.1.7: {}
 
   seroval@1.8.6: {}
 
@@ -15849,7 +15849,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.2.1: {}
+  tar@8.2.2: {}
 
   teex@1.0.1:
     dependencies:
