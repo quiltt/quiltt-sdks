@@ -129,8 +129,10 @@ jobs:
         with:
           path: |
             /usr/local/lib/android/sdk/cmake/3.22.1
-            /usr/local/lib/android/sdk/ndk/26.3.11579264
-          key: android-sdk-components-${{ runner.os }}-cmake-3.22.1-ndk-26.3.11579264
+            /usr/local/lib/android/sdk/ndk/27.1.12297006
+            /usr/local/lib/android/sdk/platforms/android-37.0
+            /usr/local/lib/android/sdk/build-tools/37.0.0
+          key: android-sdk-components-${{ runner.os }}-cmake-3.22.1-ndk-27.1.12297006-build-tools-37.0.0-platforms-37.0
 
       - name: Preinstall Android SDK components
         if: matrix.platform == 'android'
@@ -142,7 +144,7 @@ jobs:
           fi
 
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "cmake;3.22.1" "ndk;26.3.11579264"
+          "$SDKMANAGER" "cmake;3.22.1" "ndk;27.1.12297006" "platforms;android-37.0" "build-tools;37.0.0"
 
       # --- iOS native build prep (moved out of the test jobs) ---
       # Split into two caches: the installed `Pods/` project state is only
@@ -362,7 +364,7 @@ jobs:
           exit 1
         working-directory: ./examples/react-native-expo
         env:
-          # @expo/cli 57 auto-installs the standalone React Native DevTools (Fusebox
+          # @expo/cli auto-installs the standalone React Native DevTools (Fusebox
           # shell) at Metro startup unless headless. That install crashes Metro on
           # Linux runners (chrome-sandbox SUID) and hangs it on macOS, so force
           # headless mode to skip it in CI.
@@ -370,6 +372,11 @@ jobs:
           # Force IPv4 loopback: modern Node resolves 'localhost' to ::1 by default,
           # but the readiness probe and Android's `adb reverse` need 127.0.0.1.
           NODE_OPTIONS: "--dns-result-order=ipv4first"
+          # @expo/cli 58 rejects requests whose Host header isn't loopback when
+          # started with --localhost, but the Android emulator connects through
+          # its 10.0.2.2 host alias. Declaring the loopback packager hostname
+          # keeps that alias allowed while Metro stays bound to 127.0.0.1.
+          REACT_NATIVE_PACKAGER_HOSTNAME: "127.0.0.1"
           EXPO_PUBLIC_QUILTT_CLIENT_ID: ${{ secrets.QUILTT_CLIENT_ID }}
           EXPO_PUBLIC_QUILTT_AUTH_TOKEN: ""
           EXPO_PUBLIC_CONNECTOR_ID: 1h6bz4vo9z
@@ -555,7 +562,7 @@ jobs:
           exit 1
         working-directory: ./examples/react-native-expo
         env:
-          # @expo/cli 57 auto-installs the standalone React Native DevTools (Fusebox
+          # @expo/cli auto-installs the standalone React Native DevTools (Fusebox
           # shell) at Metro startup unless headless. That install crashes Metro on
           # Linux runners (chrome-sandbox SUID) and hangs it on macOS, so force
           # headless mode to skip it in CI.
