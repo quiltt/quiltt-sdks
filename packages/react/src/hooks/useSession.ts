@@ -10,6 +10,7 @@ import {
   JsonWebTokenParse,
   markSessionCleared,
   SESSION_STORAGE_KEY,
+  sessionExpiryMs,
   Timeoutable,
 } from '@quiltt/core'
 
@@ -110,7 +111,11 @@ export const useSession = (
   useEffect(() => {
     if (!session) return
 
-    const expirationMS = session.claims.exp * 1000
+    const expirationMS = sessionExpiryMs(session)
+
+    // A token with no numeric `exp` has no deadline the SDK can enforce: the server ends the
+    // session, and scheduling a timer for it would expire the session immediately.
+    if (expirationMS === undefined) return
     // A newer session can be adopted while this timer waits — the previous session's expiry can land
     // between that write and the re-render that re-registers this effect. Clearing then would sign the
     // newer session out, so ask the slot what it holds rather than trusting the session this effect

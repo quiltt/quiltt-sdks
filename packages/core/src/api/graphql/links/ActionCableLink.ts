@@ -6,7 +6,7 @@ import { print } from 'graphql'
 import { Observable } from 'rxjs'
 
 import { endpointWebsockets } from '@/config'
-import type { SessionTokenSource } from '@/session'
+import { type SessionTokenSource, sharedSessionTokenSource } from '@/session'
 import { validateSessionToken } from '@/utils/token-validation'
 import { createUniqueId } from '@/utils/unique-id'
 
@@ -28,6 +28,7 @@ export class ActionCableLink extends ApolloLink {
   connectionParams: ConnectionParams
   callbacks: SubscriptionCallbacks
   session?: SessionTokenSource
+  private channelCounts: { [token: string]: number }
 
   constructor(options: {
     channelName?: string
@@ -43,6 +44,7 @@ export class ActionCableLink extends ApolloLink {
   }) {
     super()
     this.cables = {}
+    this.channelCounts = {}
     this.channelName = options.channelName || 'GraphqlChannel'
     this.actionName = options.actionName || 'execute'
     this.connectionParams = options.connectionParams || {}
@@ -68,10 +70,7 @@ export class ActionCableLink extends ApolloLink {
     }
 
     const { token } = validation
-
-    if (!this.cables[token]) {
-      this.cables[token] = createConsumer(endpointWebsockets + (token ? `?token=${token}` : ''))
-    }
+    const consumer = this.consumerFor(token)
 
     return new Observable((observer) => {
       let cancelled = false
@@ -87,19 +86,17 @@ export class ActionCableLink extends ApolloLink {
           : this.connectionParams
 
       const callbacks = this.callbacks
-      const channel = this.cables[token].subscriptions.create(
-        Object.assign(
-          {},
-          {
-            channel: this.channelName,
-            channelId: channelId,
-          },
-          connectionParams
-        ),
+      const channel = consumer.subscriptions.create(
+        // The SDK's own channel and subscription ID go last: Action Cable routes messages
+        // by them, so connection params must not replace either.
+        Object.assign({}, connectionParams, {
+          channel: this.channelName,
+          channelId: channelId,
+        }),
         {
           connected: (args?: { reconnected: boolean }) => {
             if (cancelled) {
-              channel.unsubscribe()
+              close()
               return
             }
             awaitingServer = true
@@ -116,7 +113,7 @@ export class ActionCableLink extends ApolloLink {
           received: (payload: { result: RequestResult; more: any }) => {
             awaitingServer = false
             if (cancelled) {
-              channel.unsubscribe()
+              close()
               return
             }
 
@@ -124,7 +121,7 @@ export class ActionCableLink extends ApolloLink {
               observer.next(payload.result)
             }
 
-            if (!payload.more) {
+            if (!payload?.more) {
               observer.complete()
             }
 
@@ -140,11 +137,65 @@ export class ActionCableLink extends ApolloLink {
         }
       )
 
+      this.channelCounts[token] = (this.channelCounts[token] ?? 0) + 1
+
+      let closed = false
+      const close = () => {
+        if (closed) return
+        closed = true
+        channel.unsubscribe()
+        this.releaseChannel(token, consumer)
+      }
+
       // Return teardown logic
       return () => {
         cancelled = true
-        if (!awaitingServer) channel.unsubscribe()
+        if (!awaitingServer) close()
       }
     })
+  }
+
+  /**
+   * The consumer carrying every channel opened with `token`. A consumer left idle for a token the
+   * session no longer holds is disconnected first, so rotating a session does not leave the old
+   * socket open.
+   */
+  private consumerFor = (token: string): Consumer => {
+    const existing = this.cables[token]
+    if (existing) return existing
+
+    for (const [id, consumer] of Object.entries(this.cables)) {
+      if (id === token || (this.channelCounts[id] ?? 0) > 0) continue
+
+      delete this.cables[id]
+      consumer.disconnect()
+    }
+
+    // The token is a credential, so it is encoded rather than spliced into the query.
+    this.cables[token] = createConsumer(`${endpointWebsockets}?token=${encodeURIComponent(token)}`)
+
+    return this.cables[token]
+  }
+
+  /**
+   * Gives up one channel's hold on `token`'s consumer, disconnecting it once nothing holds it and
+   * the session has moved past that token.
+   */
+  private releaseChannel = (token: string, consumer: Consumer) => {
+    const remaining = (this.channelCounts[token] ?? 1) - 1
+
+    if (remaining > 0) {
+      this.channelCounts[token] = remaining
+      return
+    }
+
+    delete this.channelCounts[token]
+
+    // The consumer for the session still in place is kept for the next subscription; one whose
+    // token the session has moved past has nothing left to carry.
+    if ((this.session ?? sharedSessionTokenSource).read() === token) return
+
+    delete this.cables[token]
+    consumer.disconnect()
   }
 }

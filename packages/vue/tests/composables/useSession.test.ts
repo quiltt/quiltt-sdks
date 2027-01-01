@@ -110,6 +110,29 @@ describe('useSession', () => {
     unmount()
   })
 
+  it.each([
+    ['no exp claim', { sub: 'subject' }],
+    ['an exp that is not a number', { sub: 'subject', exp: '1700000000' }],
+  ])('does not expire a token with %s', async (_label, claims) => {
+    vi.useFakeTimers()
+    const { result, unmount } = mountComposable(() => useSession('session:test:no-exp'))
+
+    const payload = btoa(JSON.stringify(claims))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '')
+    const token = `header.${payload}.signature`
+
+    result.setSession(token)
+    await nextTick()
+    vi.runAllTimers()
+
+    expect(result.session.value?.token).toBe(token)
+
+    unmount()
+    vi.useRealTimers()
+  })
+
   it('clears already expired tokens immediately', async () => {
     const { result, unmount } = mountComposable(() => useSession('session:test:expired'))
 

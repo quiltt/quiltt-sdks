@@ -19,6 +19,7 @@ import {
   markSessionCleared,
   QuilttClient,
   SESSION_STORAGE_KEY,
+  sessionExpiryMs,
 } from '@quiltt/core'
 import { DefaultApolloClient } from '@vue/apollo-composable'
 
@@ -93,10 +94,11 @@ export const QuilttPlugin: Plugin<[QuilttPluginOptions?]> = {
     // option while leaving the store empty left the app's own requests going out with no token at
     // all, and made an import of that same token report failure when `adopt` read the store back. An
     // expired token is not written: the watcher below clears it instead.
+    const initialExpiry = initialSession ? sessionExpiryMs(initialSession) : undefined
     if (
       inBrowser &&
       initialSession &&
-      initialSession.claims.exp * 1000 > Date.now() &&
+      (initialExpiry === undefined || initialExpiry > Date.now()) &&
       GlobalStorage.get(SESSION_STORAGE_KEY) !== initialSession.token
     ) {
       writeStoredSession(initialSession.token)
@@ -161,7 +163,8 @@ export const QuilttPlugin: Plugin<[QuilttPluginOptions?]> = {
       // An observed token that has already expired is not a session to take on. Adopting it would
       // hand the watcher below a session to expire, and that expiry writes to the shared store —
       // over whatever newer token another tab has saved since this event was queued.
-      if (parsed.claims.exp * 1000 <= Date.now()) {
+      const expiry = sessionExpiryMs(parsed)
+      if (expiry !== undefined && expiry <= Date.now()) {
         mirrorClear()
         return
       }
@@ -201,8 +204,11 @@ export const QuilttPlugin: Plugin<[QuilttPluginOptions?]> = {
       session.value = parsed
       writeStoredSession(token)
 
-      // Set new expiration timer if session is valid
-      const expirationMS = parsed.claims.exp * 1000
+      // Set new expiration timer if session is valid. A token with no numeric `exp` has no
+      // deadline to enforce here: the server ends the session.
+      const expirationMS = sessionExpiryMs(parsed)
+      if (expirationMS === undefined) return
+
       const timeUntilExpiry = expirationMS - Date.now()
 
       if (timeUntilExpiry > 0) {
@@ -277,7 +283,12 @@ export const QuilttPlugin: Plugin<[QuilttPluginOptions?]> = {
           return
         }
 
-        const expirationMS = newSession.claims.exp * 1000
+        const expirationMS = sessionExpiryMs(newSession)
+        if (expirationMS === undefined) {
+          clearSessionTimeout()
+          return
+        }
+
         const timeUntilExpiry = expirationMS - Date.now()
 
         if (timeUntilExpiry <= 0) {

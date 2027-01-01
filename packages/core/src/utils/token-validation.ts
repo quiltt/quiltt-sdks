@@ -1,6 +1,6 @@
 import { GraphQLError } from 'graphql'
 
-import { JsonWebTokenParse } from '@/auth/json-web-token'
+import { isJsonWebTokenShape, JsonWebTokenParse, sessionExpiryMs } from '@/auth/json-web-token'
 import { type SessionTokenSource, sharedSessionTokenSource } from '@/session'
 
 /**
@@ -51,9 +51,32 @@ export function validateSessionToken(
 
   // Check if token is expired
   const jwt = JsonWebTokenParse(token)
-  if (jwt?.claims.exp) {
-    const nowInSeconds = Math.floor(Date.now() / 1000)
-    if (jwt.claims.exp < nowInSeconds) {
+
+  // A three-segment token whose payload cannot be read leaves no `exp` to
+  // compare, so trusting it would keep a session alive past its expiry. A string
+  // that is not shaped like a JWT is not one the SDK can judge, and the server
+  // decides it.
+  if (!jwt && isJsonWebTokenShape(token)) {
+    session.clear?.()
+
+    return {
+      valid: false,
+      error: new GraphQLError('Session token is not valid', {
+        extensions: {
+          code: 'UNAUTHENTICATED',
+          reason: 'TOKEN_INVALID',
+          documentationUrl: 'https://www.quiltt.dev/authentication#session-tokens',
+        },
+      }),
+    }
+  }
+
+  if (jwt) {
+    const expiry = sessionExpiryMs(jwt)
+
+    // `exp` names a second, and the token is live only before it, so the instant
+    // it names has already expired.
+    if (expiry !== undefined && expiry <= Date.now()) {
       // Drop the token the source handed us, wherever it keeps it.
       session.clear?.()
 

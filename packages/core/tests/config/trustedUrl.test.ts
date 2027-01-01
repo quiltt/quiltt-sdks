@@ -43,6 +43,8 @@ describe('isTrustedQuilttUrl', () => {
       'https://api.quiltt.io/v1/graphql?foo=bar',
       // An explicit default port is the same origin.
       'https://api.quiltt.io:443',
+      // Leading zeros carry no meaning in a port, so this is still the default one.
+      'https://api.quiltt.io:0443',
       // Scheme and host are matched case-insensitively.
       'HTTPS://API.QUILTT.IO',
       // Userinfo does not change where the request lands.
@@ -122,6 +124,38 @@ describe('isTrustedQuilttUrl', () => {
     })
   })
 
+  // The URL parser accepts a bracketed host only when it is an IPv6 address, and
+  // one port segment only. Read as brackets and colons rather than as a URL,
+  // these look like Quiltt hosts; the parser that would open them refuses them.
+  describe('authorities the URL parser refuses', () => {
+    it.each([
+      ['https://[quiltt.io]', 'a bracketed host that is not an address'],
+      [`https://[api.${QUILTT_HOST}]:443`, 'a bracketed host with a port'],
+      ['https://[::1]x', 'text after a bracketed host'],
+      ['https://[::1]:abc', 'a bracketed host with a port that is not a number'],
+      ['https://[::2]', 'a bracketed address that is not Quiltt or loopback'],
+      ['https://[1:2:3]', 'too few address groups'],
+      ['https://[1:2:3:4:5:6:7:8::9]', 'more groups than an address holds'],
+      ['https://[::1::]', 'two compression markers'],
+      ['HTTPS://quiltt.app::', 'an empty second port segment'],
+      ['https://quiltt.io:443:80', 'two port segments'],
+    ])('refuses %s because of %s', (url) => {
+      expect(isTrustedQuilttUrl(url)).toBe(false)
+    })
+
+    it('refuses a port that is not a number, even where every port is allowed', () => {
+      // A local host may use any port, but the port still has to be one.
+      expect(isTrustedQuilttUrl('http://localhost:443abc', { allowLocalHosts: true })).toBe(false)
+    })
+
+    it('refuses a port above the largest one a URL parser accepts', () => {
+      // The parser treats 65536 as no URL at all, so the port has to be capped
+      // rather than read as another port a local host may use.
+      expect(isTrustedQuilttUrl('http://localhost:65536', { allowLocalHosts: true })).toBe(false)
+      expect(isTrustedQuilttUrl('http://localhost:65535', { allowLocalHosts: true })).toBe(true)
+    })
+  })
+
   describe('authorities that do not name a host', () => {
     it.each([
       ['https://@', 'an authority that is only userinfo'],
@@ -144,6 +178,9 @@ describe('isTrustedQuilttUrl', () => {
         'http://localhost:3000',
         'http://127.0.0.1:3000',
         'http://[::1]:3000',
+        // An address written in full names the same interface as `[::1]`.
+        'http://[0:0:0:0:0:0:0:1]:3000',
+        'http://[::0:0:0:0:0:0:1]:3000',
         'ws://localhost:3000',
         // TLS is not required locally, but it is still allowed.
         'https://localhost:3000',

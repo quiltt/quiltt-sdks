@@ -1,7 +1,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 
 import type { Maybe, PrivateClaims, QuilttJWT } from '@quiltt/core'
-import { JsonWebTokenParse, SESSION_STORAGE_KEY, Timeoutable } from '@quiltt/core'
+import { JsonWebTokenParse, SESSION_STORAGE_KEY, sessionExpiryMs, Timeoutable } from '@quiltt/core'
 
 import { useStorage } from './useStorage'
 
@@ -39,7 +39,14 @@ export const useSession = (storageKey = SESSION_STORAGE_KEY) => {
         return
       }
 
-      const expirationMS = nextSession.claims.exp * 1000
+      const expirationMS = sessionExpiryMs(nextSession)
+
+      // A token with no numeric `exp` has no deadline the SDK can enforce: the server ends the
+      // session, and scheduling a timer for it would expire the session immediately.
+      if (expirationMS === undefined) {
+        return
+      }
+
       const expire = () => setStorage(null)
       currentExpire = expire
 

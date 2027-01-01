@@ -213,6 +213,39 @@ describe('ErrorLink', () => {
     consoleWarnSpy.mockRestore()
   })
 
+  it('should clear the session when the authorization header has extra whitespace', async () => {
+    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const clear = vi.fn()
+
+    const spacedHeader = new ApolloLink((operation, forward) => {
+      operation.setContext({ headers: { authorization: 'Bearer   current_token  ' } })
+      return forward(operation)
+    })
+
+    await queryWithToken(
+      spacedHeader
+        .concat(createErrorLink({ read: () => 'current_token', clear }))
+        .concat(failWith401())
+    )
+
+    expect(clear).toHaveBeenCalledTimes(1)
+    consoleWarnSpy.mockRestore()
+  })
+
+  it('should clear the session when the bearer credential contains a space', async () => {
+    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const clear = vi.fn()
+
+    await queryWithToken(
+      withAuthorization('token with space')
+        .concat(createErrorLink({ read: () => 'token with space', clear }))
+        .concat(failWith401())
+    )
+
+    expect(clear).toHaveBeenCalledTimes(1)
+    consoleWarnSpy.mockRestore()
+  })
+
   it('should clear the session when the request carried a non-bearer authorization', async () => {
     const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 

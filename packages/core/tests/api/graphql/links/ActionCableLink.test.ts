@@ -14,7 +14,8 @@ vi.mock('@/storage', () => ({
   },
 }))
 
-vi.mock('@/auth/json-web-token', () => ({
+vi.mock('@/auth/json-web-token', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/json-web-token')>()),
   JsonWebTokenParse: vi.fn(),
 }))
 
@@ -994,6 +995,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1040,6 +1042,136 @@ describe('ActionCableLink', () => {
 
     // createConsumer should be called twice for different tokens
     expect(createConsumer).toHaveBeenCalledTimes(2)
+    // The consumer for the token the session moved past is disconnected.
+    expect(mockConsumer.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('encodes the session token in the WebSocket URL', () => {
+    const token = 'token&scope=all#frag'
+    vi.mocked(GlobalStorage.get).mockReturnValue(token)
+    vi.mocked(createConsumer).mockReturnValue({
+      subscriptions: { create: vi.fn() },
+      disconnect: vi.fn(),
+    } as any)
+
+    const link = new ActionCableLink({})
+    link.request(
+      { query: gql`{ mockField }` } as ApolloLink.Operation,
+      (_operation) => new Observable<ApolloLink.Result>(() => {})
+    )
+
+    expect(createConsumer).toHaveBeenCalledWith(
+      expect.stringContaining(`?token=${encodeURIComponent(token)}`)
+    )
+  })
+
+  it('does not let connectionParams replace the channel or subscription ID', async () => {
+    const mockSubscription = { perform: vi.fn(), unsubscribe: vi.fn() }
+    let config: Record<string, unknown> | undefined
+
+    const create = vi.fn((createConfig: Record<string, unknown>, handlers: any) => {
+      config = createConfig
+      setTimeout(() => {
+        handlers.received({ result: { data: {} }, more: false })
+      }, 0)
+      return mockSubscription
+    })
+
+    vi.mocked(createConsumer).mockReturnValue({
+      subscriptions: { create },
+      disconnect: vi.fn(),
+    } as any)
+
+    const link = new ActionCableLink({
+      connectionParams: { channel: 'OtherChannel', channelId: 'forced', apiKey: 'test-key' },
+    })
+    const operation = { query: gql`{ mockField }` } as ApolloLink.Operation
+
+    const observable = link.request(
+      operation,
+      (_operation) => new Observable<ApolloLink.Result>((subscriber) => subscriber.complete())
+    )
+
+    await new Promise<void>((resolve) => {
+      observable.subscribe({ complete: () => resolve() })
+    })
+
+    expect(config).toMatchObject({ channel: 'GraphqlChannel', apiKey: 'test-key' })
+    expect(config?.channelId).not.toBe('forced')
+    expect(config?.channelId).toEqual(expect.any(String))
+  })
+
+  it('disconnects a retired token consumer once its last channel closes', () => {
+    const mockSubscription = { perform: vi.fn(), unsubscribe: vi.fn() }
+    let received: ((payload: { result: unknown; more: boolean }) => void) | undefined
+
+    const mockConsumer = {
+      subscriptions: {
+        create: vi.fn((_config, handlers) => {
+          received = handlers.received
+          return mockSubscription
+        }),
+      },
+      disconnect: vi.fn(),
+    }
+
+    vi.mocked(GlobalStorage.get).mockReturnValue('old_token')
+    vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
+
+    const link = new ActionCableLink({})
+    const operation = { query: gql`{ mockField }` } as ApolloLink.Operation
+    const observable = link.request(
+      operation,
+      (_operation) => new Observable<ApolloLink.Result>((subscriber) => subscriber.complete())
+    )
+
+    const subscription = observable.subscribe({ next: () => {} })
+
+    // The session moves on while the old channel is still open, and the server then answers the
+    // unsubscribe that waited for it.
+    vi.mocked(GlobalStorage.get).mockReturnValue('new_token')
+    subscription.unsubscribe()
+    received?.({ result: { data: {} }, more: false })
+
+    expect(mockSubscription.unsubscribe).toHaveBeenCalled()
+    expect(mockConsumer.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the consumer while another channel still uses the token', () => {
+    const mockSubscription = { perform: vi.fn(), unsubscribe: vi.fn() }
+    const received: Array<(payload: { result: unknown; more: boolean }) => void> = []
+
+    const mockConsumer = {
+      subscriptions: {
+        create: vi.fn((_config, handlers) => {
+          received.push(handlers.received)
+          return mockSubscription
+        }),
+      },
+      disconnect: vi.fn(),
+    }
+
+    vi.mocked(GlobalStorage.get).mockReturnValue('shared_token')
+    vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
+
+    const link = new ActionCableLink({})
+    const operation = { query: gql`{ mockField }` } as ApolloLink.Operation
+    const next = (_operation: ApolloLink.Operation) =>
+      new Observable<ApolloLink.Result>((subscriber) => subscriber.complete())
+
+    const first = link.request(operation, next).subscribe({ next: () => {} })
+    const second = link.request(operation, next).subscribe({ next: () => {} })
+
+    vi.mocked(GlobalStorage.get).mockReturnValue('next_token')
+
+    // The server answers each unsubscribe late, after the session has moved on.
+    first.unsubscribe()
+    received[0]({ result: { data: {} }, more: false })
+    expect(mockConsumer.disconnect).not.toHaveBeenCalled()
+
+    second.unsubscribe()
+    received[1]({ result: { data: {} }, more: false })
+    expect(mockConsumer.disconnect).toHaveBeenCalledTimes(1)
   })
 
   it('should handle connectionParams as a static object', async () => {

@@ -16,7 +16,8 @@ vi.mock('@/storage', () => ({
   },
 }))
 
-vi.mock('@/auth/json-web-token', () => ({
+vi.mock('@/auth/json-web-token', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/json-web-token')>()),
   JsonWebTokenParse: vi.fn(),
 }))
 

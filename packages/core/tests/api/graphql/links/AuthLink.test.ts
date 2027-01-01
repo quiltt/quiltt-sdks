@@ -18,7 +18,8 @@ vi.mock('@/storage', () => ({
 }))
 
 // Mock JsonWebTokenParse
-vi.mock('@/auth/json-web-token', () => ({
+vi.mock('@/auth/json-web-token', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/json-web-token')>()),
   JsonWebTokenParse: vi.fn(),
 }))
 
@@ -127,12 +128,7 @@ describe('AuthLink', () => {
     })
 
     it('should work with various token formats', () => {
-      const tokenFormats = [
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
-        'simple-token',
-        'bearer-token-123',
-        'complex.token.with.dots',
-      ]
+      const tokenFormats = ['simple-token', 'bearer-token-123', 'complex.token.with.dots']
 
       tokenFormats.forEach((token) => {
         vi.clearAllMocks()
@@ -145,6 +141,34 @@ describe('AuthLink', () => {
 
         expect(result.headers.authorization).toBe(`Bearer ${token}`)
         expect(mockForward).toHaveBeenCalledWith(mockOperation)
+      })
+    })
+
+    it('should refuse a JWT it cannot read rather than authorize with it', async () => {
+      // A three-segment token whose payload does not decode to claims has no
+      // expiry to compare, so it is dropped instead of being sent.
+      vi.clearAllMocks()
+      mockGlobalStorage.get.mockReturnValue(
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
+      )
+
+      const observable = authLink.request(mockOperation, mockForward)
+
+      await new Promise<void>((resolve, reject) => {
+        observable.subscribe({
+          error: (error) => {
+            try {
+              expect(error).toBeInstanceOf(GraphQLError)
+              expect(error.extensions?.code).toBe('UNAUTHENTICATED')
+              expect(error.extensions?.reason).toBe('TOKEN_INVALID')
+              expect(mockSetContext).not.toHaveBeenCalled()
+              expect(mockForward).not.toHaveBeenCalled()
+              resolve()
+            } catch (e) {
+              reject(e)
+            }
+          },
+        })
       })
     })
 
