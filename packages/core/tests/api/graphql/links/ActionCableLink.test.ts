@@ -1601,6 +1601,23 @@ describe('ActionCableLink', () => {
     expect(mockSubscription.unsubscribe).toHaveBeenCalled()
   })
 
+  it('should give subscriptions opened at the same moment different channel IDs', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const create = vi.fn(() => ({ perform: vi.fn(), unsubscribe: vi.fn() }))
+    vi.mocked(createConsumer).mockReturnValue({ subscriptions: { create } } as any)
+
+    const link = new ActionCableLink({})
+    const operation = { variables: {} } as unknown as ApolloLink.Operation
+    const next = () => new Observable<ApolloLink.Result>(() => {})
+    link.request(operation, next).subscribe({})
+    link.request(operation, next).subscribe({})
+    vi.restoreAllMocks()
+
+    const [first, second] = create.mock.calls.map(([params]: any[]) => params.channelId)
+    expect(first).not.toBe(second)
+  })
+
   describe('teardown', () => {
     const subscribe = () => {
       let handlers!: {
