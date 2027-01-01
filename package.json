@@ -44,7 +44,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-native": "0.86.3",
-    "react-test-renderer": "19.2.8",
+    "react-test-renderer": "catalog:",
     "size-limit": "12.0.1",
     "vite": "catalog:",
     "vitest": "4.1.3",
