@@ -21,10 +21,11 @@ import {
 } from '@/plugin/keys'
 import { QuilttPlugin } from '@/plugin/QuilttPlugin'
 
-const createToken = (expOffsetSeconds = 3600) => {
+/** Builds a session token. Pass `null` for a token that carries no `exp` claim. */
+const createToken = (expOffsetSeconds: number | null = 3600) => {
   const now = Math.floor(Date.now() / 1000)
   const payload = {
-    exp: now + expOffsetSeconds,
+    ...(expOffsetSeconds === null ? {} : { exp: now + expOffsetSeconds }),
     iat: now,
     iss: 'issuer',
     sub: 'subject',
@@ -422,6 +423,48 @@ describe('QuilttPlugin', () => {
 
     expect(sessionRef.value).toBeNull()
     expect(storedSession()).toBeNull()
+  })
+
+  it('keeps a session whose token has no exp instead of expiring it', async () => {
+    vi.useFakeTimers()
+
+    const provide = vi.fn()
+    const app = { provide } as any
+
+    QuilttPlugin.install?.(app, { clientId: 'cid_test' })
+
+    const setSessionCall = provide.mock.calls.find((call) => call[0] === QuilttSetSessionKey)
+    const sessionCall = provide.mock.calls.find((call) => call[0] === QuilttSessionKey)
+
+    const setSession = setSessionCall?.[1] as (token: string | null) => void
+    const sessionRef = sessionCall?.[1] as { value: any }
+    const token = createToken(null)
+
+    // With no deadline in the token, a timer would fire at once and sign the user out; the server
+    // ends this session instead.
+    setSession(token)
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(sessionRef.value?.token).toBe(token)
+    expect(storedSession()).toBe(token)
+  })
+
+  it('keeps an options token that has no exp', async () => {
+    vi.useFakeTimers()
+
+    const provide = vi.fn()
+    const app = { provide } as any
+    const token = createToken(null)
+
+    QuilttPlugin.install?.(app, { clientId: 'cid_test', token })
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    const sessionCall = provide.mock.calls.find((call) => call[0] === QuilttSessionKey)
+    const sessionRef = sessionCall?.[1] as { value: any }
+
+    expect(sessionRef.value?.token).toBe(token)
+    expect(storedSession()).toBe(token)
   })
 
   it('handles storage access errors gracefully', () => {

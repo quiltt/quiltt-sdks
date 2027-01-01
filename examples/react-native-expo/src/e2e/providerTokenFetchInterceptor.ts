@@ -83,14 +83,19 @@ const trackedToken = (init?: RequestInit): string | null => {
   return token === TOKEN_A || token === TOKEN_B ? token : null
 }
 
-const introspectionResponse = (token: string): Response =>
-  ({
+// The SDK reads a response body with `text()` and parses it itself, so the stub answers both.
+const introspectionResponse = (token: string): Response => {
+  const body = JSON.stringify({ token })
+
+  return {
     ok: true,
     status: 200,
     statusText: 'OK',
     headers: new Headers({ 'Content-Type': 'application/json' }),
-    json: async () => ({ token }),
-  }) as unknown as Response
+    text: async () => body,
+    json: async () => JSON.parse(body),
+  } as unknown as Response
+}
 
 export const installProviderTokenFetchInterceptor = () => {
   if (installed || process.env.EXPO_PUBLIC_QUILTT_E2E !== 'true') return
