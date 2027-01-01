@@ -1,5 +1,12 @@
 # @quiltt/vue
 
+## 6.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`d7fdcd9`](https://github.com/quiltt/quiltt-sdks/commit/d7fdcd9560e2abad332d79bb3f2531e55692f69a), [`7995b31`](https://github.com/quiltt/quiltt-sdks/commit/7995b312217d3ab9b37ae2617f8157cba3c293f7)]:
+  - @quiltt/core@6.4.2
+
 ## 6.4.1
 
 ### Patch Changes
