@@ -1,5 +1,13 @@
 # @quiltt/core
 
+## 6.4.2
+
+### Patch Changes
+
+- [#671](https://github.com/quiltt/quiltt-sdks/pull/671) [`d7fdcd9`](https://github.com/quiltt/quiltt-sdks/commit/d7fdcd9560e2abad332d79bb3f2531e55692f69a) Thanks [@rubendinho](https://github.com/rubendinho)! - Use UUIDs for GraphQL subscription channel IDs
+
+- [#669](https://github.com/quiltt/quiltt-sdks/pull/669) [`7995b31`](https://github.com/quiltt/quiltt-sdks/commit/7995b312217d3ab9b37ae2617f8157cba3c293f7) Thanks [@rubendinho](https://github.com/rubendinho)! - Fix `ActionCableLink` unsubscribing before the server had finished subscribing, which caused server errors and could leave a GraphQL subscription running after its component unmounted
+
 ## 6.4.1
 
 ### Patch Changes
