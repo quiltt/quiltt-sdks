@@ -81,8 +81,8 @@ allowBuilds:
 patchedDependencies:
   'yargs@17.7.3': patches/yargs-17.7.3-proto-guard.patch
 overrides:
-  '@capacitor/cli>tar': 8.2.1
-  '@mapbox/node-pre-gyp>tar': 8.2.1
+  '@capacitor/cli>tar': 8.2.2
+  '@mapbox/node-pre-gyp>tar': 8.2.2
   '@vue/compiler-dom@<=3.5.40': 3.5.40
   '@vue/compiler-sfc@<=3.5.40': 3.5.40
   '@vue/shared@3': 3.5.47
@@ -119,11 +119,12 @@ overrides:
   'yargs@<18.0.0': 17.7.3
   'yargs@>18.0.0 <=18.1.0': ^18.1.0
   'zod@3': 4.6.6
-  'plist@3': 5.0.1
   'glob@13': 15.0.14
   'glob@14': 15.0.14
+  'plist@3': 5.0.1
   'minimatch@9': 11.0.25
   'minimatch@10': 11.0.25
+  'minimatch@11': 11.0.25
 permissions:
   '@apollo/client':
     skills: true

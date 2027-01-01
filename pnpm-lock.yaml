@@ -253,8 +253,8 @@ catalogs:
       version: 6.0.2
 
 overrides:
-  '@capacitor/cli>tar': 8.2.1
-  '@mapbox/node-pre-gyp>tar': 8.2.1
+  '@capacitor/cli>tar': 8.2.2
+  '@mapbox/node-pre-gyp>tar': 8.2.2
   '@vue/compiler-dom@<=3.5.40': 3.5.40
   '@vue/compiler-sfc@<=3.5.40': 3.5.40
   '@vue/shared@3': 3.5.47
@@ -287,11 +287,12 @@ overrides:
   yargs@<18.0.0: 17.7.3
   yargs@>18.0.0 <=18.1.0: ^18.1.0
   zod@3: 4.6.6
-  plist@3: 5.0.1
   glob@13: 15.0.14
   glob@14: 15.0.14
+  plist@3: 5.0.1
   minimatch@9: 11.0.25
   minimatch@10: 11.0.25
+  minimatch@11: 11.0.25
 
 patchedDependencies:
   yargs@17.7.3: 4539a869a6328d298b19ad31240cccae327a6de9a5dd5a3e752c2e5121280740
@@ -6328,10 +6329,6 @@ packages:
     resolution: {integrity: sha512-Oru0C4Ixg+f5WOkcNlaA3a3ZSsLFuCcAlQ0WLA38XtPK55REJF5HwH2nU/c2uCwdDf4vpzrXsYQ/Bx4oigVlVA==}
     engines: {node: 20 || >=22}
 
-  minimatch@11.0.30:
-    resolution: {integrity: sha512-7jF/p7FDA/FuNluiP75H1ZBHTpJLQNAVOv4GLorK2Dua+jONERuMawbEJ3Za5UHmK4RxIe4Nth/44zpMQDD+uw==}
-    engines: {node: 20 || >=22}
-
   mkdirp@1.0.4:
     resolution: {integrity: sha512-vVqVZQyf3WLx2Shd0qJ9xuvqgAyKPLAiqITEtqW0oIUjzo3PePDd6fW9iFz30ef7Ysp/oiWqbhszeGWW2T6Gzw==}
     engines: {node: '>=10'}
@@ -7468,8 +7465,8 @@ packages:
   tar-stream@3.3.0:
     resolution: {integrity: sha512-rQZZfW2Q4YDCFJyP8KFDG+gfMzcOHaMYq0gb9jzH2gsK0P5qXVpu+UoKE1qaZcs3/R6QVkJr2228nlZoM1V5PA==}
 
-  tar@8.2.1:
-    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
+  tar@8.2.2:
+    resolution: {integrity: sha512-SD0n5qq4mQyn/g6I2TpxzUPzMiCquZOH2E6dRmJ/E9PfV6XFz9Al2lKnGjFIBEVG69k8xnkBCmw+RmD1y7M90w==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -8762,7 +8759,7 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.6
       semver: 7.8.6
-      tar: 8.2.1
+      tar: 8.2.2
       tslib: 2.9.1
       xml2js: 0.6.2
     transitivePeerDependencies:
@@ -9824,7 +9821,7 @@ snapshots:
       node-fetch: 2.7.0(encoding@0.1.13)
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 8.2.1
+      tar: 8.2.2
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -13120,12 +13117,12 @@ snapshots:
 
   glob@15.0.14:
     dependencies:
-      minimatch: 11.0.30
+      minimatch: 11.0.25
       path-scurry: 4.1.8
 
   glob@15.0.18:
     dependencies:
-      minimatch: 11.0.30
+      minimatch: 11.0.25
       path-scurry: 4.1.8
 
   globby@11.1.0:
@@ -14206,11 +14203,6 @@ snapshots:
   min-indent@1.0.1: {}
 
   minimatch@11.0.25:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.14
-      brace-expansion: 5.1.6
-
-  minimatch@11.0.30:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.14
       brace-expansion: 5.1.6
@@ -15761,7 +15753,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.2.1: {}
+  tar@8.2.2: {}
 
   teex@1.0.1:
     dependencies:
