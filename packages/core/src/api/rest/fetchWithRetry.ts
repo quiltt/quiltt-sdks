@@ -66,17 +66,20 @@ const sleep = (delay: number, signal?: AbortSignal | null): Promise<void> =>
 /**
  * Reads a successful response's JSON body.
  *
- * A `204` or `205` carries no body and reads as `null`. Any other successful status whose body is
- * not JSON is a failed response rather than an empty one: reading it as `null` with `ok: true`
- * handed callers a success whose payload was never there. The failure is not retried, because the
- * server may already have acted on the request — a second `identify` or `authenticate` could mint
- * another session.
+ * A bodyless response reads as `null`: `204` and `205` carry no body by definition, and `identify`
+ * answers `202` with an empty body when it sends a passcode. A body that is present but not JSON is
+ * a failed response — reading it as `null` with `ok: true` handed callers a success whose payload
+ * was never there. The failure is not retried, because the server may already have acted on the
+ * request — a second `identify` or `authenticate` could mint another session.
  */
 const readJsonBody = async <T>(response: Response): Promise<T | null> => {
   if (response.status === 204 || response.status === 205) return null
 
+  const text = await response.text()
+  if (text.trim() === '') return null
+
   try {
-    return (await response.json()) as T
+    return JSON.parse(text) as T
   } catch {
     const error = new Error(
       `Response body is not JSON (status ${response.status})`

@@ -4,25 +4,24 @@ type MockResponse = {
   status: number
   statusText: string
   headers: Headers
-  json: () => Promise<unknown>
+  text: () => Promise<string>
 }
 
 const createResponse = ({
   status,
   statusText = 'OK',
   data,
-  shouldRejectJson = false,
+  bodyText,
 }: {
   status: number
   statusText?: string
   data?: unknown
-  shouldRejectJson?: boolean
+  bodyText?: string
 }): MockResponse => ({
   status,
   statusText,
   headers: new Headers(),
-  json: () =>
-    shouldRejectJson ? Promise.reject(new Error('Invalid JSON')) : Promise.resolve(data),
+  text: () => Promise.resolve(bodyText ?? (data === undefined ? '' : JSON.stringify(data))),
 })
 
 describe('fetchWithRetry', () => {
@@ -55,14 +54,23 @@ describe('fetchWithRetry', () => {
     })
   })
 
-  it('returns null data when JSON parsing fails', async () => {
-    fetchMock.mockResolvedValueOnce(createResponse({ status: 204, shouldRejectJson: true }))
+  it('returns null data for a 204 with no body', async () => {
+    fetchMock.mockResolvedValueOnce(createResponse({ status: 204 }))
 
     const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
     const response = await fetchWithRetry('/test')
 
     expect(response.data).toBeNull()
     expect(response.ok).toBe(true)
+  })
+
+  it('keeps a bodyless accepted challenge as a successful response', async () => {
+    fetchMock.mockResolvedValueOnce(createResponse({ status: 202, statusText: 'Accepted' }))
+
+    const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
+    const response = await fetchWithRetry('/test', { retry: true })
+
+    expect(response).toMatchObject({ status: 202, data: null, ok: true })
   })
 
   it('uses custom validateStatus for non-2xx responses', async () => {
@@ -253,7 +261,9 @@ describe('fetchWithRetry', () => {
   })
 
   it('rejects a 2xx response whose body is not JSON', async () => {
-    fetchMock.mockResolvedValueOnce(createResponse({ status: 200, shouldRejectJson: true }))
+    fetchMock.mockResolvedValueOnce(
+      createResponse({ status: 200, bodyText: '<html>Bad gateway</html>' })
+    )
 
     const { fetchWithRetry } = await import('@/api/rest/fetchWithRetry')
 

@@ -874,6 +874,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -919,7 +920,7 @@ describe('ActionCableLink', () => {
     })
   })
 
-  it('should reuse existing consumer for the same token', async () => {
+  it('disconnects the consumer when its last channel closes and builds a new one next time', async () => {
     const mockSubscription = {
       perform: vi.fn(),
       unsubscribe: vi.fn(),
@@ -934,6 +935,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -966,7 +968,10 @@ describe('ActionCableLink', () => {
       })
     })
 
-    // Second subscription with same token
+    // An idle consumer is not kept: a sign-out or a new session must not leave its socket open.
+    expect(mockConsumer.disconnect).toHaveBeenCalledTimes(1)
+
+    // Second subscription with the same token builds a fresh consumer and disconnects it too.
     const observable2 = link.request(operation, dummyNextLink)
     await new Promise<void>((resolve) => {
       observable2?.subscribe({
@@ -976,8 +981,8 @@ describe('ActionCableLink', () => {
       })
     })
 
-    // createConsumer should only be called once
-    expect(createConsumer).toHaveBeenCalledTimes(1)
+    expect(createConsumer).toHaveBeenCalledTimes(2)
+    expect(mockConsumer.disconnect).toHaveBeenCalledTimes(2)
   })
 
   it('should create different consumers for different tokens', async () => {
@@ -1042,8 +1047,8 @@ describe('ActionCableLink', () => {
 
     // createConsumer should be called twice for different tokens
     expect(createConsumer).toHaveBeenCalledTimes(2)
-    // The consumer for the token the session moved past is disconnected.
-    expect(mockConsumer.disconnect).toHaveBeenCalledTimes(1)
+    // Each subscription's consumer is disconnected once its channel closes.
+    expect(mockConsumer.disconnect).toHaveBeenCalledTimes(2)
   })
 
   it('encodes the session token in the WebSocket URL', () => {
@@ -1101,7 +1106,7 @@ describe('ActionCableLink', () => {
     expect(config?.channelId).toEqual(expect.any(String))
   })
 
-  it('disconnects a retired token consumer once its last channel closes', () => {
+  it('disconnects the consumer when the server answers a cancelled channel', () => {
     const mockSubscription = { perform: vi.fn(), unsubscribe: vi.fn() }
     let received: ((payload: { result: unknown; more: boolean }) => void) | undefined
 
@@ -1115,7 +1120,6 @@ describe('ActionCableLink', () => {
       disconnect: vi.fn(),
     }
 
-    vi.mocked(GlobalStorage.get).mockReturnValue('old_token')
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
 
     const link = new ActionCableLink({})
@@ -1127,9 +1131,8 @@ describe('ActionCableLink', () => {
 
     const subscription = observable.subscribe({ next: () => {} })
 
-    // The session moves on while the old channel is still open, and the server then answers the
-    // unsubscribe that waited for it.
-    vi.mocked(GlobalStorage.get).mockReturnValue('new_token')
+    // The unsubscribe waits for the server's answer, and the channel closing then disconnects its
+    // consumer.
     subscription.unsubscribe()
     received?.({ result: { data: {} }, more: false })
 
@@ -1361,6 +1364,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1701,6 +1705,7 @@ describe('ActionCableLink', () => {
           return mockSubscription
         }),
       },
+      disconnect: vi.fn(),
     }
 
     vi.mocked(createConsumer).mockReturnValue(mockConsumer as any)
@@ -1758,11 +1763,15 @@ describe('ActionCableLink', () => {
         disconnected: () => void
       }
       const channel = { perform: vi.fn(), unsubscribe: vi.fn() }
+      const disconnect = vi.fn()
       const create = vi.fn((_config, createdHandlers) => {
         handlers = createdHandlers
         return channel
       })
-      vi.mocked(createConsumer).mockReturnValue({ subscriptions: { create } } as any)
+      vi.mocked(createConsumer).mockReturnValue({
+        subscriptions: { create },
+        disconnect,
+      } as any)
 
       const operation = {
         query: gql`

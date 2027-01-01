@@ -6,7 +6,7 @@ import { print } from 'graphql'
 import { Observable } from 'rxjs'
 
 import { endpointWebsockets } from '@/config'
-import { type SessionTokenSource, sharedSessionTokenSource } from '@/session'
+import type { SessionTokenSource } from '@/session'
 import { validateSessionToken } from '@/utils/token-validation'
 import { createUniqueId } from '@/utils/unique-id'
 
@@ -156,20 +156,13 @@ export class ActionCableLink extends ApolloLink {
   }
 
   /**
-   * The consumer carrying every channel opened with `token`. A consumer left idle for a token the
-   * session no longer holds is disconnected first, so rotating a session does not leave the old
-   * socket open.
+   * The consumer carrying every channel opened with `token`. It lives as long as it carries a
+   * channel: its last channel closing disconnects it, so a sign-out or a new session leaves no
+   * socket connected with a retired token.
    */
   private consumerFor = (token: string): Consumer => {
     const existing = this.cables[token]
     if (existing) return existing
-
-    for (const [id, consumer] of Object.entries(this.cables)) {
-      if (id === token || (this.channelCounts[id] ?? 0) > 0) continue
-
-      delete this.cables[id]
-      consumer.disconnect()
-    }
 
     // The token is a credential, so it is encoded rather than spliced into the query.
     this.cables[token] = createConsumer(`${endpointWebsockets}?token=${encodeURIComponent(token)}`)
@@ -177,10 +170,7 @@ export class ActionCableLink extends ApolloLink {
     return this.cables[token]
   }
 
-  /**
-   * Gives up one channel's hold on `token`'s consumer, disconnecting it once nothing holds it and
-   * the session has moved past that token.
-   */
+  /** Gives up one channel's hold on `token`'s consumer, disconnecting it once it is the last one. */
   private releaseChannel = (token: string, consumer: Consumer) => {
     const remaining = (this.channelCounts[token] ?? 1) - 1
 
@@ -190,11 +180,6 @@ export class ActionCableLink extends ApolloLink {
     }
 
     delete this.channelCounts[token]
-
-    // The consumer for the session still in place is kept for the next subscription; one whose
-    // token the session has moved past has nothing left to carry.
-    if ((this.session ?? sharedSessionTokenSource).read() === token) return
-
     delete this.cables[token]
     consumer.disconnect()
   }
